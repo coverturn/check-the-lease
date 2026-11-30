@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 
 from engine.llm.base import LLMClient, LLMResponse, Message
 from engine.packs.schema import Pack
+from engine.pipeline.errors import PipelineError
+from engine.pipeline.limits import get_document_limits
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
@@ -50,7 +52,15 @@ def extract_clauses(
     fallback_type = "other" if "other" in allowed_types else pack.config.clause_types[-1]
     target_types = ", ".join(plan.clause_types or pack.config.clause_types)
 
+    limits = get_document_limits()
     sections = document.sections if document.sections else [document.text]
+    if len(sections) > limits.max_sections:
+        raise PipelineError(
+            f"This document has {len(sections)} sections, over the limit of {limits.max_sections}. "
+            "Please upload the lease on its own, without attachments or appendices.",
+            code="DOCUMENT_TOO_LONG",
+            http_status=413,
+        )
     all_clauses: list[Clause] = []
     all_responses: list[LLMResponse] = []
     seen_quotes: set[tuple[str, str]] = set()
@@ -94,5 +104,12 @@ def extract_clauses(
                     position=_locate_quote(quote, document.text),
                 )
             )
+            if len(all_clauses) > limits.max_clauses:
+                raise PipelineError(
+                    f"This document contains more than {limits.max_clauses} clauses to check in "
+                    "one scan. Please upload the lease on its own, without attachments.",
+                    code="TOO_MANY_CLAUSES",
+                    http_status=413,
+                )
 
     return all_clauses, all_responses

@@ -9,29 +9,30 @@ over the page or length limit is refused with a clear message.
 from __future__ import annotations
 
 import io
+import json
 import re
+import subprocess
+import sys
 import zipfile
 
-import docx
-import pypdf
-
 from engine.pipeline.errors import IngestError
+from engine.pipeline.limits import (
+    DEFAULT_SECTION_CHARS,
+    MAX_DOCUMENT_CHARS,
+    MAX_DOCX_MEMBERS,
+    MAX_DOCX_UNCOMPRESSED_BYTES,
+    MAX_FILE_BYTES,
+    MAX_PDF_PAGES,
+    MAX_SECTIONS,
+    PARSE_TIMEOUT_SECONDS,
+    DocumentLimits,
+    get_document_limits,
+)
 from engine.pipeline.models import Document
 
-MAX_FILE_BYTES = 25 * 1024 * 1024
-# Hard limits on how much work one upload can cause (audit finding 1).
-# A long residential lease is 30 to 60 pages. These caps leave generous headroom
-# and bound the number of Extract model calls at MAX_DOCUMENT_CHARS / section size.
-MAX_PDF_PAGES = 100
-MAX_DOCUMENT_CHARS = 300_000
-# A .docx is a zip. Its declared uncompressed size is checked before it is opened,
-# so a small file that inflates to tens of megabytes is refused without unpacking it.
-MAX_DOCX_UNCOMPRESSED_BYTES = 30 * 1024 * 1024
-MAX_DOCX_MEMBERS = 2_000
 MIN_PDF_TEXT_CHARS = 50
 MIN_DOCX_TEXT_CHARS = 20
 MIN_PLAIN_TEXT_CHARS = 20
-DEFAULT_SECTION_CHARS = 12_000
 
 _PDF_MAGIC = b"%PDF"
 _ZIP_MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
@@ -112,19 +113,35 @@ def _is_docx_zip(file_bytes: bytes) -> bool:
         return False
 
 
-def _check_length(text: str) -> None:
+def _check_length(text: str, limits: DocumentLimits | None = None) -> None:
     """Refuse a document longer than the cap with a clear message. Never cut it silently."""
-    if len(text) > MAX_DOCUMENT_CHARS:
+    active = limits or get_document_limits()
+    if len(text) > active.max_document_chars:
         raise IngestError(
             "This document is too long to check in one go. The limit is about "
-            f"{MAX_PDF_PAGES} pages. Please upload the lease on its own, without "
+            f"{active.max_pdf_pages} pages. Please upload the lease on its own, without "
             "attachments or appendices.",
             code="DOCUMENT_TOO_LONG",
         )
 
 
-def _check_docx_archive(file_bytes: bytes) -> None:
+def _split_and_check_sections(text: str, limits: DocumentLimits | None = None) -> list[str]:
+    """Split text into sections and refuse documents exceeding the configured section cap."""
+    active = limits or get_document_limits()
+    sections = _split_sections(text, max_chars=active.section_chars)
+    if len(sections) > active.max_sections:
+        raise IngestError(
+            "This document has too many sections to check in one go. The limit is "
+            f"{active.max_sections} sections. Please upload the lease on its own, without "
+            "attachments or appendices.",
+            code="DOCUMENT_TOO_LONG",
+        )
+    return sections
+
+
+def _check_docx_archive(file_bytes: bytes, limits: DocumentLimits | None = None) -> None:
     """Refuse a .docx whose declared contents are too large, before unpacking anything."""
+    active = limits or get_document_limits()
     try:
         with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
             members = archive.infolist()
@@ -134,7 +151,7 @@ def _check_docx_archive(file_bytes: bytes) -> None:
             code="UNREADABLE_DOCX",
         ) from exc
     total = sum(member.file_size for member in members)
-    if len(members) > MAX_DOCX_MEMBERS or total > MAX_DOCX_UNCOMPRESSED_BYTES:
+    if len(members) > active.max_docx_members or total > active.max_docx_uncompressed_bytes:
         raise IngestError(
             "This Word (.docx) file is too large to check. Please upload the lease on "
             "its own, without embedded images or attachments.",
@@ -142,34 +159,60 @@ def _check_docx_archive(file_bytes: bytes) -> None:
         )
 
 
-def _ingest_pdf(file_bytes: bytes) -> Document:
-    """Extract text from a PDF byte stream using pypdf."""
+def _run_parser_subprocess(
+    mode: str,
+    file_bytes: bytes,
+    limits: DocumentLimits,
+) -> tuple[str, int]:
+    """Parse untrusted PDF/DOCX bytes in an isolated child process with timeout and rlimits."""
     try:
-        reader = pypdf.PdfReader(io.BytesIO(file_bytes))
-        page_count = max(len(reader.pages), 1)
-    except Exception as exc:
+        completed = subprocess.run(
+            [sys.executable, "-m", "engine.pipeline._parse_worker", mode],
+            input=file_bytes,
+            capture_output=True,
+            timeout=limits.parse_timeout_seconds,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
         raise IngestError(
-            "This PDF file could not be read. Please check that it is not damaged or encrypted.",
-            code="UNREADABLE_PDF",
+            "This document took too long to read. Please check that the file is not damaged "
+            "and try uploading a simpler copy.",
+            code="PARSE_TIMEOUT",
         ) from exc
 
-    if page_count > MAX_PDF_PAGES:
+    if completed.returncode != 0:
         raise IngestError(
-            f"This PDF has {page_count} pages. The limit is {MAX_PDF_PAGES}. Please upload "
-            "the lease on its own, without attachments or appendices.",
-            code="DOCUMENT_TOO_LONG",
+            "This document could not be read safely. Please upload a standard PDF, "
+            "Word (.docx), or plain text file.",
+            code="PARSE_FAILED",
         )
 
     try:
-        page_texts = [(page.extract_text() or "") for page in reader.pages]
-    except Exception as exc:
+        payload = json.loads(completed.stdout.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
         raise IngestError(
-            "This PDF file could not be read. Please check that it is not damaged or encrypted.",
-            code="UNREADABLE_PDF",
+            "This document could not be read safely. Please upload a standard PDF, "
+            "Word (.docx), or plain text file.",
+            code="PARSE_FAILED",
         ) from exc
 
-    text = _normalise_paragraphs("\n\n".join(page_texts))
-    _check_length(text)
+    if not payload.get("ok"):
+        raise IngestError(
+            str(payload.get("message") or "This document could not be read."),
+            code=str(payload.get("code") or "PARSE_FAILED"),
+        )
+
+    return str(payload.get("text", "")), int(payload.get("pages", 0))
+
+
+def _ingest_pdf(file_bytes: bytes, limits: DocumentLimits | None = None) -> Document:
+    """Extract text from a PDF byte stream inside an isolated subprocess."""
+    active = limits or get_document_limits()
+    raw_text, page_count = _run_parser_subprocess("pdf", file_bytes, active)
+    page_count = max(page_count, 1)
+
+    text = _normalise_paragraphs(raw_text)
+    _check_length(text, active)
     if len(text) < MIN_PDF_TEXT_CHARS:
         raise IngestError(
             "This looks like a scan: almost no readable text was found in the PDF. "
@@ -184,33 +227,19 @@ def _ingest_pdf(file_bytes: bytes) -> Document:
         method="pdf_text",
         quality_score=_estimate_quality(text, page_count),
         char_count=len(text),
-        sections=_split_sections(text),
+        sections=_split_and_check_sections(text, active),
     )
 
 
-def _ingest_docx(file_bytes: bytes) -> Document:
-    """Extract paragraph and table text from a Word .docx file."""
-    _check_docx_archive(file_bytes)
-    try:
-        word_doc = docx.Document(io.BytesIO(file_bytes))
-    except Exception as exc:
-        raise IngestError(
-            "This Word (.docx) file could not be read. Please upload a valid document.",
-            code="UNREADABLE_DOCX",
-        ) from exc
+def _ingest_docx(file_bytes: bytes, limits: DocumentLimits | None = None) -> Document:
+    """Extract paragraph and table text from a Word .docx file inside an isolated subprocess."""
+    active = limits or get_document_limits()
+    # Fast pre-check before spawning so obvious zip bombs are rejected in <1 ms.
+    _check_docx_archive(file_bytes, active)
+    raw_text, _ = _run_parser_subprocess("docx", file_bytes, active)
 
-    parts: list[str] = []
-    for para in word_doc.paragraphs:
-        if para.text.strip():
-            parts.append(para.text)
-    for table in word_doc.tables:
-        for row in table.rows:
-            cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-            if cells:
-                parts.append(" | ".join(cells))
-
-    text = _normalise_paragraphs("\n\n".join(parts))
-    _check_length(text)
+    text = _normalise_paragraphs(raw_text)
+    _check_length(text, active)
     if len(text) < MIN_DOCX_TEXT_CHARS:
         raise IngestError(
             "This Word document does not contain enough readable text to analyse.",
@@ -224,12 +253,13 @@ def _ingest_docx(file_bytes: bytes) -> Document:
         method="docx",
         quality_score=_estimate_quality(text, pages),
         char_count=len(text),
-        sections=_split_sections(text),
+        sections=_split_and_check_sections(text, active),
     )
 
 
-def _ingest_plain_text(file_bytes: bytes) -> Document:
+def _ingest_plain_text(file_bytes: bytes, limits: DocumentLimits | None = None) -> Document:
     """Validate and decode UTF-8 plain text bytes, rejecting binary payloads."""
+    active = limits or get_document_limits()
     if b"\x00" in file_bytes or file_bytes.startswith(_BINARY_SIGNATURES):
         raise IngestError(
             "Unsupported file type. Please upload a PDF, Word (.docx), or plain text file.",
@@ -252,7 +282,7 @@ def _ingest_plain_text(file_bytes: bytes) -> Document:
     text = _normalise_paragraphs(decoded)
     if not text:
         raise IngestError("The uploaded file is empty.", code="EMPTY_FILE")
-    _check_length(text)
+    _check_length(text, active)
 
     printable = sum(1 for ch in text if ch.isprintable() or ch in "\n\t")
     if (printable / len(text)) < 0.9:
@@ -274,22 +304,36 @@ def _ingest_plain_text(file_bytes: bytes) -> Document:
         method="plain_text",
         quality_score=_estimate_quality(text, pages),
         char_count=len(text),
-        sections=_split_sections(text),
+        sections=_split_and_check_sections(text, active),
     )
 
 
-def ingest(file_bytes: bytes) -> Document:
+def ingest(file_bytes: bytes, *, limits: DocumentLimits | None = None) -> Document:
     """Detect file type from content bytes and return a normalised Document."""
+    active = limits or get_document_limits()
     if not file_bytes:
         raise IngestError("The uploaded file is empty.", code="EMPTY_FILE")
-    if len(file_bytes) > MAX_FILE_BYTES:
+    if len(file_bytes) > active.max_file_bytes:
         raise IngestError(
             "File is too large. Maximum supported file size is 25 MB.",
             code="FILE_TOO_LARGE",
         )
 
     if file_bytes.startswith(_PDF_MAGIC):
-        return _ingest_pdf(file_bytes)
+        return _ingest_pdf(file_bytes, active)
     if _is_docx_zip(file_bytes):
-        return _ingest_docx(file_bytes)
-    return _ingest_plain_text(file_bytes)
+        return _ingest_docx(file_bytes, active)
+    return _ingest_plain_text(file_bytes, active)
+
+
+__all__ = [
+    "DEFAULT_SECTION_CHARS",
+    "MAX_DOCUMENT_CHARS",
+    "MAX_DOCX_MEMBERS",
+    "MAX_DOCX_UNCOMPRESSED_BYTES",
+    "MAX_FILE_BYTES",
+    "MAX_PDF_PAGES",
+    "MAX_SECTIONS",
+    "PARSE_TIMEOUT_SECONDS",
+    "ingest",
+]

@@ -433,3 +433,73 @@ class TestFinding9DependenciesAndLockfile:
         assert lockfile.is_file(), "Missing pinned engine/requirements.lock"
         lock_text = lockfile.read_text(encoding="utf-8")
         assert "pypdf==" in lock_text
+
+
+class TestFinding1SubprocessAndClauseCaps:
+    def test_document_over_section_cap_is_refused(self) -> None:
+        from engine.pipeline.limits import DocumentLimits
+
+        limits = DocumentLimits(section_chars=50, max_sections=2)
+        text = ("A" * 40 + "\n\n") * 5
+        with pytest.raises(IngestError) as exc_info:
+            ingest(text.encode(), limits=limits)
+        assert exc_info.value.code == "DOCUMENT_TOO_LONG"
+
+    def test_extract_refuses_clauses_above_configured_cap(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from engine.pipeline.errors import PipelineError
+
+        monkeypatch.setenv("CTL_MAX_CLAUSES", "2")
+        text = "Deposit is $1000. Rent is $2000. Late fee is $50."
+        document = Document(
+            text=text, pages=1, method="plain_text", quality_score=1.0,
+            char_count=len(text), sections=[text],
+        )
+        plan = Plan(is_target_contract=True, jurisdiction="CA", clause_types=["deposit", "rent"])
+        llm = FakeLLM(
+            [
+                {
+                    "clauses": [
+                        {
+                            "clause_type": "deposit",
+                            "label": "Deposit",
+                            "value": "$1000",
+                            "original_quote": "Deposit is $1000.",
+                        },
+                        {
+                            "clause_type": "rent",
+                            "label": "Rent",
+                            "value": "$2000",
+                            "original_quote": "Rent is $2000.",
+                        },
+                        {
+                            "clause_type": "late_fees",
+                            "label": "Late fee",
+                            "value": "$50",
+                            "original_quote": "Late fee is $50.",
+                        },
+                    ]
+                }
+            ]
+        )
+        with pytest.raises(PipelineError) as exc_info:
+            extract_clauses(document, plan, SAMPLE_PACK, llm)
+        assert exc_info.value.code == "TOO_MANY_CLAUSES"
+        assert exc_info.value.http_status == 413
+
+    def test_parser_subprocess_timeout_raises_parse_timeout(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import importlib
+        import subprocess
+
+        ingest_mod = importlib.import_module("engine.pipeline.ingest")
+
+        def _slow_run(*args: object, **kwargs: object) -> object:
+            raise subprocess.TimeoutExpired(cmd="worker", timeout=0.1)
+
+        monkeypatch.setattr(ingest_mod.subprocess, "run", _slow_run)
+        with pytest.raises(IngestError) as exc_info:
+            ingest(b"%PDF-1.4 dummy content")
+        assert exc_info.value.code == "PARSE_TIMEOUT"
