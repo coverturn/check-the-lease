@@ -29,6 +29,28 @@ Read during the pause. Fix these in this task, each with a test:
 6. `content_length_exceeds` returns False when the header is missing, so a chunked upload is still read whole. This is the open part of finding 1.
 7. `create_scan` is still `async def` around a blocking pipeline, and `ask_question` has now become `async def` as well, so finding 2 got worse. Fix both.
 
+## Also done by the reviewer (30 November, 18:10), branch `v2-hardening`
+
+Start by merging `origin/v2-hardening` into `v2-cloud`. It sits on top of
+stage 4 and passes 140 tests. Do not redo these; build on them:
+
+- Finding 2: scans and questions run in a worker thread. A slot limit
+  (`MAX_CONCURRENT_SCANS`, default 4) returns 429 `SERVER_BUSY`.
+- Review notes 1 to 4 and 6: rate-limit address no longer trusts the left of
+  X-Forwarded-For; optional `TRUSTED_CLIENT_IP_HEADER`; limiter memory is
+  bounded; scans have their own limit (`SCAN_RATE_LIMIT_MAX_REQUESTS`,
+  default 5 a minute); the spend cap fails closed on Cloud Run; request bodies
+  are counted as they arrive by `BodySizeLimitMiddleware`.
+
+Still yours from that list:
+- Count the spend of scans that fail part-way (review note 5).
+- When the front-end Worker proxies to the engine, it must send the visitor's
+  address in one header, and the deploy scripts and workflow must set
+  `TRUSTED_CLIENT_IP_HEADER` to that header's name. Add it to the infra README.
+- Redeploy and repeat the cloud smoke test after merging, and confirm with a
+  real request that `/health` answers while a scan is running.
+- Pin the Workload Identity condition to `refs/heads/main` and `refs/heads/v2`.
+
 ## Order
 1. Re-check findings 3 and 5 against the code as it now stands, because later commits may already address them. Report what is truly still open.
 2. Fix the "Must fix" findings 2, 8 and 9, the open parts of 1, 4 and 7 listed above, and whatever remains of 3 and 5.
