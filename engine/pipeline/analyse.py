@@ -1,0 +1,114 @@
+"""Step 4 (Analyse): retrieve rules per clause and compare with one model call per clause."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+from engine.llm.base import LLMClient, LLMResponse, Message
+from engine.packs.schema import Pack
+from engine.pipeline.citations import is_known_citation, known_citations_from_rules
+from engine.pipeline.llm_helpers import (
+    call_structured_llm,
+    fence_document,
+    with_data_fence_instruction,
+)
+from engine.pipeline.models import Clause, Finding, Intake, Plan, RetrievedRule
+from engine.retrieval.base import RuleRetriever
+
+
+class _ClauseFindingItem(BaseModel):
+    """One finding returned for a single clause comparison."""
+
+    rule_id: str | None = None
+    title: str = Field(min_length=1)
+    explanation: str = Field(min_length=1)
+    citation: str | None = None
+    severity_signal: float = Field(default=0.5, ge=0.0, le=1.0)
+
+
+class _AnalyseClauseOutput(BaseModel):
+    """Structured schema expected from the Analyse model call."""
+
+    findings: list[_ClauseFindingItem] = Field(default_factory=list)
+
+
+def _format_retrieved_rules(retrieved: list[RetrievedRule]) -> str:
+    """Format retrieved rules clearly for the analysis prompt."""
+    if not retrieved:
+        return "No jurisdiction rules were retrieved for this clause. Do not invent any citations."
+    lines: list[str] = []
+    for item in retrieved:
+        rule = item.rule
+        citation_part = f" | Citation: {rule.citation}" if rule.citation else " | Citation: none"
+        lines.append(f"- [{rule.id}] (score {item.score:.2f}) {rule.text}{citation_part}")
+    return "\n".join(lines)
+
+
+def analyse_clauses(
+    clauses: list[Clause],
+    plan: Plan,
+    intake: Intake,
+    pack: Pack,
+    retriever: RuleRetriever,
+    llm: LLMClient,
+) -> tuple[list[Finding], list[LLMResponse]]:
+    """Compare each extracted clause against ONLY the rules returned by the retriever."""
+    system_prompt = with_data_fence_instruction(pack.prompt_for("analyse"))
+    findings: list[Finding] = []
+    all_responses: list[LLMResponse] = []
+
+    jurisdiction_display = (
+        pack.jurisdiction_name(plan.jurisdiction)
+        if plan.jurisdiction
+        else (intake.state or "unknown")
+    )
+
+    for clause in clauses:
+        retrieved = retriever.retrieve(clause, plan.jurisdiction)
+        allowed_rule_ids = {item.rule.id for item in retrieved}
+        allowed_citations = known_citations_from_rules([item.rule for item in retrieved])
+
+        user_content = (
+            f"Jurisdiction: {jurisdiction_display}\n"
+            f"Perspective: {intake.perspective}\n"
+            f"Stage: {intake.stage}\n"
+            f"Clause type: {clause.clause_type}\n"
+            f"Clause label: {clause.label}\n"
+            f"Extracted value: {clause.value}\n\n"
+            f"RETRIEVED RULES (cite ONLY from this list):\n"
+            f"{_format_retrieved_rules(retrieved)}\n\n"
+            f"Clause quote:\n{fence_document(clause.original_quote)}"
+        )
+
+        messages = [
+            Message(role="system", content=system_prompt),
+            Message(role="user", content=user_content),
+        ]
+        parsed, responses = call_structured_llm(
+            llm, messages, _AnalyseClauseOutput, step_name="analyse"
+        )
+        all_responses.extend(responses)
+
+        for item in parsed.findings:
+            rule_id = item.rule_id.strip() if item.rule_id and item.rule_id.strip() else None
+            if rule_id is not None and rule_id not in allowed_rule_ids:
+                rule_id = None
+
+            citation = item.citation.strip() if item.citation and item.citation.strip() else None
+            if citation is not None and not is_known_citation(citation, allowed_citations):
+                citation = None
+
+            findings.append(
+                Finding(
+                    clause=clause,
+                    retrieved_rules=retrieved,
+                    rule_id=rule_id,
+                    title=item.title.strip(),
+                    explanation=item.explanation.strip(),
+                    citation=citation,
+                    original_quote=clause.original_quote,
+                    severity_signal=item.severity_signal,
+                )
+            )
+
+    return findings, all_responses

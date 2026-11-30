@@ -1,0 +1,117 @@
+"""Pydantic models for contract rule packs."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class ScoringThresholds(BaseModel):
+    """Numeric thresholds loaded from pack.yaml to drive scoring and escalation."""
+
+    confidence_high_min: float = Field(ge=0.0, le=1.0)
+    confidence_medium_min: float = Field(ge=0.0, le=1.0)
+    low_confidence_escalate_below: float = Field(ge=0.0, le=1.0)
+    base_confidence: float = Field(ge=0.0, le=1.0)
+    retrieval_weight: float = Field(ge=0.0, le=1.0)
+    citation_bonus: float = Field(ge=0.0, le=1.0)
+    quote_bonus: float = Field(ge=0.0, le=1.0)
+    severity_high_min: float = Field(ge=0.0, le=1.0)
+    severity_medium_min: float = Field(ge=0.0, le=1.0)
+    min_document_chars: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _check_ordering(self) -> ScoringThresholds:
+        if self.confidence_high_min < self.confidence_medium_min:
+            raise ValueError("confidence_high_min must be >= confidence_medium_min")
+        if self.severity_high_min < self.severity_medium_min:
+            raise ValueError("severity_high_min must be >= severity_medium_min")
+        return self
+
+
+class Rule(BaseModel):
+    """A single jurisdiction rule with optional statutory citation."""
+
+    id: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+    citation: str | None = None
+    clause_types: list[str] = Field(default_factory=list)
+    statute_refs: list[str] = Field(default_factory=list)
+    applies_to: list[str] = Field(default_factory=lambda: ["renter", "landlord"])
+
+
+class Program(BaseModel):
+    """An optional assistance or legal-aid programme for a jurisdiction."""
+
+    name: str = Field(min_length=1)
+    org: str | None = None
+    who: str | None = None
+    what: str | None = None
+    category: str | None = None
+
+
+class PackConfig(BaseModel):
+    """Manifest loaded from pack.yaml."""
+
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    contract_type: str = Field(min_length=1)
+    jurisdictions: dict[str, str] = Field(min_length=1)
+    clause_types: list[str] = Field(min_length=1)
+    required_disclaimers: dict[str, str] = Field(min_length=1)
+    output_languages: list[str] = Field(min_length=1)
+    scoring: ScoringThresholds
+
+
+class Pack(BaseModel):
+    """A validated rule pack loaded into memory."""
+
+    config: PackConfig
+    rules: dict[str, list[Rule]]
+    programs: dict[str, list[Program]] = Field(default_factory=dict)
+    prompts: dict[str, str] = Field(default_factory=dict)
+
+    def resolve_jurisdiction(self, value: str | None) -> str | None:
+        """Resolve a jurisdiction code (e.g. 'CA') or name (e.g. 'California') to its code."""
+        if not value:
+            return None
+        trimmed = value.strip()
+        if not trimmed:
+            return None
+        upper = trimmed.upper()
+        if upper in self.config.jurisdictions:
+            return upper
+        lower = trimmed.lower()
+        for code, name in self.config.jurisdictions.items():
+            if name.lower() == lower:
+                return code
+        return None
+
+    def jurisdiction_name(self, code: str) -> str:
+        """Return the human-readable name for a jurisdiction code."""
+        return self.config.jurisdictions.get(code, code)
+
+    def rules_for(self, jurisdiction: str | None) -> list[Rule]:
+        """Return all rules for a jurisdiction code or name, or an empty list if unknown."""
+        code = self.resolve_jurisdiction(jurisdiction)
+        if code is None:
+            return []
+        return list(self.rules.get(code, []))
+
+    def programs_for(self, jurisdiction: str | None) -> list[Program]:
+        """Return all programmes for a jurisdiction code or name, or an empty list if unknown."""
+        code = self.resolve_jurisdiction(jurisdiction)
+        if code is None:
+            return []
+        return list(self.programs.get(code, []))
+
+    def prompt_for(self, step: str) -> str:
+        """Return the prompt template for a pipeline step, raising KeyError if absent."""
+        if step not in self.prompts:
+            raise KeyError(f"Pack '{self.config.id}' has no prompt for step '{step}'")
+        return self.prompts[step]
+
+    def disclaimer_for(self, language: str) -> str:
+        """Return the required disclaimer for the chosen output language."""
+        if language in self.config.required_disclaimers:
+            return self.config.required_disclaimers[language]
+        return next(iter(self.config.required_disclaimers.values()))

@@ -1,0 +1,96 @@
+- id: us-lease.CA.001
+  text: Security deposit capped at 2 months' rent for unfurnished units; 3 months for furnished.
+  citation: Cal. Civ. Code § 1950.5
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.002
+  text: Landlord must give 24 hours' written notice before non-emergency entry.
+  citation: Cal. Civ. Code § 1954
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.003
+  text: Deposit must be returned within 21 days of move-out with an itemised statement.
+  citation: Cal. Civ. Code § 1950.5
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.004
+  text: Annual rent increases capped at 5% + local CPI (max 10%) in buildings 15+ years old.
+  citation: AB 1482 (Tenant Protection Act)
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.005
+  text: To end a month-to-month tenancy, the landlord must give 30 days' notice if the tenant has lived
+    there under 12 months; at 12 months or more, just cause is required.
+  citation: Cal. Civ. Code §§ 827, 1946, 1946.2
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.006
+  text: Since July 2024, most landlords may charge no more than 1 month's rent as a deposit; small landlords
+    (individuals owning up to two properties / four units) may charge up to 2 months.
+  citation: Cal. Civ. Code § 1940.5(g)
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.007
+  text: A late fee must be a reasonable estimate of the landlord's actual damages; preset penalty fees
+    may be unenforceable.
+  citation: Orozco v. Casimiro, 121 Cal. App. 4th Supp. 7 (2004)
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.008
+  text: State law requires landlords to give tenants specific written disclosures (for example, the owner
+    or manager's identity, how the security deposit is held, shared-utility arrangements, and known hazards).
+  citation: Cal. Civ. Code §§ 1940.6, 1940.7, 1940.8, 1940.9, 1947.5, 1950.5(m)
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.009
+  text: A landlord cannot retaliate against a tenant (for example by raising rent, cutting services, or
+    evicting) for complaining about conditions or exercising a legal right. Retaliation is presumed if
+    the landlord takes a negative action within 180 days of the tenant's protected act.
+  citation: Cal. Civ. Code §§ 1940.35, 1942.5
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.010
+  text: 'Eviction for unpaid rent: the tenant has 3 days (excluding weekends and court holidays) to pay
+    or move.'
+  citation: Cal. Civ. Proc. Code § 1161(2)
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
+- id: us-lease.CA.011
+  text: If the landlord fails to make major repairs, the tenant may withhold rent or repair and deduct
+    the cost under state law.
+  citation: Cal. Civ. Code § 1942; Cal. Civ. Proc. Code § 1174.2
+  clause_types: []
+  statute_refs: []
+  applies_to:
+  - renter
+  - landlord
