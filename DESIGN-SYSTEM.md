@@ -69,7 +69,7 @@ All values live in one file, `frontend/src/styles/tokens.css`, as CSS variables,
 | `--paper` | `#FBF8F1` | Page background |
 | `--paper-2` | `#F2EDE2` | Sunken panels, alternating bands |
 | `--ink` | `#171717` | Text, borders, shadows |
-| `--ink-2` | `#5C5C5C` | Secondary text (5.9 on paper) |
+| `--ink-2` | `#5C5C5C` | Secondary text (6.3 on paper) |
 | `--action` | `#3D5F50` | Primary button, links, focus. Text on it is `--paper`. |
 | `--sage` | `#5A8B7A` | Decoration, shadows, large shapes. Not text. |
 | `--navy` | `#1E3A5F` | Dark bands, "low" severity |
