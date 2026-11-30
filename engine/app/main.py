@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import sys
+import threading
 import time
 from typing import Annotated, Any
 
@@ -179,7 +180,12 @@ def create_app(
             allow_headers=["Content-Type", "X-Engine-Key"],
         )
 
+    cache_lock = threading.Lock()
     cached_pack: list[Pack | None] = [pack]
+    cached_llm: list[LLMClient | None] = [llm]
+    cached_retriever: list[RuleRetriever | None] = [retriever]
+    cached_spend_tracker: list[SpendTracker | None] = [spend_tracker]
+    spend_tracker_initialized: list[bool] = [spend_tracker is not None]
     ask_limiter = rate_limiter if rate_limiter is not None else _build_default_rate_limiter()
     if scan_rate_limiter is not None:
         scan_limiter = scan_rate_limiter
@@ -193,23 +199,32 @@ def create_app(
 
     def get_pack() -> Pack:
         if cached_pack[0] is None:
-            cached_pack[0] = load_pack()
+            with cache_lock:
+                if cached_pack[0] is None:
+                    cached_pack[0] = load_pack()
         return cached_pack[0]
 
     def get_llm() -> LLMClient:
-        if llm is not None:
-            return llm
-        return GroqLLM()
+        if cached_llm[0] is None:
+            with cache_lock:
+                if cached_llm[0] is None:
+                    cached_llm[0] = GroqLLM()
+        return cached_llm[0]
 
     def get_retriever(active_pack: Pack) -> RuleRetriever:
-        if retriever is not None:
-            return retriever
-        return create_retriever(active_pack)
+        if cached_retriever[0] is None:
+            with cache_lock:
+                if cached_retriever[0] is None:
+                    cached_retriever[0] = create_retriever(active_pack)
+        return cached_retriever[0]
 
     def get_spend_tracker() -> SpendTracker | None:
-        if spend_tracker is not None:
-            return spend_tracker
-        return create_spend_tracker()
+        if not spend_tracker_initialized[0]:
+            with cache_lock:
+                if not spend_tracker_initialized[0]:
+                    cached_spend_tracker[0] = create_spend_tracker()
+                    spend_tracker_initialized[0] = True
+        return cached_spend_tracker[0]
 
     def _check_access_and_limits(
         request: Request,

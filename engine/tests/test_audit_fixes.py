@@ -867,3 +867,52 @@ class TestFinding13OrderedWindowedEllipsisQuotes:
             )
             is False
         )
+
+
+class TestFinding17CachingAndPackCleanup:
+    def test_app_caches_retriever_across_requests(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import importlib
+
+        from fastapi.testclient import TestClient
+
+        from engine.app import create_app
+        from engine.retrieval import InMemoryRuleRetriever
+
+        main_mod = importlib.import_module("engine.app.main")
+        builds = 0
+
+        def counting_factory(active_pack: object) -> InMemoryRuleRetriever:
+            nonlocal builds
+            builds += 1
+            return InMemoryRuleRetriever(active_pack)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(main_mod, "create_retriever", counting_factory)
+        llm = FakeLLM(
+            handler=lambda _m, _s: {"answer": "Info.", "citations": [], "answered": True}
+        )
+        client = TestClient(create_app(pack=SAMPLE_PACK, llm=llm))
+
+        for _ in range(3):
+            res = client.post("/v1/ask", json={"question": "Deposit cap?", "state": "CA"})
+            assert res.status_code == 200
+        assert builds == 1
+
+    def test_pgvector_pack_version_check_detects_mismatch(self) -> None:
+        from engine.retrieval.embeddings import FakeEmbedder
+        from engine.retrieval.pgvector import PgVectorRuleRetriever
+
+        class _FakeCursor:
+            def __init__(self, version: str | None) -> None:
+                self._version = version
+
+            def execute(self, _sql: str, _params: tuple[object, ...]) -> None:
+                return None
+
+            def fetchone(self) -> tuple[str | None] | None:
+                return (self._version,)
+
+        retriever = PgVectorRuleRetriever(SAMPLE_PACK, embedder=FakeEmbedder())
+        assert retriever.check_pack_version(_FakeCursor("stale-version")) is False
+        assert retriever.check_pack_version(_FakeCursor(SAMPLE_PACK.version_tag())) is True

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 from engine.db.connection import connect
 from engine.packs.schema import Pack, Rule
 from engine.retrieval.base import RuleRetriever
 from engine.retrieval.embeddings import Embedder, LocalEmbedder
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from engine.pipeline.models import Clause, RetrievedRule, StatutePassage
@@ -30,6 +33,26 @@ class PgVectorRuleRetriever(RuleRetriever):
         self._embedder = embedder if embedder is not None else LocalEmbedder()
         self._top_k_rules = top_k_rules
         self._top_k_passages_per_rule = top_k_passages_per_rule
+        self._version_checked = False
+
+    def check_pack_version(self, cur: Any) -> bool:
+        """Compare DB pack_metadata.pack_version against the loaded pack version tag."""
+        expected = self._pack.version_tag()
+        cur.execute(
+            "SELECT pack_version FROM pack_metadata WHERE pack_id = %s",
+            (self._pack.config.id,),
+        )
+        row = cur.fetchone()
+        loaded = str(row[0]) if row and row[0] else None
+        if loaded != expected:
+            logger.warning(
+                "Database pack version mismatch (db=%s, pack=%s); re-run load-pack",
+                loaded,
+                expected,
+                extra={"event": "pack_version_mismatch"},
+            )
+            return False
+        return True
 
     def _fetch_passages(
         self,
@@ -85,6 +108,9 @@ class PgVectorRuleRetriever(RuleRetriever):
         results: list[RetrievedRule] = []
         with connect(self._database_url) as conn:
             with conn.cursor() as cur:
+                if not self._version_checked:
+                    self.check_pack_version(cur)
+                    self._version_checked = True
                 cur.execute(
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
@@ -144,6 +170,9 @@ class PgVectorRuleRetriever(RuleRetriever):
 
         with connect(self._database_url) as conn:
             with conn.cursor() as cur:
+                if not self._version_checked:
+                    self.check_pack_version(cur)
+                    self._version_checked = True
                 cur.execute(
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,

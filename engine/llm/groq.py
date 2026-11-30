@@ -120,18 +120,21 @@ class GroqLLM(LLMClient):
         self._api_key = resolved_key.strip()
         self.model = (model or os.environ.get("GROQ_MODEL") or DEFAULT_GROQ_MODEL).strip()
         self._timeout = timeout
-        self._client = client
+        self._owns_client = client is None
+        self._client = client if client is not None else httpx.Client(timeout=timeout)
         self._max_rate_limit_retries = max_rate_limit_retries
         self._max_rate_limit_wait_seconds = max_rate_limit_wait_seconds
         self._sleep = sleep_fn
 
+    def close(self) -> None:
+        """Close the internally managed httpx.Client connection pool."""
+        if self._owns_client:
+            self._client.close()
+
     def _post_once(
         self, headers: dict[str, str], payload: dict[str, Any]
     ) -> httpx.Response:
-        if self._client is not None:
-            return self._client.post(GROQ_URL, headers=headers, json=payload, timeout=self._timeout)
-        with httpx.Client(timeout=self._timeout) as client:
-            return client.post(GROQ_URL, headers=headers, json=payload)
+        return self._client.post(GROQ_URL, headers=headers, json=payload, timeout=self._timeout)
 
     def complete(
         self,

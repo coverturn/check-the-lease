@@ -125,6 +125,19 @@ def load_pack_into_db(
                     ),
                 )
 
+            # Remove stale or retired rules no longer active in this pack (audit finding 17).
+            active_rule_ids = [rule.id for _, rule in rule_rows]
+            if active_rule_ids:
+                cur.execute(
+                    """
+                    DELETE FROM rules
+                    WHERE pack_id = %s AND NOT (id = ANY(%s))
+                    """,
+                    (pack_id, active_rule_ids),
+                )
+            else:
+                cur.execute("DELETE FROM rules WHERE pack_id = %s", (pack_id,))
+
             chunks_by_ref: dict[str, list[str]] = {}
             for chunk, vector in zip(all_chunks, chunk_vectors, strict=True):
                 chunks_by_ref.setdefault(chunk.statute_ref, []).append(chunk.id)
@@ -164,7 +177,7 @@ def load_pack_into_db(
                     ),
                 )
 
-            # Remove obsolete trailing chunks if a statute was re-chunked into fewer pieces.
+            # Remove obsolete trailing chunks and statutes no longer in this pack.
             for statute_ref, active_ids in chunks_by_ref.items():
                 cur.execute(
                     """
@@ -173,10 +186,23 @@ def load_pack_into_db(
                     """,
                     (statute_ref, active_ids),
                 )
+            active_refs = sorted(chunks_by_ref)
+            if active_refs:
+                cur.execute(
+                    """
+                    DELETE FROM statute_chunks
+                    WHERE pack_id = %s AND NOT (statute_ref = ANY(%s))
+                    """,
+                    (pack_id, active_refs),
+                )
+            else:
+                cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", (pack_id,))
 
+            active_program_ids: list[str] = []
             for code, programs in sorted(pack.programs.items()):
                 for idx, prog in enumerate(programs, start=1):
                     program_id = f"{pack_id}.{code}.{idx:03d}"
+                    active_program_ids.append(program_id)
                     cur.execute(
                         """
                         INSERT INTO programs (
@@ -204,6 +230,17 @@ def load_pack_into_db(
                         ),
                     )
                     program_count += 1
+
+            if active_program_ids:
+                cur.execute(
+                    """
+                    DELETE FROM programs
+                    WHERE pack_id = %s AND NOT (id = ANY(%s))
+                    """,
+                    (pack_id, active_program_ids),
+                )
+            else:
+                cur.execute("DELETE FROM programs WHERE pack_id = %s", (pack_id,))
 
         conn.commit()
 
