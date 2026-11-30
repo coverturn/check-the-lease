@@ -1,6 +1,6 @@
 import type { Lang } from "@/contexts/LanguageContext";
 
-const T = {
+export const T = {
   /* ── Navigation ── */
   nav_state_guides: { en: "State guides", es: "Guías por estado" },
   nav_check_lease: { en: "Check my lease", es: "Revisar mi contrato" },

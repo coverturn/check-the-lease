@@ -1,19 +1,20 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ConsentBanner } from "@/components/ds";
 import Home from "@/pages/home";
-import CheckPage from "@/pages/check";
-import Results from "@/pages/results";
-import StatesPage from "@/pages/states";
-import StateDetailPage from "@/pages/state-detail";
-import HowItsBuilt from "@/pages/how-its-built";
-import HowItWorks from "@/pages/how-it-works";
-import About from "@/pages/about";
-import BuildLog from "@/pages/build-log";
-import Privacy from "@/pages/privacy";
-import Terms from "@/pages/terms";
-import NotFound from "@/pages/not-found";
+
+const CheckPage = lazy(() => import("@/pages/check"));
+const Results = lazy(() => import("@/pages/results"));
+const StatesPage = lazy(() => import("@/pages/states"));
+const StateDetailPage = lazy(() => import("@/pages/state-detail"));
+const HowItsBuilt = lazy(() => import("@/pages/how-its-built"));
+const HowItWorks = lazy(() => import("@/pages/how-it-works"));
+const About = lazy(() => import("@/pages/about"));
+const BuildLog = lazy(() => import("@/pages/build-log"));
+const Privacy = lazy(() => import("@/pages/privacy"));
+const Terms = lazy(() => import("@/pages/terms"));
+const NotFound = lazy(() => import("@/pages/not-found"));
 
 function UploadRedirect() {
   const search = typeof window !== "undefined" ? window.location.search : "";
@@ -30,26 +31,32 @@ function ScrollToTop() {
   return null;
 }
 
+function PageFallback() {
+  return <div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />;
+}
+
 function AppRoutes() {
   return (
     <>
       <ScrollToTop />
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/check" component={CheckPage} />
-        <Route path="/upload" component={UploadRedirect} />
-        <Route path="/results/:id" component={Results} />
-        <Route path="/states" component={StatesPage} />
-        <Route path="/states/:code" component={StateDetailPage} />
-        <Route path="/resources">{() => <Redirect to="/states" replace />}</Route>
-        <Route path="/how-its-built" component={HowItsBuilt} />
-        <Route path="/how-it-works" component={HowItWorks} />
-        <Route path="/about" component={About} />
-        <Route path="/build-log" component={BuildLog} />
-        <Route path="/privacy" component={Privacy} />
-        <Route path="/terms" component={Terms} />
-        <Route component={NotFound} />
-      </Switch>
+      <Suspense fallback={<PageFallback />}>
+        <Switch>
+          <Route path="/" component={Home} />
+          <Route path="/check" component={CheckPage} />
+          <Route path="/upload" component={UploadRedirect} />
+          <Route path="/results/:id" component={Results} />
+          <Route path="/states" component={StatesPage} />
+          <Route path="/states/:code" component={StateDetailPage} />
+          <Route path="/resources">{() => <Redirect to="/states" replace />}</Route>
+          <Route path="/how-its-built" component={HowItsBuilt} />
+          <Route path="/how-it-works" component={HowItWorks} />
+          <Route path="/about" component={About} />
+          <Route path="/build-log" component={BuildLog} />
+          <Route path="/privacy" component={Privacy} />
+          <Route path="/terms" component={Terms} />
+          <Route component={NotFound} />
+        </Switch>
+      </Suspense>
     </>
   );
 }

@@ -512,7 +512,7 @@ export default function Results() {
             </Card>
           )}
 
-          {/* 1. Flags — first card open, rest behind "Show why" */}
+          {/* 1. Flags: first card open, rest behind "Show why" */}
           <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-32">
             <h2 id="flags-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
               {t("results_section_flags")} ({counts.flags})

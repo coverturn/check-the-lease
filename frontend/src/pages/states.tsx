@@ -134,7 +134,7 @@ export default function StatesPage() {
                 </p>
               </Card>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div data-testid="states-grid" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {filtered.map((state) => {
                   const theme = getStateColorTheme(state.code);
                   return (

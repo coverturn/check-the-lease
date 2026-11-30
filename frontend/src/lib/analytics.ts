@@ -1,4 +1,12 @@
-import posthog from "posthog-js";
+type PosthogClient = {
+  init: (key: string, opts: Record<string, unknown>) => void;
+  opt_in_capturing: () => void;
+  opt_out_capturing: () => void;
+  capture: (event: string, properties: Record<string, SafePropertyValue>) => void;
+};
+
+let posthogClient: PosthogClient | null = null;
+let posthogLoading: Promise<PosthogClient | null> | null = null;
 
 export type AnalyticsEvent =
   | "landed"
@@ -70,23 +78,33 @@ function notifyConsent(status: ConsentStatus): void {
   listeners.forEach((fn) => fn(status));
 }
 
-function ensurePosthogInit(): void {
-  if (initialized) return;
+function ensurePosthogInit(): Promise<PosthogClient | null> {
+  if (initialized && posthogClient) return Promise.resolve(posthogClient);
+  if (posthogLoading) return posthogLoading;
   const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
   const host = (import.meta.env.VITE_POSTHOG_HOST as string | undefined) || "https://us.i.posthog.com";
-  if (!key) return;
+  if (!key) return Promise.resolve(null);
 
-  posthog.init(key, {
-    api_host: host,
-    autocapture: false,
-    capture_pageview: false,
-    capture_pageleave: false,
-    disable_session_recording: true,
-    disable_surveys: true,
-    persistence: "memory",
-    respect_dnt: true,
-  });
-  initialized = true;
+  posthogLoading = import("posthog-js")
+    .then((mod) => {
+      const client = (mod.default ?? mod) as PosthogClient;
+      client.init(key, {
+        api_host: host,
+        autocapture: false,
+        capture_pageview: false,
+        capture_pageleave: false,
+        disable_session_recording: true,
+        disable_surveys: true,
+        persistence: "memory",
+        respect_dnt: true,
+      });
+      posthogClient = client;
+      initialized = true;
+      return client;
+    })
+    .catch(() => null);
+
+  return posthogLoading;
 }
 
 export function setConsentStatus(status: "accepted" | "rejected"): void {
@@ -97,12 +115,11 @@ export function setConsentStatus(status: "accepted" | "rejected"): void {
   }
 
   if (status === "accepted") {
-    ensurePosthogInit();
-    if (initialized) {
-      posthog.opt_in_capturing();
-    }
-  } else if (initialized) {
-    posthog.opt_out_capturing();
+    void ensurePosthogInit().then((client) => {
+      client?.opt_in_capturing();
+    });
+  } else if (initialized && posthogClient) {
+    posthogClient.opt_out_capturing();
   }
 
   notifyConsent(status);
@@ -155,11 +172,14 @@ export function track(event: AnalyticsEvent, properties?: AnalyticsProperties): 
     return true;
   }
 
-  ensurePosthogInit();
-  if (initialized) {
-    posthog.capture(event, safeProps);
+  if (initialized && posthogClient) {
+    posthogClient.capture(event, safeProps);
     return true;
   }
+
+  void ensurePosthogInit().then((client) => {
+    client?.capture(event, safeProps);
+  });
 
   return false;
 }
@@ -172,5 +192,7 @@ export function _setAnalyticsTransportForTest(transport: AnalyticsTransport | nu
 /** Test hook to reset initialization state between runs. */
 export function _resetAnalyticsForTest(): void {
   initialized = false;
+  posthogClient = null;
+  posthogLoading = null;
   customTransport = null;
 }
