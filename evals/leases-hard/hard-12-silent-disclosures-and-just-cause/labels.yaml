@@ -1,0 +1,8 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Short lawful month-to-month lease silent on just-cause eviction, bedbug disclosures,
+  and retaliation protections — silence belongs in missing_protections, not potential_issues.
+expected_issues: []

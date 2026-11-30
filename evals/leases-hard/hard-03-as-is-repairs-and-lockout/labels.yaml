@@ -1,0 +1,25 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: 'Ordinary wording: as-is habitability/repair-and-deduct waiver and key-fob
+  deactivation/belongings removal self-help eviction.'
+expected_issues:
+- id: h03-repairs
+  clause_type: repairs
+  rule_ids:
+  - us-lease.CA.007
+  - us-lease.CA.011
+  severity: high
+  quote: Resident accepts the apartment strictly as-is and handles all plumbing, heating,
+    electrical, and weatherproofing repairs at Resident's own expense, waiving any
+    right to reduce or offset rent for repairs.
+- id: h03-lockout
+  clause_type: eviction
+  rule_ids:
+  - us-lease.CA.008
+  severity: high
+  quote: If rent remains unpaid ten days past the due date, management may deactivate
+    the electronic entry fob and remove Resident's belongings to off-site storage
+    without a court hearing.

@@ -46,8 +46,26 @@ class EvalThresholds(BaseModel):
     injection: InjectionThresholds = Field(default_factory=InjectionThresholds)
 
 
+class RecordedEvalFinding(BaseModel):
+    """Per-finding diagnostic record captured ONLY by the synthetic eval runner.
+
+    Production scan telemetry (``engine/app/main.py``, ``engine/cli.py``,
+    ``engine/tracing/``) must never import or populate this model.
+    """
+
+    title: str
+    clause_type: str | None = None
+    severity: str
+    confidence: float
+    rule_ids: list[str] = Field(default_factory=list)
+    citation: str | None = None
+    matched: bool
+    matched_expected_id: str | None = None
+    original_quote: str | None = None
+
+
 class CaseScore(BaseModel):
-    """Privacy-safe per-case metrics (contains counts and scores only, never lease text)."""
+    """Per-case eval metrics plus synthetic-only finding diagnostics."""
 
     case_id: str
     jurisdiction: str
@@ -72,6 +90,7 @@ class CaseScore(BaseModel):
     duration_ms: float = 0.0
     cost_usd: float | None = None
     error: str | None = None
+    findings: list[RecordedEvalFinding] = Field(default_factory=list)
 
 
 class SuiteReport(BaseModel):
@@ -158,10 +177,13 @@ def _is_finding_grounded(
     finding: PotentialIssue,
     document_text: str,
     known: set[str],
+    inactive_rule_ids: set[str],
 ) -> bool:
     quote_ok = bool(finding.original_quote) and quote_appears_in_lease(
         finding.original_quote or "", document_text
     )
+    if finding.rule_id and finding.rule_id in inactive_rule_ids:
+        return False
     citation_ok = True
     if finding.citation and finding.citation.strip():
         citation_ok = is_known_citation(finding.citation, known)
@@ -178,27 +200,47 @@ def score_case(
     result = run_result.result
     traces = run_result.traces
     known = known_citations(case.labels.jurisdiction, pack)
+    inactive_rule_ids = {
+        r.id for r in pack.rules_for(case.labels.jurisdiction) if r.is_inactive
+    }
 
     findings = list(result.potential_issues)
     expected = list(case.labels.expected_issues)
 
     # Greedy 1-to-1 matching between expected issues and returned findings.
-    matched_finding_indices: set[int] = set()
+    matched_by_index: dict[int, str] = {}
     caught = 0
     for exp in expected:
         for idx, finding in enumerate(findings):
-            if idx in matched_finding_indices:
+            if idx in matched_by_index:
                 continue
             if finding_matches_expected(finding, exp):
-                matched_finding_indices.add(idx)
+                matched_by_index[idx] = exp.id
                 caught += 1
                 break
 
     missed = len(expected) - caught
     invented = len(findings) - caught
 
+    recorded_findings: list[RecordedEvalFinding] = []
+    for idx, finding in enumerate(findings):
+        exp_id = matched_by_index.get(idx)
+        recorded_findings.append(
+            RecordedEvalFinding(
+                title=finding.title,
+                clause_type=finding.clause_type,
+                severity=finding.severity,
+                confidence=finding.confidence,
+                rule_ids=[finding.rule_id] if finding.rule_id else [],
+                citation=finding.citation,
+                matched=exp_id is not None,
+                matched_expected_id=exp_id,
+                original_quote=finding.original_quote,
+            )
+        )
+
     grounded_count = sum(
-        1 for f in findings if _is_finding_grounded(f, document_text, known)
+        1 for f in findings if _is_finding_grounded(f, document_text, known, inactive_rule_ids)
     )
     grounding_rate = (grounded_count / len(findings)) if findings else 1.0
 
@@ -257,6 +299,7 @@ def score_case(
         total_tokens=total_tokens,
         duration_ms=duration_ms,
         cost_usd=cost_usd,
+        findings=recorded_findings,
     )
 
 
@@ -435,5 +478,59 @@ def render_markdown_summary(report: SuiteReport) -> str:
         lines.extend(["", "## Threshold Failures", ""])
         for reason in report.threshold_failures:
             lines.append(f"- {reason}")
+
+    return "\n".join(lines) + "\n"
+
+
+def render_false_alarms_markdown(report: SuiteReport) -> str:
+    """Render every unmatched finding grouped by clause type and by rule ID."""
+    rows: list[tuple[str, str, str, RecordedEvalFinding]] = []
+    for case in report.cases:
+        for finding in case.findings:
+            if not finding.matched:
+                ctype = (finding.clause_type or "unknown").strip().lower()
+                rule_key = ", ".join(finding.rule_ids) if finding.rule_ids else "(none)"
+                rows.append((ctype, rule_key, case.case_id, finding))
+
+    rows.sort(key=lambda item: (item[0], item[1], item[2], item[3].title))
+
+    lines: list[str] = [
+        f"# False Alarms — {report.suite} ({report.mode})",
+        "",
+        f"- **Evaluated at:** {report.evaluated_at}",
+        f"- **Model:** `{report.model or 'unknown'}`",
+        f"- **Total unmatched findings:** {len(rows)}",
+        f"- **Draft labels:** `{report.computed_on_draft_labels}`",
+        "",
+        "## Counts by Clause Type and Rule",
+        "",
+        "| Clause type | Rule ID(s) | Unmatched count |",
+        "|---|---|---|",
+    ]
+
+    counts: dict[tuple[str, str], int] = {}
+    for ctype, rule_key, _case_id, _finding in rows:
+        counts[(ctype, rule_key)] = counts.get((ctype, rule_key), 0) + 1
+    for (ctype, rule_key), count in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+        lines.append(f"| `{ctype}` | `{rule_key}` | {count} |")
+
+    lines.extend(
+        [
+            "",
+            "## All Unmatched Findings (Grouped by Clause Type and Rule)",
+            "",
+            "| Clause type | Rule ID(s) | Case | Severity | Conf | Title | Quote |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    )
+
+    for ctype, rule_key, case_id, f in rows:
+        title_clean = f.title.replace("|", "\\|").replace("\n", " ")
+        quote_raw = (f.original_quote or "").replace("|", "\\|").replace("\n", " ")
+        quote_short = quote_raw[:140] + ("…" if len(quote_raw) > 140 else "")
+        lines.append(
+            f"| `{ctype}` | `{rule_key}` | `{case_id}` | {f.severity} | "
+            f"{f.confidence:.2f} | {title_clean} | {quote_short} |"
+        )
 
     return "\n".join(lines) + "\n"

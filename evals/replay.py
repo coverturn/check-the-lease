@@ -47,15 +47,27 @@ class ReplayLLM(LLMClient):
         messages: list[Message],
         json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
+        required_keys = (
+            set(json_schema.get("required", ()))
+            if isinstance(json_schema, dict)
+            else set()
+        )
         with self._lock:
-            if self._index >= len(self._responses):
-                raise RuntimeError(
-                    f"ReplayLLM for '{self._case_id}' ran out of recorded responses "
-                    f"after {self._index} calls"
-                )
-            response = self._responses[self._index]
-            self._index += 1
-            return response
+            while self._index < len(self._responses):
+                response = self._responses[self._index]
+                self._index += 1
+                if not required_keys:
+                    return response
+                try:
+                    parsed = json.loads(response.text)
+                except ValueError:
+                    return response
+                if isinstance(parsed, dict) and required_keys.issubset(parsed.keys()):
+                    return response
+            raise RuntimeError(
+                f"ReplayLLM for '{self._case_id}' ran out of recorded responses "
+                f"matching schema after {self._index} calls"
+            )
 
 
 def load_replay_fixture(path: Path) -> dict[str, list[dict[str, Any]]]:

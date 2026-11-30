@@ -32,6 +32,8 @@ class _SelfCheckLLMOutput(BaseModel):
     """Structured schema expected from the per-finding Self-check model call."""
 
     supported: bool
+    conflicts_with_rule: bool = True
+    is_omission_only: bool = False
     reason: str = ""
 
 
@@ -70,7 +72,9 @@ def _verify_one_candidate(
         else ""
     )
     user_content = (
-        f"Question: Does the quoted text support this flag under this rule?\n\n"
+        f"Question: Does the quoted lease text actively CONFLICT with this rule "
+        f"(and NOT merely comply with it, fall within an explicit statutory exception, "
+        f"or merely stay silent/omit mentioning the rule)?\n\n"
         f"Rule: {_matched_rule_summary(candidate)}\n"
         f"{fenced_terms}\n"
         f"Derived flag and quoted text:\n{fence_document(flag_block, fence=fence)}"
@@ -89,7 +93,7 @@ def _verify_one_candidate(
         # issue, and failing the whole scan would waste every call already paid for.
         # Provider and rate-limit errors are not caught: those affect the whole scan.
         return candidate.model_copy(update={"verified": False}), []
-    if parsed.supported:
+    if parsed.supported and parsed.conflicts_with_rule and not parsed.is_omission_only:
         return candidate.model_copy(update={"verified": True}), responses
     return None, responses
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 from opentelemetry import context as otel_context
@@ -21,6 +22,36 @@ from engine.tracing.otel import run_in_otel_context
 
 DEFAULT_MAX_CONCURRENCY = 4
 
+_COMPLIANT_TITLE_RE = re.compile(
+    r"\b(?:complies?\s+with|aligns?\s+with|consistent\s+with|meets?\s+(?:california|state)|"
+    r"follows?\s+(?:california|state))\b",
+    re.IGNORECASE,
+)
+_NEGATION_RE = re.compile(
+    r"\b(?:not|non|fail|fails|conflict|conflicts|exceed|exceeds|violat|contrary|below|short)\b",
+    re.IGNORECASE,
+)
+_OMISSION_TITLE_RE = re.compile(
+    r"\b(?:missing\b|not\s+addressed|not\s+specified|not\s+mentioned|not\s+included|"
+    r"may\s+omit|omits?\s+|does\s+not\s+(?:mention|specify|state|address|include)|"
+    r"fails?\s+to\s+(?:mention|specify|state|address|include)|may\s+be\s+incomplete|"
+    r"incomplete\s+statutory|vagueness\s+of|may\s+be\s+vague)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_compliant_or_omission_finding(title: str) -> bool:
+    """Return True when a finding title describes compliance or mere silence/omission.
+
+    Compliant clauses are not potential issues, and unmentioned statutory protections
+    belong in ``missing_protections`` rather than ``potential_issues``.
+    """
+    if _COMPLIANT_TITLE_RE.search(title) and not _NEGATION_RE.search(title):
+        return True
+    if _OMISSION_TITLE_RE.search(title):
+        return True
+    return False
+
 
 class _ClauseFindingItem(BaseModel):
     """One finding returned for a single clause comparison."""
@@ -30,6 +61,8 @@ class _ClauseFindingItem(BaseModel):
     explanation: str = Field(min_length=1)
     citation: str | None = None
     severity_signal: float = Field(default=0.5, ge=0.0, le=1.0)
+    conflicts_with_rule: bool = True
+    is_omission_only: bool = False
 
 
 class _AnalyseClauseOutput(BaseModel):
@@ -117,6 +150,11 @@ def _analyse_one_clause(
         explanation = item.explanation.strip()
         if not title or not explanation:
             # Blank text is unusable. Skip it instead of crashing the scan (finding 15).
+            continue
+        if not item.conflicts_with_rule or item.is_omission_only:
+            # Compliant clauses and silence/omissions belong in missing_protections, not flags.
+            continue
+        if _is_compliant_or_omission_finding(title):
             continue
 
         clause_findings.append(

@@ -14,6 +14,17 @@ corrections:
         Official statute text in packs/sample/statutes/CA/civ-1950.5.md (AB 12 cap:
         1 month's rent, or 2 months for qualifying small landlords).
       date: "2026-11-30"
+    - field: superseded_by
+      old_value: null
+      new_value: "us-lease.CA.006"
+      reason: >-
+        Cal. Civ. Code § 1950.5(c)(1) caps deposits at 1 month's rent (with a
+        2-month small-landlord exception in (c)(5), and (c)(6) grandfathering
+        pre-July-1-2024 deposits), which is stated by us-lease.CA.006.
+      evidence: >-
+        Official statute text in packs/sample/statutes/CA/civ-1950.5.md
+        subdivisions (c)(1), (c)(5), and (c)(6).
+      date: "2026-11-30"
   us-lease.CA.006:
     - field: citation
       old_value: "Cal. Civ. Code § 1940.5(g)"

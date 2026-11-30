@@ -47,7 +47,13 @@ class Rule(BaseModel):
     statute_refs: list[str] = Field(default_factory=list)
     applies_to: list[str] = Field(default_factory=lambda: ["renter", "landlord"])
     retired: bool = False
+    superseded_by: str | None = None
     severity_weight: float | None = Field(default=None, ge=0.0, le=1.0)
+
+    @property
+    def is_inactive(self) -> bool:
+        """True when a rule has been retired or superseded and must not be retrieved or cited."""
+        return self.retired or bool(self.superseded_by)
 
 
 class Program(BaseModel):
@@ -143,8 +149,8 @@ class Pack(BaseModel):
         return list(self.rules.get(code, []))
 
     def active_rules_for(self, jurisdiction: str | None) -> list[Rule]:
-        """Return non-retired rules for a jurisdiction code or name."""
-        return [r for r in self.rules_for(jurisdiction) if not r.retired]
+        """Return active (non-retired, non-superseded) rules for a jurisdiction code or name."""
+        return [r for r in self.rules_for(jurisdiction) if not r.is_inactive]
 
     def programs_for(self, jurisdiction: str | None) -> list[Program]:
         """Return all programmes for a jurisdiction code or name, or an empty list if unknown."""

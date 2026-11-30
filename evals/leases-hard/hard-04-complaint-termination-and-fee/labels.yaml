@@ -1,0 +1,23 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: 'Ordinary wording: punitive $350 late penalty and retaliatory lease termination
+  for contacting code inspectors or tenant groups.'
+expected_issues:
+- id: h04-late-fee
+  clause_type: fees
+  rule_ids:
+  - us-lease.CA.010
+  severity: medium
+  quote: Any rent payment received after the third day of the month carries a flat
+    $350.00 administrative penalty regardless of actual collection costs.
+- id: h04-retaliation
+  clause_type: retaliation
+  rule_ids:
+  - us-lease.CA.009
+  severity: high
+  quote: To keep property disputes private, if Tenant contacts city code enforcement
+    inspectors or joins a tenant organizing group, Owner reserves the right to end
+    the tenancy at the next billing cycle.

@@ -1,0 +1,24 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: 'Long lease (>3000 words, 38 sections) with 2 buried issues: 60-day deposit
+  return window and retaliatory $300 rent increase for housing complaints.'
+expected_issues:
+- id: h06-deposit-return
+  clause_type: deposit
+  rule_ids:
+  - us-lease.CA.003
+  severity: high
+  quote: Following move-out and key surrender, Landlord shall have sixty (60) calendar
+    days to inspect the Premises, compile invoices, and mail any remaining security
+    deposit balance to Tenant's forwarding address.
+- id: h06-retaliation
+  clause_type: retaliation
+  rule_ids:
+  - us-lease.CA.009
+  severity: high
+  quote: If Tenant files a habitability complaint with county housing officials or
+    city inspectors, Landlord may increase Tenant's monthly rent by $300.00 on the
+    next billing cycle to offset administrative inspection expenses.
