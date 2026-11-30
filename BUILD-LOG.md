@@ -47,3 +47,22 @@
 
 **Next**
 - Day 2: database, vector store and retrieval. Prompt: `prompts/day-2-retrieval.md`.
+
+**Day 2 build (30 November)**
+- Neon built the database, vector store and retrieval in about 20 minutes once Docker was installed: 8 commits, 42 files. Pull request #4, stacked on #3.
+- Re-run independently: ruff pass, pytest 77 passed and 4 skipped (the database tests, no database on the review side), npm test 53 passed, no keys committed.
+- Not re-run independently: migrations, pack load and database tests. Neon reports them passing on the Mac.
+- Embedding model: BAAI/bge-small-en-v1.5, run locally.
+- Problem found: no statute text was collected. California's official legislature site blocks automated clients with a 403 challenge, robots.txt included. Another official route is needed. Two California rules cite a bill and a court case, not a code section.
+- The retrieval eval scores 1.0 on the 10 starter cases. That number means nothing yet.
+
+**Design (30 November)**
+- Design audit and `DESIGN-SYSTEM.md` written. Main findings: 1,004 inline styles, 53 colours, 52 font sizes, the main button fails contrast.
+- Home page structure agreed with Ishmael: headline, upload, the agent's steps shown live, one example, three proof points.
+
+**Setup (30 November)**
+- Groq key, PostHog project key and Google Cloud project ID are in a git-ignored `.env` on the Mac. PostHog is on the EU cloud, free plan, with autocapture and session replay off.
+- Groq's free plan allows 8,000 tokens a minute for the model in use, which is too low for the pipeline. The paid plan is needed.
+
+**Next**
+- Day 2b: first live run against the real model, cost measurement, clause types, an official route for statute text. Prompt: `prompts/day-2b-live.md`.
