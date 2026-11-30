@@ -176,7 +176,7 @@ export async function runScan(
 
   let response: Response;
   try {
-    response = await fetch("/v1/scans", {
+    response = await fetch("/api/v1/scans", {
       method: "POST",
       body: formData,
     });
@@ -260,7 +260,7 @@ export async function askQuestion(req: AskRequest): Promise<AskResponse> {
 
   let response: Response;
   try {
-    response = await fetch("/v1/ask", {
+    response = await fetch("/api/v1/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req),
@@ -290,7 +290,7 @@ export async function submitFeedback(req: FeedbackRequest): Promise<FeedbackResp
 
   let response: Response;
   try {
-    response = await fetch("/v1/feedback", {
+    response = await fetch("/api/v1/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req),
