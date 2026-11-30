@@ -838,3 +838,32 @@ class TestFinding12DistinctRefusalOnNonTarget:
         assert run.result.escalated is True
         assert run.result.confidence == 0.0
         assert "not analysed as a lease" in run.result.summary.lower()
+
+
+class TestFinding13OrderedWindowedEllipsisQuotes:
+    def test_reversed_ellipsis_passages_are_rejected(self) -> None:
+        from engine.pipeline.citations import quote_appears_in_lease
+
+        lease = (
+            "Tenant pays a late fee of $250 if rent is overdue. "
+            "Landlord may enter the premises at any time without notice."
+        )
+        # Forward order within window passes:
+        assert quote_appears_in_lease("late fee of $250 ... enter the premises", lease) is True
+        # Reversed order (accepted in v1, rejected after finding 13) fails:
+        assert quote_appears_in_lease("enter the premises ... late fee of $250", lease) is False
+
+    def test_distant_ellipsis_passages_beyond_window_are_rejected(self) -> None:
+        from engine.pipeline.citations import MAX_ELLIPSIS_GAP_CHARS, quote_appears_in_lease
+
+        spacer = " Standard boilerplate clause." * ((MAX_ELLIPSIS_GAP_CHARS // 20) + 10)
+        lease = (
+            f"Section 1: Tenant shall deposit $3,000.{spacer} "
+            "Section 99: Landlord shall return keys upon request."
+        )
+        assert (
+            quote_appears_in_lease(
+                "Tenant shall deposit $3,000 ... Landlord shall return keys", lease
+            )
+            is False
+        )

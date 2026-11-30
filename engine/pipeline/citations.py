@@ -131,11 +131,16 @@ def _normalise_text(text: str) -> str:
     return result.strip()
 
 
+MAX_ELLIPSIS_GAP_CHARS = 2_000
+
+
 def quote_appears_in_lease(quote: str, lease_text: str) -> bool:
     """True when the quote appears in the document text.
 
     Ignores case, whitespace, and smart punctuation. Passages joined with an
-    ellipsis (``...`` or ``…``) are checked individually.
+    ellipsis (``...`` or ``…``) must appear in ascending document order with
+    at most ``MAX_ELLIPSIS_GAP_CHARS`` between consecutive passages (audit
+    finding 13, stricter than version 1).
     """
     haystack = _normalise_text(lease_text)
     passages: list[str] = []
@@ -147,10 +152,27 @@ def quote_appears_in_lease(quote: str, lease_text: str) -> bool:
         return False
     if len(" ".join(passages)) < MIN_QUOTE_LENGTH:
         return False
-    return all(
-        len(passage) >= MIN_PASSAGE_LENGTH and passage in haystack
-        for passage in passages
-    )
+    if any(len(passage) < MIN_PASSAGE_LENGTH for passage in passages):
+        return False
+
+    first = passages[0]
+    start_search = 0
+    while True:
+        first_pos = haystack.find(first, start_search)
+        if first_pos < 0:
+            return False
+        prev_end = first_pos + len(first)
+        matched_all = True
+        for passage in passages[1:]:
+            window_end = min(len(haystack), prev_end + MAX_ELLIPSIS_GAP_CHARS + len(passage))
+            next_pos = haystack.find(passage, prev_end, window_end)
+            if next_pos < 0 or (next_pos - prev_end) > MAX_ELLIPSIS_GAP_CHARS:
+                matched_all = False
+                break
+            prev_end = next_pos + len(passage)
+        if matched_all:
+            return True
+        start_search = first_pos + 1
 
 
 def ground_analysis(
