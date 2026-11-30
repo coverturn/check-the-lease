@@ -1,56 +1,64 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { useEffect } from "react";
+import { Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-import { ChatContextProvider } from "@/contexts/ChatContext";
-import { ChatBot } from "@/components/ChatBot";
-import NotFound from "@/pages/not-found";
+import { ConsentBanner } from "@/components/ds";
 import Home from "@/pages/home";
-import Upload from "@/pages/upload";
 import Results from "@/pages/results";
+import StatesPage from "@/pages/states";
+import StateDetailPage from "@/pages/state-detail";
+import HowItsBuilt from "@/pages/how-its-built";
+import HowItWorks from "@/pages/how-it-works";
 import About from "@/pages/about";
 import BuildLog from "@/pages/build-log";
-import HowItWorks from "@/pages/how-it-works";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
-import Resources from "@/pages/resources";
+import NotFound from "@/pages/not-found";
 
-const queryClient = new QueryClient();
+function UploadRedirect() {
+  const search = typeof window !== "undefined" ? window.location.search : "";
+  return <Redirect to={`/${search}`} replace />;
+}
 
-function Router() {
+function ScrollToTop() {
+  const [loc] = useLocation();
+  useEffect(() => {
+    if (!window.location.hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [loc]);
+  return null;
+}
+
+function AppRoutes() {
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/upload" component={Upload} />
-      <Route path="/results/:id" component={Results} />
-      <Route path="/about" component={About} />
-      <Route path="/build-log" component={BuildLog} />
-      <Route path="/how-it-works" component={HowItWorks} />
-      <Route path="/privacy" component={Privacy} />
-      <Route path="/terms" component={Terms} />
-      <Route path="/resources" component={Resources} />
-      <Route component={NotFound} />
-    </Switch>
+    <>
+      <ScrollToTop />
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route path="/upload" component={UploadRedirect} />
+        <Route path="/results/:id" component={Results} />
+        <Route path="/states" component={StatesPage} />
+        <Route path="/states/:code" component={StateDetailPage} />
+        <Route path="/resources">{() => <Redirect to="/states" replace />}</Route>
+        <Route path="/how-its-built" component={HowItsBuilt} />
+        <Route path="/how-it-works" component={HowItWorks} />
+        <Route path="/about" component={About} />
+        <Route path="/build-log" component={BuildLog} />
+        <Route path="/privacy" component={Privacy} />
+        <Route path="/terms" component={Terms} />
+        <Route component={NotFound} />
+      </Switch>
+    </>
   );
 }
 
-function App() {
+export default function App() {
   return (
     <LanguageProvider>
-      <ChatContextProvider>
-        <QueryClientProvider client={queryClient}>
-          <TooltipProvider>
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
-            </WouterRouter>
-            <Toaster />
-            <ChatBot />
-          </TooltipProvider>
-        </QueryClientProvider>
-      </ChatContextProvider>
+      <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <AppRoutes />
+        <ConsentBanner />
+      </WouterRouter>
     </LanguageProvider>
   );
 }
-
-export default App;

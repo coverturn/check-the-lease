@@ -1,968 +1,656 @@
-import { useState, useEffect } from "react";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
-import { Link, useLocation } from "wouter";
+import React, { useEffect, useMemo, useState } from "react";
+import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { StatePreviews } from "@/components/StatePreviews";
-import { STATE_NAMES } from "@/components/USStateMap";
-import { IconChevronRight, IconMapPin, IconSparkle, IconClock, IconWarning, IconUpload, IconKey, IconDocumentSmall, IconShield, IconHelp, IconUser, IconHouseSmall, IconPlus, IconFlag, IconBox, IconSearchSmall } from "@/components/icons/Icon";
+import { IconHouseSmall, IconUser } from "@/components/icons/Icon";
+import {
+  AgentSteps,
+  BusyState,
+  Button,
+  Card,
+  CitationChip,
+  ColorBlock,
+  ErrorState,
+  FileDrop,
+  FlagCard,
+  Footer,
+  Nav,
+  Select,
+} from "@/components/ds";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
+import { usePageMeta } from "@/lib/page-meta";
+import { getAllStates, getStateByCode, TERRITORY_CODES } from "@/lib/states";
+import {
+  ApiError,
+  createInitialSteps,
+  getApiMode,
+  PIPELINE_STEP_IDS,
+  runScan,
+  saveScanToSession,
+  SESSION_KEYS,
+  type Perspective,
+  type PipelineStepState,
+  type ScanIntake,
+  type SigningStage,
+} from "@/lib/api";
+import { buildMockScanResult } from "@/lib/mock-scan";
+import { bucketFileSize, classifyFileType, track } from "@/lib/analytics";
 import PhotoMovingSteps from "@assets/DTS_Chicago_to_LA_Alex_Tan_Photos_ID2720_1777779569750.webp";
-import PhotoMomBaby from "@assets/DTS_AWAY_Daniel_Faro_ID7514.webp";
 
-
-const EASE = "cubic-bezier(0.16,1,0.3,1)";
-
-const STEPS = [
-  { n: "01", title: "Upload your lease", body: "Drop the PDF. Any length, any state, any template.", borderRight: true },
-  { n: "02", title: "Pick your state", body: "We check it against your state's actual tenant protection rules and the obligations on landlords.", borderRight: true },
-  { n: "03", title: "Read what it actually says", body: "Plain English. Every risky clause named. Every legal citation sourced. In under 15 seconds.", borderRight: false },
-];
-
-const FEATURES = [
-  { label: "Key terms", desc: "Rent, deposit, late fees, entry rights, lease term. The numbers that matter most, pulled out and explained in plain English.", color: "#5A8B7A", right: true },
-  { label: "Risk flags", desc: "Clauses that conflict with state law or create liability. Each flagged with the specific rule it violates. Renters know what to push back on. Landlords know what courts will void.", color: "#7A2C3D", right: true },
-  { label: "Cited where it matters", desc: "Every flagged clause links back to the actual law your state has on the books. Other AI lease readers tell you 'this might be illegal.' We tell you which statute, and where to read it.", color: "#C97A4A", right: true },
-  { label: "Questions to raise", desc: "Renters: ask before signing. Landlords: fix before issuing. A checklist to ensure both sides understand exactly where they stand.", color: "#1E3A5F", right: false },
-];
-
-/* Numbered section eyebrow - sage, uppercase, magazine chapter style */
-function SectionEyebrow({ num, label }: { num: string; label: string }) {
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <span style={{
-        fontFamily: "var(--app-font-sans)",
-        fontSize: 11,
-        fontWeight: 500,
-        textTransform: "uppercase",
-        letterSpacing: "0.12em",
-        color: "var(--color-sage)",
-      }}>
-        {num}. {label}
-      </span>
-    </div>
-  );
+function readInitialStateParam(): string {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("state");
+    if (fromQuery) {
+      const matched = getStateByCode(fromQuery);
+      if (matched) return matched.code;
+    }
+    const stored = sessionStorage.getItem(SESSION_KEYS.preselectState);
+    if (stored) {
+      const matched = getStateByCode(stored);
+      if (matched) return matched.code;
+    }
+  } catch {
+    /* ignore */
+  }
+  return "";
 }
 
 export default function Home() {
-  useScrollReveal();
-
   const [, navigate] = useLocation();
-  const [ctaHover, setCtaHover] = useState(false);
-  const [sampleHover, setSampleHover] = useState(false);
-  const [heroState, setHeroState] = useState("");
-  const [scrollPct, setScrollPct] = useState(0);
+  const { lang } = useLanguage();
+  const t = useT(lang);
 
-  const startRead = () => {
-    try {
-      if (heroState) sessionStorage.setItem("ctl-preselect-state", heroState);
-    } catch { /* storage unavailable - upload still works */ }
-    navigate("/upload");
-  };
+  usePageMeta(
+    lang === "es"
+      ? "Check the Lease — Revisa tu contrato antes de firmar"
+      : "Check the Lease — Check your lease before you sign",
+    lang === "es"
+      ? "Sube tu contrato, elige tu estado y ve qué cláusulas son riesgosas junto con la ley estatal. 527 reglas en 56 estados y territorios."
+      : "Upload your lease, pick your state, and see what's risky alongside the state law that says so. 527 rules across 56 states and territories.",
+  );
+
+  // Form state — only file + state required; optional details default to renter, before signing
+  const [file, setFile] = useState<File | null>(null);
+  const [stateCode, setStateCode] = useState<string>(() => readInitialStateParam());
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [perspective, setPerspective] = useState<Perspective>("renter");
+  const [stage, setStage] = useState<SigningStage>("before");
+  const [isParent, setIsParent] = useState(false);
+  const [receivesHousingAid, setReceivesHousingAid] = useState(false);
+  const [isStudent, setIsStudent] = useState(false);
+  const [reviewingForSomeoneElse, setReviewingForSomeoneElse] = useState(false);
+
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [stateError, setStateError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanSteps, setScanSteps] = useState<PipelineStepState[]>(() => createInitialSteps());
+
+  // Interactive demo steps for Section 3 ("How the agent works")
+  const [demoSteps, setDemoSteps] = useState<PipelineStepState[]>(() =>
+    PIPELINE_STEP_IDS.map((id) => ({ id, status: "done" })),
+  );
+  const [replayingDemo, setReplayingDemo] = useState(false);
+
+  const sampleResult = useMemo(
+    () =>
+      buildMockScanResult(
+        {
+          state: "CA",
+          stage: "before",
+          perspective: "renter",
+          isParent: false,
+          receivesHousingAid: false,
+          isStudent: false,
+          reviewingForSomeoneElse: false,
+          language: lang,
+        },
+        "demo",
+      ),
+    [lang],
+  );
+
+  const allStates = useMemo(() => getAllStates(), []);
+  const stateGroups = useMemo(() => {
+    const states = allStates
+      .filter((s) => !TERRITORY_CODES.has(s.code))
+      .map((s) => ({ value: s.code, label: s.name }));
+    const territories = allStates
+      .filter((s) => TERRITORY_CODES.has(s.code))
+      .map((s) => ({ value: s.code, label: s.name }));
+    return [
+      { label: lang === "es" ? "Estados" : "States", options: states },
+      { label: lang === "es" ? "DC y territorios" : "DC & Territories", options: territories },
+    ];
+  }, [allStates, lang]);
 
   useEffect(() => {
-    const onScroll = () => {
-      const h = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollPct(h > 0 ? (window.scrollY / h) * 100 : 0);
+    track("landed", { page: "/", language: lang });
+  }, [lang]);
+
+  const handleFileChange = (next: File | null) => {
+    setFile(next);
+    if (next) {
+      setFileError(null);
+      track("upload_started", {
+        language: lang,
+        file_type: classifyFileType(next),
+        file_size_bucket: bucketFileSize(next.size),
+      });
+      track("upload_succeeded", {
+        language: lang,
+        file_type: classifyFileType(next),
+        file_size_bucket: bucketFileSize(next.size),
+      });
+    }
+  };
+
+  const handleMapSelect = (code: string) => {
+    setStateCode(code);
+    setStateError(null);
+    try {
+      sessionStorage.setItem(SESSION_KEYS.preselectState, code);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const focusCheckForm = (opts?: { code?: string; persp?: Perspective }) => {
+    if (opts?.code) {
+      handleMapSelect(opts.code);
+    }
+    if (opts?.persp) {
+      setPerspective(opts.persp);
+      setDetailsOpen(true);
+    }
+    const el = document.getElementById("check-lease");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let invalid = false;
+
+    if (!file) {
+      setFileError(t("filedrop_err_missing"));
+      invalid = true;
+    }
+    if (!stateCode) {
+      setStateError(t("home_state_err"));
+      invalid = true;
+    }
+    if (invalid || !file) return;
+
+    const intake: ScanIntake = {
+      state: stateCode,
+      stage,
+      perspective,
+      isParent,
+      receivesHousingAid,
+      isStudent,
+      reviewingForSomeoneElse,
+      language: lang,
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+
+    setIsScanning(true);
+    setScanError(null);
+    setIsBusy(false);
+    setScanSteps(createInitialSteps());
+
+    const startedAt = performance.now();
+    track("scan_started", {
+      state: stateCode,
+      language: lang,
+      perspective,
+      stage,
+      mode: getApiMode(),
+    });
+
+    try {
+      const result = await runScan(file, intake, {
+        onProgress: (steps) => setScanSteps(steps),
+      });
+      saveScanToSession(intake, result);
+      track("scan_completed", {
+        state: result.state,
+        language: lang,
+        perspective,
+        stage,
+        mode: result.mode,
+        issue_count: result.potential_issues.length,
+        high_count: result.potential_issues.filter((i) => i.severity === "high").length,
+        medium_count: result.potential_issues.filter((i) => i.severity === "medium").length,
+        low_count: result.potential_issues.filter((i) => i.severity === "low").length,
+        missing_count: result.stats.missing_protections,
+        question_count: result.questions.length,
+        escalated: result.escalated,
+        duration_ms: Math.round(performance.now() - startedAt),
+      });
+      navigate(`/results/${result.id}`);
+    } catch (err) {
+      setIsScanning(false);
+      if (err instanceof ApiError && err.code === "busy") {
+        setIsBusy(true);
+      } else {
+        setScanError(err instanceof Error ? err.message : t("state_error_title"));
+      }
+    }
+  };
+
+  const replayDemoSteps = async () => {
+    if (replayingDemo) return;
+    setReplayingDemo(true);
+    const steps = createInitialSteps();
+    setDemoSteps([...steps]);
+    for (let i = 0; i < steps.length; i++) {
+      steps[i] = { ...steps[i], status: "active" };
+      setDemoSteps([...steps]);
+      await new Promise((r) => setTimeout(r, 220));
+      steps[i] = { ...steps[i], status: "done" };
+      setDemoSteps([...steps]);
+    }
+    setReplayingDemo(false);
+  };
+
+  const sampleFlag = sampleResult.potential_issues[0];
 
   return (
-    <div
-      className="ctl-page"
-      style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bone)", color: "var(--color-ink)" }}
-    >
+    <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <SkipLink />
       <Nav />
 
-      {/* Scroll progress */}
-      <div aria-hidden={true} style={{ position: "fixed", top: 62, left: 0, right: 0, height: 2, zIndex: 100, background: "rgba(23,23,23,0.05)" }}>
-        <div style={{ height: "100%", width: `${scrollPct}%`, background: "#1E3A5F", transition: "width 0.1s linear" }} />
-      </div>
-
-      <main id="main" style={{ flex: 1, width: "100%" }} role="main">
-
-        {/* ═══════════════ HERO ═══════════════ */}
+      <main id="main" className="flex-1" role="main">
+        {/* ═══════════════ 1. HERO ON PLAIN PAPER ═══════════════ */}
         <section
-          id="hero-section"
+          id="check-lease"
           aria-labelledby="hero-heading"
-          style={{
-            position: "relative",
-            overflow: "hidden",
-            backgroundImage: "radial-gradient(circle, rgba(23,23,23,0.048) 1.5px, transparent 1.5px)",
-            backgroundSize: "26px 26px",
-          }}
+          className="border-b border-[var(--border-quiet)] py-6 sm:py-8 lg:py-10"
         >
-          {/* ── Hero video background ── */}
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            aria-hidden={true}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", zIndex: 0, opacity: 0.18, mixBlendMode: "multiply" }}
-          >
-            <source src={`${import.meta.env.BASE_URL}hero-video.mp4`} type="video/mp4" />
-          </video>
+          <div className="ctl-container">
+            <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
+              {/* Left (and first on phones): headline, one sentence, FileDrop + state picker */}
+              <div className="lg:col-span-7">
+                <h1 id="hero-heading" className="ctl-display m-0 text-[var(--ink)]">
+                  {t("home_h1_line1")}
+                  <br />
+                  <em className="italic text-[var(--navy)]">{t("home_h1_line2")}</em>
+                </h1>
 
-          {/* ── Floating illustrations ── */}
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", left: "-18px", top: "18%", opacity: 0.55, pointerEvents: "none", animation: "ctl-illus-float-a 8.5s ease-in-out infinite", zIndex: 0, color: "#5A8B7A" }}><IconKey size={120} /></div>
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", left: "-28px", bottom: "10%", opacity: 0.45, pointerEvents: "none", animation: "ctl-illus-float-b 11s ease-in-out infinite 1.8s", zIndex: 0, color: "#C97A4A" }}><IconHouseSmall size={155} /></div>
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", right: "-12px", top: "12%", opacity: 0.40, pointerEvents: "none", animation: "ctl-illus-float-c 9.5s ease-in-out infinite 3.2s", zIndex: 0, color: "#F4A480" }}><IconBox size={88} /></div>
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", right: "-18px", bottom: "18%", opacity: 0.35, pointerEvents: "none", animation: "ctl-illus-float-d 13s ease-in-out infinite 5s", zIndex: 0, color: "#5A8B7A" }}><IconDocumentSmall size={108} /></div>
+                <p className="ctl-lead m-0 mt-3 max-w-xl text-[var(--ink-2)]">
+                  {t("home_lead")}
+                </p>
 
-          {/* ── Decorative shapes ── */}
-          <div className="hero-floater" style={{ position: "absolute", top: "9%", left: "44%", animation: "star-twinkle 4s ease-in-out infinite", pointerEvents: "none", zIndex: 0, color: "#F5C547" }}>
-            <IconSparkle size={26} aria-hidden={true} />
-          </div>
-          <div className="hero-floater" style={{ position: "absolute", bottom: "22%", left: "40%", animation: "blob-bob 7s ease-in-out infinite 2.5s", pointerEvents: "none", zIndex: 0, color: "#5A8B7A" }}>
-            <IconPlus size={20} aria-hidden={true} />
-          </div>
-          <div className="hero-floater" style={{ position: "absolute", top: "38%", right: "46%", animation: "blob-bob 9s ease-in-out infinite 1s", pointerEvents: "none", zIndex: 0, color: "#C97A4A" }}>
-            <IconFlag size={22} aria-hidden={true} />
-          </div>
-          <div className="hero-floater" style={{ position: "absolute", top: "14%", right: "43%", animation: "blob-bob 6.5s ease-in-out infinite 4s", pointerEvents: "none", zIndex: 0, color: "#D4B8E5" }}>
-            <IconPlus size={20} aria-hidden={true} />
-          </div>
+                <form onSubmit={handleSubmit} noValidate className="mt-5 flex flex-col gap-3.5">
+                  <FileDrop
+                    file={file}
+                    onFileChange={handleFileChange}
+                    error={fileError}
+                    onErrorChange={setFileError}
+                    disabled={isScanning}
+                  />
 
-          <div
-            className="hero-grid"
-            style={{
-              maxWidth: 1160,
-              margin: "0 auto",
-              display: "grid",
-              gridTemplateColumns: "1fr",
-              alignItems: "center",
-              gap: "clamp(32px, 5vw, 80px)",
-              padding: "clamp(40px, 6vw, 120px) clamp(16px, 3vw, 48px)",
-              position: "relative",
-            }}
-          >
-            <style>{`
-              @media (min-width: 768px) {
-                .hero-grid { grid-template-columns: 1fr 1fr !important; }
-              }
-            `}</style>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+                    <Select
+                      id="hero-state-select"
+                      label={t("home_state_label")}
+                      placeholder={t("home_state_placeholder")}
+                      groups={stateGroups}
+                      value={stateCode}
+                      onChange={(e) => {
+                        setStateCode(e.target.value);
+                        if (e.target.value) setStateError(null);
+                      }}
+                      error={stateError}
+                      disabled={isScanning}
+                      containerClassName="sm:col-span-7"
+                    />
 
-            {/* ── Left: Text ── */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                    <div className="sm:col-span-5">
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                        loading={isScanning}
+                        className="w-full"
+                      >
+                        {isScanning ? t("home_cta_running") : t("home_cta")}
+                      </Button>
+                    </div>
+                  </div>
 
-              <h1
-                id="hero-heading"
-                className="hero-h1"
-                style={{
-                  fontFamily: "var(--app-font-serif)",
-                  fontWeight: 500,
-                  fontSize: "clamp(48px, 8vw, 96px)",
-                  lineHeight: 0.96,
-                  letterSpacing: "-0.04em",
-                  color: "var(--color-ink)",
-                  margin: 0,
-                  animation: `ctl-fade-up 0.7s 0.08s ${EASE} both`,
-                }}
-              >
-                Your lease,
-                <br />
-                <em style={{ fontStyle: "italic", color: "var(--color-ink-blue)" }}>in plain<br />English.</em>
-              </h1>
+                  {/* Optional details toggle + sample report link */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setDetailsOpen((v) => !v)}
+                      aria-expanded={detailsOpen}
+                      aria-controls="optional-intake-details"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 cursor-pointer"
+                    >
+                      <span>{detailsOpen ? t("home_details_hide") : t("home_details_toggle")}</span>
+                      <span aria-hidden="true">{detailsOpen ? "−" : "+"}</span>
+                    </button>
 
-              <p
-                className="hero-sub"
-                style={{
-                  fontFamily: "var(--app-font-sans)",
-                  fontSize: "clamp(15px, 1.8vw, 18px)",
-                  lineHeight: 1.55,
-                  marginTop: "clamp(20px, 3vw, 28px)",
-                  color: "var(--color-ink-muted)",
-                  maxWidth: 480,
-                  animation: `ctl-fade-up 0.7s 0.22s ${EASE} both`,
-                }}
-              >
-                Upload the PDF, pick your state, and read what it actually says - with the law behind every issue. Free for renters and landlords. Always.
-              </p>
+                    <Button href="/results/demo" variant="link">
+                      {t("home_sample_link")} →
+                    </Button>
+                  </div>
 
-              {/* ── The action: state + read, right in the hero ── */}
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 12,
-                  marginTop: "clamp(24px, 3.5vw, 36px)",
-                  width: "100%",
-                  maxWidth: 480,
-                  animation: `ctl-fade-up 0.7s 0.36s ${EASE} both`,
-                }}
-              >
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <label htmlFor="hero-state" className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-                    Choose your state or territory
-                  </label>
-                  <select
-                    id="hero-state"
-                    value={heroState}
-                    onChange={(e) => setHeroState(e.target.value)}
-                    style={{
-                      flex: "1 1 180px",
-                      minWidth: 170,
-                      padding: "12px 40px 12px 16px",
-                      borderRadius: 999,
-                      border: "2.5px solid #171717",
-                      backgroundColor: "#FFFFFF",
-                      color: heroState ? "var(--color-ink)" : "var(--color-ink-muted)",
-                      fontFamily: "var(--app-font-sans)",
-                      fontWeight: 500,
-                      fontSize: 14,
-                      appearance: "none",
-                      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23171717' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                      backgroundRepeat: "no-repeat",
-                      backgroundPosition: "right 16px center",
-                      cursor: "pointer",
-                      minHeight: 48,
-                      boxShadow: "3px 3px 0 0 rgba(23,23,23,0.18)",
-                    }}
-                  >
-                    <option value="">Your state…</option>
-                    {Object.entries(STATE_NAMES).map(([abbr, name]) => (
-                      <option key={abbr} value={abbr}>{name}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={startRead}
-                    className="mn-btn"
-                    onMouseEnter={() => setCtaHover(true)}
-                    onMouseLeave={() => setCtaHover(false)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 10,
-                      borderRadius: 999,
-                      padding: "12px 26px",
-                      fontFamily: "var(--app-font-sans)",
-                      fontWeight: 700,
-                      fontSize: 15,
-                      letterSpacing: "-0.01em",
-                      cursor: "pointer",
-                      background: ctaHover ? "#3D5F50" : "#5A8B7A",
-                      color: "#FBF8F1",
-                      border: "2.5px solid #171717",
-                      boxShadow: ctaHover ? "2px 2px 0 0 #171717" : "4px 4px 0 0 #171717",
-                      transform: ctaHover ? "translate(2px, 2px)" : "translate(0, 0)",
-                      transition: "background 0.2s, transform 0.12s ease, box-shadow 0.12s ease",
-                      minHeight: 48,
-                    }}
-                  >
-                    Read my lease
-                    <IconChevronRight size={16} style={{ transform: ctaHover ? "translateX(4px)" : "translateX(0)", transition: "transform 0.2s cubic-bezier(0.34,1.56,0.64,1)" }} aria-hidden={true} />
-                  </button>
-                </div>
-                <Link
-                  href="/results/demo"
-                  onMouseEnter={() => setSampleHover(true)}
-                  onMouseLeave={() => setSampleHover(false)}
-                  style={{
-                    fontFamily: "var(--app-font-sans)",
-                    fontSize: 14,
-                    fontWeight: 600,
-                    color: sampleHover ? "#3D5F50" : "var(--color-sage)",
-                    textDecoration: "underline",
-                    textUnderlineOffset: 3,
-                    width: "fit-content",
-                  }}
-                >
-                  Or see a sample report first →
-                </Link>
+                  {detailsOpen && (
+                    <Card id="optional-intake-details" surface="paper-2" shadow="none" padding="md">
+                      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                        <fieldset className="m-0 border-0 p-0">
+                          <legend className="ctl-label mb-2 text-[var(--ink-2)]">
+                            {t("home_persp_label")}
+                          </legend>
+                          <div className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                ["renter", t("home_persp_renter")],
+                                ["landlord", t("home_persp_landlord")],
+                                ["both", t("home_persp_both")],
+                              ] as const
+                            ).map(([val, label]) => (
+                              <button
+                                key={val}
+                                type="button"
+                                aria-pressed={perspective === val}
+                                onClick={() => setPerspective(val)}
+                                className={
+                                  perspective === val
+                                    ? "min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] cursor-pointer"
+                                    : "min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)] cursor-pointer"
+                                }
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </fieldset>
+
+                        <fieldset className="m-0 border-0 p-0">
+                          <legend className="ctl-label mb-2 text-[var(--ink-2)]">
+                            {t("home_stage_label")}
+                          </legend>
+                          <div className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                ["before", t("home_stage_before")],
+                                ["already", t("home_stage_already")],
+                              ] as const
+                            ).map(([val, label]) => (
+                              <button
+                                key={val}
+                                type="button"
+                                aria-pressed={stage === val}
+                                onClick={() => setStage(val)}
+                                className={
+                                  stage === val
+                                    ? "min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] cursor-pointer"
+                                    : "min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)] cursor-pointer"
+                                }
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </fieldset>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--border-quiet)] pt-4 sm:grid-cols-2">
+                        {[
+                          { id: "opt-parent", checked: isParent, set: setIsParent, label: t("home_opt_parent") },
+                          { id: "opt-aid", checked: receivesHousingAid, set: setReceivesHousingAid, label: t("home_opt_aid") },
+                          { id: "opt-student", checked: isStudent, set: setIsStudent, label: t("home_opt_student") },
+                          { id: "opt-other", checked: reviewingForSomeoneElse, set: setReviewingForSomeoneElse, label: t("home_opt_other") },
+                        ].map((item) => (
+                          <label
+                            key={item.id}
+                            htmlFor={item.id}
+                            className="flex min-h-[44px] cursor-pointer items-center gap-2.5 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
+                          >
+                            <input
+                              id={item.id}
+                              type="checkbox"
+                              checked={item.checked}
+                              onChange={(e) => item.set(e.target.checked)}
+                              className="h-5 w-5 accent-[var(--action)] cursor-pointer"
+                            />
+                            <span>{item.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
+
+                  {getApiMode() === "mock" && (
+                    <p className="ctl-small m-0 text-[var(--ink-2)]">{t("home_mock_note")}</p>
+                  )}
+
+                  {isScanning && (
+                    <div className="mt-2">
+                      <AgentSteps steps={scanSteps} collapsible={false} />
+                    </div>
+                  )}
+
+                  {isBusy && <BusyState onRetry={() => setIsBusy(false)} />}
+
+                  {scanError && (
+                    <ErrorState message={scanError} onDismiss={() => setScanError(null)} />
+                  )}
+                </form>
               </div>
 
-              {/* Stats - Fraunces 28px numbers */}
+              {/* Right (and below upload on phone): signature dark clause -> burgundy risk card */}
               <div
-                style={{
-                  display: "flex",
-                  gap: "clamp(16px, 3vw, 28px)",
-                  marginTop: "clamp(32px, 4vw, 48px)",
-                  paddingTop: "clamp(20px, 3vw, 32px)",
-                  borderTop: "1px solid var(--border-subtle)",
-                  animation: `ctl-fade-up 0.7s 0.5s ${EASE} both`,
-                }}
+                aria-label={t("example_caption")}
+                className="flex flex-col gap-3 lg:col-span-5 lg:pt-2"
               >
-                {[{ n: "All 50", l: "states", icon: IconMapPin }, { n: "Always", l: "free", icon: IconSparkle }, { n: "15s", l: "per lease", icon: IconClock }].map(({ n, l, icon: Icon }) => (
-                  <div key={l} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Icon size={14} aria-hidden={true} />
-                    <div>
-                      <div style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: 28, color: "var(--color-ink)", letterSpacing: "-0.03em", lineHeight: 1 }}>{n}</div>
-                      <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 12, color: "var(--color-ink-muted)", marginTop: 4, letterSpacing: "0.02em" }}>{l}</div>
+                <div
+                  data-surface="dark"
+                  className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--surface-dark)] p-5 text-[var(--on-dark)] shadow-[var(--shadow-card)]"
+                >
+                  <div className="mb-3 flex items-center gap-2">
+                    <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--burgundy)]" />
+                    <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--sun)]" />
+                    <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--sage)]" />
+                    <span className="ctl-label ml-2 text-[var(--on-dark-2)]">
+                      {t("example_from_lease")}
+                    </span>
+                  </div>
+                  <p className="ctl-quote m-0 italic text-[var(--on-dark)]">
+                    {t("example_clause")}
+                  </p>
+                </div>
+
+                <div
+                  aria-hidden="true"
+                  className="text-center font-display text-[length:var(--text-h3)] leading-none text-[var(--burgundy)]"
+                >
+                  ↓
+                </div>
+
+                <ColorBlock tone="burgundy" shadow="ink" padding="md">
+                  <div className="mb-3 inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-2.5 py-1 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--burgundy)]">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path
+                        d="M8 2L14.5 13.5H1.5L8 2Z"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M8 6.5V9.5M8 11.5V12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    </svg>
+                    <span>{t("example_risk_badge")}</span>
+                  </div>
+
+                  <h2 className="ctl-h3 m-0 mb-2 text-[var(--on-dark)]">
+                    {t("example_risk_title")}
+                  </h2>
+                  <p className="ctl-small m-0 mb-4 text-[var(--on-dark-2)]">
+                    {t("example_risk_body")}
+                  </p>
+                  <CitationChip citation="Cal. Civ. Code § 1954" stateCode="CA" onDark />
+                </ColorBlock>
+
+                <p className="ctl-small m-0 text-center font-display italic text-[var(--ink-2)]">
+                  {t("example_caption")}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ═══════════════ 2. THE MAP ═══════════════ */}
+        <StatePreviews
+          selectedState={stateCode || "CA"}
+          onSelectState={handleMapSelect}
+          onUseStateForScan={(code) => focusCheckForm({ code })}
+        />
+
+        {/* ═══════════════ 3. HOW THE AGENT WORKS (ONE NAVY BLOCK) ═══════════════ */}
+        <section aria-labelledby="agent-section-heading" className="pb-[var(--section-gap)]">
+          <div className="ctl-container">
+            <ColorBlock tone="navy" shadow="ink" padding="lg">
+              <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div className="max-w-2xl">
+                  <div className="ctl-label mb-2 text-[var(--sun)]">{t("agent_eyebrow")}</div>
+                  <h2 id="agent-section-heading" className="ctl-h2 m-0 mb-3 text-[var(--on-dark)]">
+                    {t("agent_heading")}
+                  </h2>
+                  <p className="ctl-body m-0 text-[var(--on-dark-2)]">{t("agent_lead")}</p>
+                </div>
+
+                <Button
+                  variant="onDarkOutline"
+                  size="md"
+                  onClick={() => void replayDemoSteps()}
+                  loading={replayingDemo}
+                >
+                  {t("agent_replay")}
+                </Button>
+              </div>
+
+              <AgentSteps
+                steps={demoSteps}
+                collapsible={false}
+                onDark
+                className="mb-6"
+              />
+
+              {/* Real FlagCard output from the sample lease */}
+              <div data-surface="light" className="mb-8 text-[var(--ink)]">
+                <FlagCard
+                  severity={sampleFlag.severity}
+                  title={sampleFlag.title}
+                  explanation={sampleFlag.explanation}
+                  quote={sampleFlag.original_quote}
+                  matchedPhrase={sampleFlag.matched_phrase}
+                  citation={sampleFlag.citation}
+                  stateCode="CA"
+                  confidence={sampleFlag.confidence}
+                  escalated={sampleFlag.escalated}
+                />
+              </div>
+
+              {/* Three grounded proof points */}
+              <div className="grid grid-cols-1 gap-4 border-t border-[var(--on-dark-border)] pt-6 sm:grid-cols-3">
+                {[
+                  { n: t("agent_proof_1_n"), l: t("agent_proof_1_l") },
+                  { n: t("agent_proof_2_n"), l: t("agent_proof_2_l") },
+                  { n: t("agent_proof_3_n"), l: t("agent_proof_3_l") },
+                ].map((stat) => (
+                  <div key={stat.l}>
+                    <div className="font-display text-[length:var(--text-h2)] leading-none text-[var(--sun)]">
+                      {stat.n}
                     </div>
+                    <div className="ctl-small mt-1.5 text-[var(--on-dark-2)]">{stat.l}</div>
                   </div>
                 ))}
               </div>
-            </div>
-
-            {/* ── Right: Animated Before → After demo ── */}
-            <div
-              className="hero-aside"
-              aria-label="Example: a scary lease clause, decoded"
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 0,
-                animation: `ctl-float-card 7s ease-in-out infinite, ctl-fade-up 0.9s 0.28s ${EASE} both`,
-              }}
-            >
-              {/* BEFORE: the scary clause - always visible */}
-              <div
-                style={{
-                  background: "#141414",
-                  borderRadius: 20,
-                  padding: "clamp(20px, 2.5vw, 28px)",
-                  border: "2px solid #171717",
-                  boxShadow: "6px 6px 0 0 #171717",
-                  marginBottom: 10,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 14 }}>
-                  <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "rgba(255,100,100,0.7)" }} />
-                  <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "rgba(255,200,50,0.5)" }} />
-                  <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "rgba(80,200,80,0.4)" }} />
-                  <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.15em", color: "rgba(251,248,241,0.65)", marginLeft: 8 }}>
-                    FROM YOUR LEASE
-                  </span>
-                </div>
-                <p style={{ fontFamily: "var(--app-font-mono)", fontSize: "clamp(12px, 1.5vw, 14px)", color: "rgba(251,248,241,0.95)", lineHeight: 1.7, margin: 0, fontStyle: "italic" }}>
-                  "Tenant waives the right to notice of entry. Landlord may enter the premises at any time for any purpose."
-                </p>
-              </div>
-
-              {/* Animated arrow - cycles via CSS class */}
-              <div
-                aria-hidden={true}
-                className="hero-cycle-arrow"
-                style={{
-                  textAlign: "center",
-                  fontSize: 20,
-                  color: "rgba(122,44,61,0.5)",
-                  padding: "6px 0",
-                  lineHeight: 1,
-                }}
-              >
-                ↓
-              </div>
-
-              {/* AFTER: wine - HIGH RISK result card - springs up via CSS class */}
-              <div
-                className="hero-cycle-result"
-                style={{
-                  background: "#7A2C3D",
-                  borderRadius: 20,
-                  padding: "clamp(20px, 2.5vw, 28px)",
-                  marginTop: 10,
-                  border: "2px solid #171717",
-                  boxShadow: "8px 8px 0 0 #171717",
-                }}
-              >
-                <div className="mn-badge"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 7,
-                    backgroundColor: "rgba(255,255,255,0.18)",
-                    borderRadius: 6,
-                    padding: "5px 12px",
-                    marginBottom: 16,
-                  }}
-                >
-                  <IconWarning size={14} aria-hidden={true} />
-                  <span style={{ fontFamily: "var(--app-font-sans)", fontWeight: 700, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.13em", color: "rgba(255,255,255,0.95)" }}>High Risk</span>
-                </div>
-
-                <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(16px, 2vw, 20px)", color: "#FBF8F1", letterSpacing: "-0.02em", margin: "0 0 10px", lineHeight: 1.25 }}>
-                  Your landlord can enter without any notice.
-                </h3>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(12px, 1.4vw, 14px)", color: "rgba(251,248,241,0.92)", lineHeight: 1.65, margin: 0 }}>
-                  In most states, landlords must give written notice before entering. This clause tries to waive that right entirely.
-                </p>
-              </div>
-
-              <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: 12, color: "var(--color-ink-muted)", textAlign: "center", marginTop: 14 }}>
-                This is what you get for every clause worth flagging.
-              </p>
-            </div>
-
+            </ColorBlock>
           </div>
         </section>
 
-        {/* ═══════════════ THE MAP - the differentiator, promoted ═══════════════ */}
-        <StatePreviews />
-
-        {/* ═══════════════ MARQUEE ═══════════════ */}
-        <div aria-hidden={true} style={{ overflow: "hidden", lineHeight: 0, borderTop: "1px solid var(--border-subtle)", borderBottom: "1px solid var(--border-subtle)" }}>
-          <svg viewBox="0 0 1200 72" width="100%" height="72" preserveAspectRatio="xMidYMid meet">
-            <path id="ctl-marquee-path" d="M 0,36 Q 300,8 600,32 T 1200,30" fill="none" />
-            <text style={{ fontFamily: "'Fraunces', Georgia, serif", fontStyle: "italic", fontSize: "18px", fill: "#1E3A5F", opacity: 0.55, letterSpacing: "-0.01em" }}>
-              <textPath href="#ctl-marquee-path" startOffset="0%">
-                we read your lease · so everyone gets a fair deal · free for renters · free for landlords · we read your lease · so everyone gets a fair deal · free for renters ·
-              </textPath>
-            </text>
-          </svg>
-        </div>
-
-        {/* ═══════════════ EDITORIAL PHOTO - Moving Day ═══════════════ */}
-        <div style={{ position: "relative", overflow: "hidden", height: "clamp(170px, 24vw, 300px)", borderTop: "2px solid #171717", borderBottom: "2px solid #171717" }}>
-          <img
-            loading="lazy"
-            decoding="async"
-            src={PhotoMovingSteps}
-            alt="A person carries a moving box marked FRAGILE up the front steps of a brownstone building"
-            style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 40%", display: "block" }}
-          />
-          <div aria-hidden={true} style={{ position: "absolute", inset: 0, background: "linear-gradient(to right, rgba(23,23,23,0.55) 0%, rgba(23,23,23,0.15) 60%, transparent 100%)" }} />
-          <div style={{ position: "absolute", bottom: "clamp(20px,4vw,36px)", left: "clamp(24px,4vw,56px)", maxWidth: 420 }}>
-            <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(18px,2.8vw,28px)", color: "rgba(251,248,241,0.95)", lineHeight: 1.3, margin: "0 0 8px", textShadow: "0 2px 16px rgba(0,0,0,0.5)", letterSpacing: "-0.02em" }}>
-              Every move starts with a lease.
-            </p>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(12px,1.3vw,14px)", color: "rgba(251,248,241,0.65)", margin: 0, textShadow: "0 1px 8px rgba(0,0,0,0.5)", letterSpacing: "0.02em" }}>
-              Make sure you know what you signed.
-            </p>
-          </div>
-        </div>
-
-        {/* ═══════════════ WHAT'S ACTUALLY IN THERE ═══════════════ */}
-        <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="clauses-heading"
-          style={{ padding: "clamp(56px,7vw,88px) clamp(24px,4vw,48px)", background: "var(--color-bone)", position: "relative", overflow: "hidden" }}
-        >
-          {/* ── Background icon graphic ── */}
-          <div aria-hidden={true} style={{ position: "absolute", left: "clamp(30px, 5vw, 100px)", top: "clamp(40px, 12vh, 120px)", opacity: 0.08, pointerEvents: "none", zIndex: 0, color: "rgba(23,23,23,0.2)" }}><IconDocumentSmall size={260} /></div>
-          
-          {/* ── Shapes ── */}
-          <div style={{ position: "absolute", top: "5%", right: "2%", animation: "star-twinkle 5s ease-in-out infinite 1s", pointerEvents: "none", zIndex: 1, color: "#F5C547" }}>
-            <IconSparkle size={30} aria-hidden={true} />
-          </div>
-          <div style={{ position: "absolute", bottom: "12%", left: "0.5%", animation: "blob-bob 9s ease-in-out infinite 3s", pointerEvents: "none", zIndex: 1, color: "#F4A480" }}>
-            <IconPlus size={24} aria-hidden={true} />
-          </div>
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <SectionEyebrow num="01" label="WHAT'S ACTUALLY IN THERE" />
-            <h2
-              id="clauses-heading"
-              style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(24px,3.5vw,42px)", letterSpacing: "-0.03em", lineHeight: 1.1, color: "var(--color-ink)", margin: "0 0 10px", maxWidth: 700 }}
-            >
-              Clauses that appear in millions of US leases.
-            </h2>
-            <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(16px,2vw,22px)", color: "var(--color-ink-muted)", margin: "0 0 16px", letterSpacing: "-0.01em" }}>
-              Most are unenforceable. Few people push back.
-            </p>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(14px,1.6vw,16px)", color: "var(--color-ink-muted)", lineHeight: 1.7, margin: "0 0 clamp(32px,5vw,52px)", maxWidth: 560 }}>
-              Courts reject these all the time. But you have to know they're there.
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px,1fr))", gap: 14 }}>
-              {[
-                {
-                  tag: "Entering Without Warning",
-                  clause: '"Landlord may enter the premises at any time, for any reason, without prior notice to Tenant."',
-                  cost: "Illegal in 48 states. Most require 24–48 hours written notice for non-emergency entry. You can refuse only if you know you have the right.",
-                  law: "e.g. Cal. Civ. Code § 1954 · NY RPL § 235-b",
-                },
-                {
-                  tag: "Living Conditions",
-                  clause: '"Tenant waives all right to repair, to withhold rent, or to seek any remedy for any defect or condition of the premises."',
-                  cost: "The implied warranty of habitability cannot be waived in any US state. Courts routinely void this - for tenants who actually challenge it.",
-                  law: "Implied Warranty of Habitability - all 50 states",
-                },
-                {
-                  tag: "Security Deposit",
-                  clause: '"Security deposit is non-refundable under all circumstances and will not be returned to Tenant for any reason."',
-                  cost: 'Every state limits what landlords can legally deduct. "Non-refundable deposit" is not a legal category. Most tenants walk away from thousands of dollars they were legally owed.',
-                  law: "Security deposit laws vary by state",
-                },
-              ].map(({ tag, clause, cost }) => (
-                <div
-                  key={tag}
-                  className="mn-shadow-clay"
-                  style={{ background: "#141414", border: "2px solid #171717", borderRadius: 16, overflow: "hidden", display: "flex", flexDirection: "column" }}
-                >
-                  <div style={{ padding: "13px 20px", borderBottom: "1px solid rgba(255,255,255,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "rgba(251,248,241,0.82)" }}>{tag}</span>
-                    <div style={{ display: "flex", gap: 4 }}>
-                      <div style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(255,100,100,0.65)" }} />
-                      <div style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(255,200,50,0.4)" }} />
-                      <div style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(80,200,80,0.3)" }} />
-                    </div>
-                  </div>
-                  <div style={{ padding: "20px 20px 16px", flex: 1 }}>
-                    <p style={{ fontFamily: "var(--app-font-mono)", fontSize: "clamp(11px,1.1vw,13px)", color: "rgba(251,248,241,0.95)", lineHeight: 1.75, margin: 0, fontStyle: "italic" }}>
-                      {clause}
-                    </p>
-                  </div>
-                  <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", padding: "16px 20px 20px" }}>
-                    <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: "#F4A480", marginBottom: 8 }}>What this costs</div>
-                    <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(251,248,241,0.9)", lineHeight: 1.65, margin: 0 }}>{cost}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Sourced stat strip - merged from The Problem */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px,1fr))", gap: 12, marginTop: "clamp(28px,4vw,44px)" }} className="problem-stats-grid">
-              {[
-                { n: "45M", l: "renter households in the US", src: "Harvard JCHS, 2024" },
-                { n: "40%", l: "of leases contain illegal clauses", src: "Penn Law / Massachusetts study" },
-                { n: "41%", l: "of renters dispute their deposit", src: "Zillow Renter Survey, 2024" },
-                { n: "1 in 13", l: "households faced eviction in 2023", src: "Eviction Lab, Princeton" },
-              ].map(({ n, l, src }) => (
-                <div key={n} style={{ background: "#FFFFFF", border: "2px solid #171717", borderRadius: 14, padding: "clamp(16px,2.5vw,24px)", boxShadow: "4px 4px 0 0 #F5C547" }}>
-                  <div style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(26px,3.5vw,40px)", color: "var(--color-ink)", letterSpacing: "-0.04em", lineHeight: 1, marginBottom: 8 }}>{n}</div>
-                  <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "var(--color-ink)", lineHeight: 1.5, marginBottom: 6 }}>{l}</div>
-                  <div style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: 10, color: "#6B6B6B", lineHeight: 1.4 }}>Source: {src}</div>
-                </div>
-              ))}
-            </div>
-
-            <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(14px,1.5vw,16px)", color: "var(--color-ink-muted)", textAlign: "center", marginTop: "clamp(28px,4vw,48px)" }}>
-              Check the Lease finds these and shows you the law that breaks them.
-            </p>
-          </div>
-        </section>
-
-        {/* ── Wavy section divider ── */}
-        <div aria-hidden={true} style={{ padding: "0 clamp(24px,4vw,48px)" }}>
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <svg viewBox="0 0 1200 28" width="100%" height="28" style={{ display: "block" }}>
-              <path d="M 0 14 Q 60 4 120 14 T 240 14 T 360 14 T 480 14 T 600 14 T 720 14 T 840 14 T 960 14 T 1080 14 T 1200 14" fill="none" stroke="#171717" strokeWidth="1.5" strokeLinecap="round" opacity="0.1"/>
-            </svg>
-          </div>
-        </div>
-
-        {/* ═══════════════ HOW IT WORKS ═══════════════ */}
-        <section
-          id="how-it-works"
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="how-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(48px, 6vw, 80px)", position: "relative", overflow: "hidden" }}
-        >
-          <div aria-hidden={true} style={{ position: "absolute", right: -60, top: "32%", opacity: 0.22, pointerEvents: "none", animation: "ctl-illus-float-b 12s ease-in-out infinite 2s", zIndex: 0, color: "#F4A480" }}><IconBox size={195} /></div>
-          <div style={{ maxWidth: 1160, margin: "0 auto", position: "relative", zIndex: 1 }}>
-
-            <div style={{ display: "flex", alignItems: "baseline", gap: 20, paddingBottom: 0, marginBottom: 0 }}>
-              <div>
-                <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--color-sage)", display: "block", marginBottom: 8 }}>
-                  02 - HOW IT WORKS
-                </span>
-                <h2
-                  id="how-heading"
-                  style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(24px, 3.5vw, 36px)", letterSpacing: "-0.025em", color: "var(--color-ink)", margin: 0 }}
-                >
-                  Three steps. <em style={{ fontStyle: "italic", color: "var(--color-ink-blue)" }}>Under a minute.</em>
-                </h2>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, 1fr)",
-                borderTop: "1px solid var(--border-subtle)",
-                marginTop: 28,
-              }}
-              className="steps-grid"
-            >
-              {STEPS.map((step, idx) => {
-                const stepIcons = [IconUpload, IconMapPin, IconDocumentSmall];
-                const StepIcon = stepIcons[idx];
-                return (
-                  <div
-                    key={step.n}
-                    style={{
-                      padding: "clamp(28px, 4vw, 48px) clamp(16px, 2.5vw, 36px)",
-                      borderRight: step.borderRight ? "1px solid var(--border-subtle)" : "none",
-                    }}
-                  >
-                    <div style={{ marginBottom: 20 }}>
-                      <StepIcon size={32} aria-hidden={true} />
-                    </div>
-                    <div
-                      aria-hidden={true}
-                      style={{
-                        fontFamily: "var(--app-font-serif)",
-                        fontStyle: "italic",
-                        fontWeight: 400,
-                        fontSize: "clamp(56px, 8vw, 80px)",
-                        lineHeight: 1,
-                        letterSpacing: "-0.05em",
-                        color: "var(--color-ink-blue)",
-                        opacity: 0.25,
-                        marginBottom: 20,
-                        userSelect: "none",
-                      }}
-                    >
-                      {step.n}
-                    </div>
-                    <h3
-                      style={{
-                        fontFamily: "var(--app-font-serif)",
-                        fontWeight: 500,
-                        fontSize: "clamp(18px, 2.2vw, 24px)",
-                        letterSpacing: "-0.02em",
-                        color: "var(--color-ink)",
-                        marginBottom: 10,
-                      }}
-                    >
-                      {step.title}
-                    </h3>
-                    <p
-                      style={{
-                        fontFamily: "var(--app-font-sans)",
-                        fontSize: 14,
-                        color: "var(--color-ink-muted)",
-                        lineHeight: 1.65,
-                        margin: 0,
-                      }}
-                    >
-                      {step.body}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-          </div>
-        </section>
-
-        {/* ═══════════════ FEATURES - four-part read ═══════════════ */}
-        <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="features-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(48px, 6vw, 80px)", position: "relative", overflow: "hidden" }}
-        >
-          {/* ── Background icon graphic ── */}
-          <div aria-hidden={true} style={{ position: "absolute", right: "clamp(30px, 6vw, 110px)", top: "clamp(50px, 15vh, 140px)", opacity: 0.07, pointerEvents: "none", zIndex: 0, color: "rgba(23,23,23,0.15)" }}><IconKey size={280} /></div>
-          
-          <div style={{ maxWidth: 1160, margin: "0 auto", position: "relative", zIndex: 1 }}>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
-              <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.18em", color: "var(--color-ink-muted)", whiteSpace: "nowrap" }}>
-                Every read · four parts
-              </span>
-              <div style={{ flex: 1, height: 1.5, background: "var(--border-subtle)" }} />
-            </div>
-
-            {/* 4-column strip - brand-semantic top borders */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: 14,
-              }}
-              className="features-grid"
-            >
-              {FEATURES.map((f, i) => {
-                const featureIcons = [IconKey, IconWarning, IconShield, IconHelp];
-                const FeatureIcon = featureIcons[i];
-                return (
-                  <div
-                    key={f.label}
-                    className="mn-shadow-only"
-                    style={{
-                      padding: "clamp(20px, 3vw, 30px) clamp(16px, 2vw, 24px)",
-                      backgroundColor: "#FFFFFF",
-                      border: "2px solid #171717",
-                      borderTop: `6px solid ${f.color}`,
-                      borderRadius: 14,
-                      boxShadow: "4px 4px 0 0 #171717",
-                    }}
-                  >
-                    <div style={{ marginBottom: 16 }}>
-                      <FeatureIcon size={28} aria-hidden={true} />
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: "var(--app-font-sans)",
-                        fontWeight: 600,
-                        fontSize: 11,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.1em",
-                        color: f.color,
-                        marginBottom: 12,
-                      }}
-                    >
-                      {f.label}
-                    </div>
-                    <p
-                      style={{
-                        fontFamily: "var(--app-font-sans)",
-                        fontSize: 14,
-                        color: "var(--color-ink-muted)",
-                        lineHeight: 1.65,
-                        margin: 0,
-                      }}
-                    >
-                      {f.desc}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-          </div>
-        </section>
-
-        {/* ═══════════════ WHO IT'S FOR ═══════════════ */}
+        {/* ═══════════════ 4. WHO IT IS FOR ═══════════════ */}
         <section
           id="who-its-for"
-          data-reveal
-          className="ctl-reveal"
           aria-labelledby="who-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(56px, 7vw, 88px)", position: "relative", overflow: "hidden" }}
+          className="pb-[var(--section-gap)]"
         >
-          {/* ── Background icon graphic ── */}
-          <div aria-hidden={true} style={{ position: "absolute", left: "clamp(20px, 4vw, 80px)", bottom: "clamp(30px, 10vh, 100px)", opacity: 0.08, pointerEvents: "none", zIndex: 0, color: "rgba(23,23,23,0.18)" }}><IconHouseSmall size={250} /></div>
-          
-          {/* ── Shapes ── */}
-          <div style={{ position: "absolute", top: "8%", right: "1%", animation: "star-twinkle 4.5s ease-in-out infinite 2s", pointerEvents: "none", zIndex: 1, color: "#F5C547" }}>
-            <IconSparkle size={28} aria-hidden={true} />
-          </div>
-          <div style={{ position: "absolute", bottom: "6%", left: "0.5%", animation: "blob-bob 7.5s ease-in-out infinite 1s", pointerEvents: "none", zIndex: 1, color: "#C97A4A" }}>
-            <IconFlag size={22} aria-hidden={true} />
-          </div>
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <SectionEyebrow num="03" label="WHO IT'S FOR" />
-            <h2
-              id="who-heading"
-              style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(24px,3.5vw,40px)", letterSpacing: "-0.025em", lineHeight: 1.1, color: "var(--color-ink)", margin: "0 0 clamp(28px,4vw,48px)" }}
-            >
-              Works for anyone with a lease.{" "}
-              <em style={{ fontStyle: "italic", color: "var(--color-ink-muted)" }}>From either side of the door.</em>
-            </h2>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px,1fr))", gap: 16 }} className="who-its-for-grid">
-
-              {/* Renters panel */}
-              <div id="renter-card" className="mn-shadow-clay" style={{ background: "#1E3A5F", border: "2px solid #171717", borderRadius: 24, padding: "clamp(32px,5vw,52px)", position: "relative", overflow: "hidden" }}>
-                <img loading="lazy" decoding="async" src={PhotoMomBaby} aria-hidden={true} alt="" style={{ position: "absolute", bottom: 0, right: 0, width: 220, height: 280, objectFit: "cover", objectPosition: "center 20%", opacity: 0.12, pointerEvents: "none", maskImage: "linear-gradient(to top left, rgba(0,0,0,0.6), transparent 65%)", WebkitMaskImage: "linear-gradient(to top left, rgba(0,0,0,0.6), transparent 65%)" }} />
-                <div style={{ marginBottom: 24 }}>
-                  <IconUser size={52} aria-hidden={true} />
-                </div>
-                <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.15em", color: "rgba(251,248,241,0.45)", marginBottom: 12 }}>FOR RENTERS</div>
-                <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(20px,2.5vw,28px)", letterSpacing: "-0.02em", lineHeight: 1.15, color: "var(--color-bone)", margin: "0 0 16px" }}>
-                  Know your rights.<br />Sign with confidence.
-                </h3>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(13px,1.5vw,15px)", color: "rgba(251,248,241,0.55)", lineHeight: 1.75, margin: "0 0 24px" }}>
-                  The law gives you more protection than most leases let on. Check the Lease flags what won't hold up in court, what you can push back on, and what protections your state guarantees - in under 15 seconds, for free.
-                </p>
-                <ul style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(251,248,241,0.5)", lineHeight: 2, margin: "0 0 28px", paddingLeft: 0, listStyle: "none" }}>
-                  {["Clauses that violate your state's law - and what to do about them", "Rights the law gives you that no lease can take away", "What to ask before you put pen to paper"].map(item => (
-                    <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                      <span style={{ color: "rgba(90,139,122,0.9)", marginTop: 1, flexShrink: 0 }}>→</span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/upload" className="mn-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "14px 28px", fontFamily: "var(--app-font-sans)", fontWeight: 600, fontSize: 14, textDecoration: "none", backgroundColor: "#5A8B7A", color: "#FBF8F1", border: "2px solid #171717", boxShadow: "4px 4px 0 0 #171717" }}>
-                  Read my lease →
-                </Link>
-              </div>
-
-              {/* Landlords panel */}
-              <div id="landlord-card" className="mn-shadow-sage" style={{ background: "#33544A", border: "2px solid #171717", borderRadius: 24, padding: "clamp(32px,5vw,52px)" }}>
-                <div style={{ marginBottom: 24 }}>
-                  <IconHouseSmall size={52} aria-hidden={true} />
-                </div>
-                <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.15em", color: "rgba(251,248,241,0.45)", marginBottom: 12 }}>FOR LANDLORDS</div>
-                <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(20px,2.5vw,28px)", letterSpacing: "-0.02em", lineHeight: 1.15, color: "var(--color-bone)", margin: "0 0 16px" }}>
-                  Stay compliant.<br />Stay rock solid in court.
-                </h3>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(13px,1.5vw,15px)", color: "rgba(251,248,241,0.55)", lineHeight: 1.75, margin: "0 0 24px" }}>
-                  A lease full of unenforceable clauses doesn't protect your property - it invites disputes. We flag what courts have already voided so your template is legally sound, your tenants are treated fairly, and you're covered if anything goes wrong.
-                </p>
-                <ul style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(251,248,241,0.5)", lineHeight: 2, margin: "0 0 28px", paddingLeft: 0, listStyle: "none" }}>
-                  {["Language courts have already ruled unenforceable", "State-specific compliance gaps that expose you to liability", "What to fix before you issue - not after a dispute starts"].map(item => (
-                    <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                      <span style={{ color: "rgba(201,122,74,0.9)", marginTop: 1, flexShrink: 0 }}>→</span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/upload" className="mn-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "14px 28px", fontFamily: "var(--app-font-sans)", fontWeight: 600, fontSize: 14, textDecoration: "none", backgroundColor: "var(--color-bone)", color: "#3a2a18", border: "2px solid #171717", boxShadow: "4px 4px 0 0 #171717" }}>
-                  Read my lease →
-                </Link>
-              </div>
-
-            </div>
-          </div>
-        </section>
-
-        {/* ═══════════════ FINAL CTA ═══════════════ */}
-        <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="cta-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(64px, 8vw, 100px)" }}
-        >
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <div
-              style={{
-                background: "#1E3A5F",
-                borderRadius: 28,
-                border: "2.5px solid #171717",
-                boxShadow: "6px 6px 0 0 #171717",
-                padding: "clamp(56px, 8vw, 96px) clamp(32px, 5vw, 72px)",
-                textAlign: "center",
-                position: "relative",
-                overflow: "hidden",
-              }}
-            >
-              <div aria-hidden={true} style={{ position: "absolute", left: -24, bottom: -16, opacity: 0.18, pointerEvents: "none", animation: "ctl-illus-float-a 10s ease-in-out infinite 1s", zIndex: 0, color: "#5A8B7A" }}><IconSearchSmall size={160} /></div>
-              <div aria-hidden={true} style={{ position: "absolute", right: -20, top: -10, opacity: 0.16, pointerEvents: "none", animation: "ctl-illus-float-d 9s ease-in-out infinite 3.5s", zIndex: 0, color: "#C97A4A" }}><IconKey size={115} /></div>
-
-              {/* Corner stamp */}
-              <svg aria-hidden={true} viewBox="0 0 44 44" width="52" height="52" style={{ position: "absolute", top: 18, right: 22, zIndex: 1 }}>
-                <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(251,248,241,0.28)" strokeWidth="2" strokeDasharray="3 2.5"/>
-                <text x="22" y="26" textAnchor="middle" style={{ fontFamily: "Fraunces, serif", fontStyle: "italic", fontSize: "10px", fill: "rgba(251,248,241,0.45)" }}>FREE</text>
-              </svg>
-
-              {/* Sunshine star */}
-              <svg aria-hidden={true} width="24" height="24" viewBox="0 0 24 24" style={{ position: "absolute", bottom: 24, left: 28, animation: "star-twinkle 5s ease-in-out infinite 1.5s", pointerEvents: "none", zIndex: 1 }}>
-                <path d="M12 2 L14 9 L21 12 L14 15 L12 22 L10 15 L3 12 L10 9 Z" fill="#F5C547" stroke="#171717" strokeWidth="1.5" strokeLinejoin="round"/>
-              </svg>
-
-              <h2
-                id="cta-heading"
-                style={{
-                  fontFamily: "var(--app-font-serif)",
-                  fontWeight: 500,
-                  fontSize: "clamp(30px, 5vw, 56px)",
-                  letterSpacing: "-0.035em",
-                  lineHeight: 1.0,
-                  color: "var(--color-bone)",
-                  margin: "0 0 18px",
-                  position: "relative",
-                }}
-              >
-                Know what you're signing.
-                <br />
-                <em style={{ fontStyle: "italic", color: "rgba(251,248,241,0.55)" }}>Before you agree.</em>
+          <div className="ctl-container">
+            <div className="mb-8">
+              <div className="ctl-label mb-2 text-[var(--action)]">{t("who_eyebrow")}</div>
+              <h2 id="who-heading" className="ctl-h2 m-0 text-[var(--ink)]">
+                {t("who_heading_1")}{" "}
+                <em className="italic text-[var(--ink-2)]">{t("who_heading_2")}</em>
               </h2>
+            </div>
 
-              <p
-                style={{
-                  fontFamily: "var(--app-font-sans)",
-                  fontSize: "clamp(14px, 1.8vw, 17px)",
-                  color: "rgba(251,248,241,0.6)",
-                  lineHeight: 1.6,
-                  margin: "0 auto 40px",
-                  maxWidth: 440,
-                  position: "relative",
-                }}
-              >
-                Free. No account required. Works for renters and landlords in all 50 states.
-              </p>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <ColorBlock id="renter-card" tone="navy" shadow="clay" padding="lg">
+                <div className="mb-4">
+                  <IconUser size={44} aria-hidden={true} />
+                </div>
+                <div className="ctl-label mb-2 text-[var(--sun)]">{t("who_renter_tag")}</div>
+                <h3 className="ctl-h3 m-0 mb-3 text-[var(--on-dark)]">{t("who_renter_title")}</h3>
+                <p className="ctl-body m-0 mb-6 text-[var(--on-dark-2)]">{t("who_renter_body")}</p>
+                <Button
+                  variant="onDark"
+                  onClick={() => focusCheckForm({ persp: "renter" })}
+                >
+                  {t("who_renter_cta")} →
+                </Button>
+              </ColorBlock>
 
-              <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", position: "relative" }}>
-                <Link
-                  href="/upload"
-                  className="mn-btn"
-                  style={{
-                    display: "inline-block",
-                    borderRadius: 999,
-                    padding: "16px 36px",
-                    fontFamily: "var(--app-font-sans)",
-                    fontWeight: 600,
-                    fontSize: 15,
-                    textDecoration: "none",
-                    backgroundColor: "#5A8B7A",
-                    color: "#FBF8F1",
-                    border: "2.5px solid #171717",
-                    boxShadow: "4px 4px 0 0 #171717",
-                    minHeight: 44,
-                  }}
+              <ColorBlock id="landlord-card" tone="forest" shadow="sage" padding="lg">
+                <div className="mb-4">
+                  <IconHouseSmall size={44} aria-hidden={true} />
+                </div>
+                <div className="ctl-label mb-2 text-[var(--sun)]">{t("who_landlord_tag")}</div>
+                <h3 className="ctl-h3 m-0 mb-3 text-[var(--on-dark)]">{t("who_landlord_title")}</h3>
+                <p className="ctl-body m-0 mb-6 text-[var(--on-dark-2)]">{t("who_landlord_body")}</p>
+                <Button
+                  variant="onDark"
+                  onClick={() => focusCheckForm({ persp: "landlord" })}
                 >
-                  Read my lease →
-                </Link>
-                <Link
-                  href="/results/demo"
-                  className="mn-btn-ghost"
-                  style={{
-                    display: "inline-block",
-                    borderRadius: 999,
-                    padding: "16px 36px",
-                    fontFamily: "var(--app-font-sans)",
-                    fontWeight: 500,
-                    fontSize: 15,
-                    textDecoration: "none",
-                    backgroundColor: "transparent",
-                    color: "rgba(251,248,241,0.85)",
-                    border: "2.5px solid rgba(251,248,241,0.35)",
-                    boxShadow: "4px 4px 0 0 #5A8B7A",
-                    minHeight: 44,
-                  }}
-                >
-                  Or see the sample report →
-                </Link>
-              </div>
+                  {t("who_landlord_cta")} →
+                </Button>
+              </ColorBlock>
             </div>
           </div>
         </section>
 
-        {/* ═══════════════ FOUNDER NOTE ═══════════════ */}
-        <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="founder-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(64px, 7vw, 96px)" }}
-        >
-          <div style={{ maxWidth: 640, margin: "0 auto" }}>
+        {/* ═══════════════ 5. PHOTO BAND ═══════════════ */}
+        <section aria-label={t("photo_band_title")}>
+          <div className="relative h-56 overflow-hidden border-y-2 border-[var(--ink)] sm:h-72">
+            <img
+              loading="lazy"
+              decoding="async"
+              src={PhotoMovingSteps}
+              alt="A person carries a moving box marked FRAGILE up the front steps of a brownstone building"
+              className="block h-full w-full object-cover object-center"
+            />
             <div
-              style={{
-                display: "flex",
-                gap: 20,
-                alignItems: "flex-start",
-                backgroundColor: "#FFFFFF",
-                border: "2.5px solid #171717",
-                borderRadius: 18,
-                boxShadow: "5px 5px 0 0 #F5C547",
-                padding: "clamp(22px, 3vw, 30px) clamp(22px, 3.5vw, 34px)",
-              }}
-            >
-              <div
-                aria-hidden={true}
-                style={{
-                  flexShrink: 0,
-                  width: 56,
-                  height: 56,
-                  borderRadius: "50%",
-                  backgroundColor: "#F5C547",
-                  border: "2px solid #171717",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconUser size={34} aria-hidden={true} />
-              </div>
-              <div>
-                <blockquote
-                  id="founder-heading"
-                  style={{ margin: 0, fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(15px, 2vw, 18px)", color: "var(--color-ink)", lineHeight: 1.7 }}
-                >
-                  "I built Check the Lease because no one should have to sign 35 pages of legal language without help. Renters and landlords both deserve a fair read - and the technology to deliver it has been here for years. Now it's free."
-                </blockquote>
-                <p style={{ fontFamily: "var(--app-font-mono)", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-ink-muted)", marginTop: 14 }}>— Ishmael · builder of Check the Lease</p>
-              </div>
+              aria-hidden="true"
+              className="absolute inset-0 bg-[var(--ink)] opacity-45"
+            />
+            <div className="ctl-container absolute inset-0 flex flex-col justify-end pb-6 sm:pb-10">
+              <p className="ctl-h2 m-0 max-w-lg italic text-[var(--paper)]">
+                {t("photo_band_title")}
+              </p>
+              <p className="ctl-small m-0 mt-1 text-[var(--on-dark-2)]">{t("photo_band_sub")}</p>
             </div>
           </div>
         </section>
-
       </main>
 
       <Footer />
-
-
     </div>
   );
 }
