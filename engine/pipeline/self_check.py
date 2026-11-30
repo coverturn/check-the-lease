@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+from opentelemetry import context as otel_context
 from pydantic import BaseModel
 
 from engine.llm.base import LLMClient, LLMResponse, Message
@@ -20,6 +21,7 @@ from engine.pipeline.llm_helpers import (
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Clause, Document, Finding, Plan
+from engine.tracing.otel import run_in_otel_context
 
 DEFAULT_MAX_CONCURRENCY = 4
 
@@ -147,8 +149,12 @@ def self_check_findings(
         ordered_outputs = [verify(candidate) for candidate in candidates]
     else:
         workers = min(max_concurrency, len(candidates))
+        parent_ctx = otel_context.get_current()
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(verify, candidate) for candidate in candidates]
+            futures = [
+                pool.submit(run_in_otel_context, parent_ctx, verify, candidate)
+                for candidate in candidates
+            ]
             ordered_outputs = [future.result() for future in futures]
 
     verified_findings: list[Finding] = []

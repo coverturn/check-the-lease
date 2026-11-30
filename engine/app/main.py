@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
+import time
 from typing import Annotated, Any
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from opentelemetry.trace import Status, StatusCode
 from pydantic import ValidationError
 
 from engine.app.security import (
@@ -40,6 +43,12 @@ from engine.pipeline import (
     run_pipeline,
 )
 from engine.retrieval import RuleRetriever, create_retriever
+from engine.tracing import (
+    configure_logging,
+    configure_tracing,
+    flush_tracing,
+    get_tracer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -206,7 +215,10 @@ def create_app(
 
     @application.exception_handler(Exception)
     async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error in engine API: %s", type(exc).__name__)
+        logger.error(
+            "Unhandled error in engine API",
+            extra={"event": "unhandled_error", "error_code": type(exc).__name__},
+        )
         return _error_response(500, UNAVAILABLE_MESSAGE, "INTERNAL_ERROR")
 
     @application.get("/healthz")
@@ -255,6 +267,7 @@ def create_app(
         if len(file_bytes) > MAX_SCAN_REQUEST_BYTES:
             return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
 
+        t0 = time.perf_counter()
         try:
             active_pack = get_pack()
             active_llm = get_llm()
@@ -263,29 +276,57 @@ def create_app(
                 file_bytes, parsed_intake, active_pack, active_llm, retriever=active_retriever
             )
         except PackLoadError:
-            logger.exception("Pack configuration error during scan")
+            logger.error(
+                "Pack configuration error during scan",
+                extra={
+                    "event": "scan_error",
+                    "route": "/v1/scans",
+                    "error_code": "PACK_LOAD_ERROR",
+                },
+            )
             return _error_response(
                 500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
             )
         except PipelineError as exc:
+            logger.warning(
+                "Scan failed with pipeline error",
+                extra={
+                    "event": "scan_error",
+                    "route": "/v1/scans",
+                    "status_code": exc.http_status,
+                    "error_code": exc.code,
+                },
+            )
             return _error_response(exc.http_status, exc.user_message, exc.code)
         except LLMRateLimitError:
-            logger.warning("Scan rate limited by model provider")
+            logger.warning(
+                "Scan rate limited by model provider",
+                extra={"event": "scan_error", "route": "/v1/scans", "error_code": "RATE_LIMITED"},
+            )
             return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
         except LLMProviderError as exc:
             logger.error(
-                "Model provider failed during scan (status=%s)",
-                exc.status_code,
+                "Model provider failed during scan",
+                extra={
+                    "event": "scan_error",
+                    "route": "/v1/scans",
+                    "status_code": exc.status_code,
+                    "error_code": "PROVIDER_UNAVAILABLE",
+                },
             )
             return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
 
+        duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        prompt_tokens = sum(t.prompt_tokens for t in run_result.traces)
+        completion_tokens = sum(t.completion_tokens for t in run_result.traces)
+        total_tokens = sum(t.total_tokens for t in run_result.traces)
+        model_calls = sum(t.model_calls for t in run_result.traces)
+        costs = [t.cost_usd for t in run_result.traces if t.cost_usd is not None]
+        total_cost = round(sum(costs), 8) if costs else 0.0
+        model_name = next((t.model for t in run_result.traces if t.model), None)
+
         tracker = get_spend_tracker()
         if tracker is not None:
-            prompt_tokens = sum(t.prompt_tokens for t in run_result.traces)
-            completion_tokens = sum(t.completion_tokens for t in run_result.traces)
-            costs = [t.cost_usd for t in run_result.traces if t.cost_usd is not None]
-            total_cost = round(sum(costs), 8) if costs else 0.0
-            model_name = next((t.model for t in run_result.traces if t.model), None)
             try:
                 tracker.record_usage(
                     route="/v1/scans",
@@ -295,7 +336,31 @@ def create_app(
                     cost_usd=total_cost,
                 )
             except Exception:
-                logger.exception("Failed to record scan spend in database")
+                logger.error(
+                    "Failed to record scan spend in database",
+                    extra={"event": "spend_record_error", "route": "/v1/scans"},
+                )
+
+        logger.info(
+            "Scan completed",
+            extra={
+                "event": "scan_completed",
+                "route": "/v1/scans",
+                "status_code": 200,
+                "jurisdiction": parsed_intake.state,
+                "duration_ms": duration_ms,
+                "model": model_name or "none",
+                "model_calls": model_calls,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": total_tokens,
+                "cost_usd": total_cost,
+                "issue_count": len(run_result.result.potential_issues),
+                "outcome": "ok",
+            },
+        )
+        if is_cloud_run():
+            flush_tracing()
 
         payload: dict[str, Any] = run_result.result.model_dump(mode="json")
         return JSONResponse(status_code=200, content=payload)
@@ -319,31 +384,91 @@ def create_app(
         except (ValueError, ValidationError):
             return _error_response(400, "Invalid question payload.", "INVALID_REQUEST")
 
-        try:
-            active_pack = get_pack()
-            active_llm = get_llm()
-            active_retriever = get_retriever(active_pack)
-            response = answer_question(body, active_pack, active_retriever, active_llm)
-        except PackLoadError:
-            logger.exception("Pack configuration error during ask")
-            return _error_response(
-                500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
-            )
-        except PipelineError as exc:
-            return _error_response(exc.http_status, exc.user_message, exc.code)
-        except LLMRateLimitError:
-            logger.warning("Ask request rate limited by model provider")
-            return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
-        except LLMProviderError as exc:
-            logger.error(
-                "Model provider failed during ask (status=%s)",
-                exc.status_code,
-            )
-            return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+        t0 = time.perf_counter()
+        tracer = get_tracer()
+        with tracer.start_as_current_span("pipeline.ask") as ask_span:
+            ask_span.set_attribute("jurisdiction", body.state)
+            ask_span.set_attribute("language", body.language)
+            try:
+                active_pack = get_pack()
+                active_llm = get_llm()
+                active_retriever = get_retriever(active_pack)
+                response = answer_question(body, active_pack, active_retriever, active_llm)
+            except PackLoadError:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", "PACK_LOAD_ERROR")
+                ask_span.set_status(Status(StatusCode.ERROR, "PACK_LOAD_ERROR"))
+                logger.error(
+                    "Pack configuration error during ask",
+                    extra={
+                        "event": "ask_error",
+                        "route": "/v1/ask",
+                        "error_code": "PACK_LOAD_ERROR",
+                    },
+                )
+                return _error_response(
+                    500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
+                )
+            except PipelineError as exc:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", exc.code)
+                ask_span.set_status(Status(StatusCode.ERROR, exc.code))
+                return _error_response(exc.http_status, exc.user_message, exc.code)
+            except LLMRateLimitError:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", "RATE_LIMITED")
+                ask_span.set_status(Status(StatusCode.ERROR, "RATE_LIMITED"))
+                logger.warning(
+                    "Ask request rate limited by model provider",
+                    extra={"event": "ask_error", "route": "/v1/ask", "error_code": "RATE_LIMITED"},
+                )
+                return _error_response(
+                    429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"}
+                )
+            except LLMProviderError as exc:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", "PROVIDER_UNAVAILABLE")
+                ask_span.set_status(Status(StatusCode.ERROR, "PROVIDER_UNAVAILABLE"))
+                logger.error(
+                    "Model provider failed during ask",
+                    extra={
+                        "event": "ask_error",
+                        "route": "/v1/ask",
+                        "status_code": exc.status_code,
+                        "error_code": "PROVIDER_UNAVAILABLE",
+                    },
+                )
+                return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+
+            duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            ask_span.set_attribute("duration_ms", duration_ms)
+            ask_span.set_attribute("outcome", "ok")
+            ask_span.set_attribute("answered", response.answered)
+            ask_span.set_attribute("citation_count", len(response.citations))
+
+        logger.info(
+            "Ask completed",
+            extra={
+                "event": "ask_completed",
+                "route": "/v1/ask",
+                "status_code": 200,
+                "jurisdiction": body.state,
+                "duration_ms": duration_ms,
+                "answered": response.answered,
+                "citation_count": len(response.citations),
+                "outcome": "ok",
+            },
+        )
+        if is_cloud_run():
+            flush_tracing()
 
         return JSONResponse(status_code=200, content=response.model_dump(mode="json"))
 
     return application
 
+
+configure_logging()
+if "pytest" not in sys.modules and "PYTEST_CURRENT_TEST" not in os.environ:
+    configure_tracing()
 
 app = create_app()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+from opentelemetry import context as otel_context
 from pydantic import BaseModel, Field
 
 from engine.llm.base import LLMClient, LLMResponse, Message
@@ -16,6 +17,7 @@ from engine.pipeline.llm_helpers import (
 )
 from engine.pipeline.models import Clause, Finding, Intake, Plan, RetrievedRule
 from engine.retrieval.base import RuleRetriever
+from engine.tracing.otel import run_in_otel_context
 
 DEFAULT_MAX_CONCURRENCY = 4
 
@@ -159,8 +161,12 @@ def analyse_clauses(
         ordered_outputs = [run_for(clause) for clause in clauses]
     else:
         workers = min(max_concurrency, len(clauses))
+        parent_ctx = otel_context.get_current()
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(run_for, clause) for clause in clauses]
+            futures = [
+                pool.submit(run_in_otel_context, parent_ctx, run_for, clause)
+                for clause in clauses
+            ]
             ordered_outputs = [future.result() for future in futures]
 
     findings: list[Finding] = []
