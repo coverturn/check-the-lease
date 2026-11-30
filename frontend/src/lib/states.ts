@@ -1,10 +1,12 @@
 import rawStatePreviews from "@state-data";
 import resourcesHub from "@/data/resources-hub.json";
 import ruleCorrections from "@/data/rule-corrections.json";
+import plainRulesData from "@/data/plain-rules.json";
 
 export interface StateRule {
   id?: string;
   text: string;
+  plain?: { en: string; es: string };
   citation?: string;
 }
 
@@ -69,6 +71,7 @@ const rawStates = (rawStatePreviews as { states: Record<string, RawStateEntry> }
 const legalAidByCode = resourcesHub.states as Record<string, { name: string; legal_aid: LegalAidOrg[] }>;
 const omittedRuleIds = new Set<string>(ruleCorrections.omit ?? []);
 const citationOverrides: Record<string, string> = ruleCorrections.citations ?? {};
+const plainRules = plainRulesData as Record<string, { en: string; es: string }>;
 
 export const NATIONAL_LEGAL_AID: LegalAidOrg[] = resourcesHub.national;
 
@@ -85,6 +88,7 @@ const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
         return {
           id,
           text: rule.text,
+          plain: plainRules[id],
           citation: citationOverrides[id] ?? rule.citation,
         };
       })

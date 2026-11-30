@@ -1,0 +1,42 @@
+{
+  "us-lease.CA.002": {
+    "en": "Your landlord must give 24 hours' written notice before coming in, unless it is an urgent problem.",
+    "es": "Tu dueño debe avisar por escrito 24 horas antes de entrar, salvo en una emergencia."
+  },
+  "us-lease.CA.003": {
+    "en": "Your landlord must return your deposit within 21 days after you move out, with a list of any money kept.",
+    "es": "Tu dueño debe devolver tu depósito en 21 días tras salir, con la lista de cobros."
+  },
+  "us-lease.CA.004": {
+    "en": "In buildings 15 years or older, rent can go up at most 5% plus local cost of living, and never over 10% a year.",
+    "es": "En edificios de 15 años o más, la renta sube como máximo 5% más costo de vida, y nunca más de 10% al año."
+  },
+  "us-lease.CA.005": {
+    "en": "To end a month-by-month lease, you get 30 days' notice under one year. After one year, your landlord needs a legal reason.",
+    "es": "Para terminar un contrato mes a mes, deben dar 30 días antes del año. Tras un año, necesitan una causa legal."
+  },
+  "us-lease.CA.006": {
+    "en": "Most landlords can ask for at most one month's rent as a deposit. Small landlords with few homes can ask for up to two months.",
+    "es": "Casi todos los dueños pueden pedir como máximo un mes de renta de depósito. Dueños pequeños pueden pedir hasta dos meses."
+  },
+  "us-lease.CA.007": {
+    "en": "A late fee must match the real cost of a late payment. A random big fine may not hold up.",
+    "es": "El cargo por pago tarde debe cubrir el costo real. Una multa grande al azar puede no ser válida."
+  },
+  "us-lease.CA.008": {
+    "en": "Your landlord must tell you in writing who runs the home, how your deposit is held, shared bills, and known risks.",
+    "es": "Tu dueño debe informarte por escrito quién maneja la casa, dónde está tu depósito, recibos compartidos y riesgos."
+  },
+  "us-lease.CA.009": {
+    "en": "Your landlord cannot punish you by raising rent, cutting services, or kicking you out for speaking up about your rights.",
+    "es": "Tu dueño no puede castigarte subiendo la renta, cortando servicios o sacándote por pedir tus derechos."
+  },
+  "us-lease.CA.010": {
+    "en": "If rent is late, you get 3 days to pay or move out, not counting weekends or court holidays.",
+    "es": "Si debes renta, tienes 3 días para pagar o salir, sin contar fines de semana ni festivos."
+  },
+  "us-lease.CA.011": {
+    "en": "If your landlord will not fix big problems, state law may let you hold back rent or pay for repairs and take it off rent.",
+    "es": "Si tu dueño no arregla fallas graves, la ley puede dejarte retener renta o pagar el arreglo y descontarlo."
+  }
+}

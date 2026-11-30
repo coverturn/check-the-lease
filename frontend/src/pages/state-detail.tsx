@@ -24,6 +24,8 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
 
   const citationText = rule.citation ?? "";
   const formattedLaw = citationText.includes("§") ? citationText : citationText ? `§ ${citationText}` : "";
+  const hasPlain = Boolean(rule.plain);
+  const displayRuleText = rule.plain ? rule.plain[lang] : rule.text;
 
   return (
     <Card padding="md" shadow="ink" className="flex flex-col justify-between gap-3">
@@ -31,10 +33,10 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
         <div className="ctl-label mb-1.5 text-[var(--ink-2)]">
           {String(index + 1).padStart(2, "0")}
         </div>
-        <p className="ctl-body m-0 text-[var(--ink)]">{rule.text}</p>
+        <p className="ctl-body m-0 text-[var(--ink)]">{displayRuleText}</p>
       </div>
 
-      {formattedLaw && (
+      {(formattedLaw || hasPlain) && (
         <div>
           <button
             type="button"
@@ -46,8 +48,15 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
           </button>
 
           {lawOpen && (
-            <div className="mt-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-mono text-[length:var(--text-label)] text-[var(--ink)]">
-              {formattedLaw}
+            <div className="mt-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 text-[var(--ink)]">
+              {formattedLaw && (
+                <div className="font-mono text-[length:var(--text-label)] font-semibold text-[var(--ink)]">
+                  {formattedLaw}
+                </div>
+              )}
+              {hasPlain && (
+                <p className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">{rule.text}</p>
+              )}
             </div>
           )}
         </div>
@@ -196,12 +205,13 @@ export default function StateDetailPage() {
             <h2 id="rules-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
               {t("state_rules_heading")} ({state.rights.length})
             </h2>
-            {lang === "es" && (
+            {lang === "es" && !state.rights.every((r) => Boolean(r.plain)) ? (
               <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">
                 Las citas y resúmenes oficiales de cada estado se muestran en inglés.
               </p>
+            ) : (
+              <div className="mb-4" />
             )}
-            {lang !== "es" && <div className="mb-4" />}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {visibleRules.map((rule, idx) => (

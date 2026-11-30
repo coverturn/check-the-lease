@@ -136,7 +136,7 @@ describe("reading level & plain-language rules (Rule 3 from day-5c-restructure)"
       { name: "Check Progress (/check?step=progress&state=CA)", url: "/check?step=progress&state=CA", ui: <CheckPage /> },
       // On /states and /states/ca we exclude the 56 state proper-noun directory & raw worker data summaries
       { name: "States (/states)", url: "/states", ui: <StatesPage />, exclude: "[data-testid='states-grid'], ul" },
-      { name: "State portal (/states/ca)", url: "/states/ca", ui: <StateDetailPage code="CA" />, exclude: "ul, ol" },
+      { name: "State portal (/states/ca)", url: "/states/ca", ui: <StateDetailPage />, exclude: "ul, ol" },
       { name: "Report (/results/demo)", url: "/results/demo", ui: <ResultsPage id="demo" /> },
       { name: "How it works (/how-it-works)", url: "/how-it-works", ui: <HowItWorksPage /> },
       { name: "About (/about)", url: "/about", ui: <AboutPage /> },

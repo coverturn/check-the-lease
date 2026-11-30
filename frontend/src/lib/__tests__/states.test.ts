@@ -22,4 +22,15 @@ describe("state rule data and frontend corrections", () => {
     expect(ca006!.citation).toBe("Cal. Civ. Code § 1950.5");
     expect(ca!.rights.some((r) => r.citation?.includes("1940.5(g)"))).toBe(false);
   });
+
+  it("provides plain-language one-liners for every active California rule while keeping source text intact", () => {
+    const ca = getStateByCode("CA")!;
+    expect(ca.rights.length).toBe(10);
+    for (const rule of ca.rights) {
+      expect(rule.plain?.en).toBeTruthy();
+      expect(rule.plain?.es).toBeTruthy();
+      expect(rule.plain!.en).not.toMatch(/month-to-month tenancy|just cause|\bCPI\b|itemised/i);
+      expect(rule.text.length).toBeGreaterThan(10);
+    }
+  });
 });
