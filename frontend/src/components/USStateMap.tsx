@@ -54,7 +54,7 @@ export function USFlag({ width: w = 52, height: h = 28 }: { width?: number; heig
       viewBox={`0 0 ${w} ${h}`}
       role="img"
       aria-label="United States flag"
-      className="block shrink-0 rounded-[2px] border border-[var(--ink)]"
+      className="block shrink-0 rounded-none border border-[var(--ink)]"
     >
       {Array.from({ length: 13 }, (_, i) => (
         <rect

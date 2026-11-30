@@ -321,6 +321,7 @@ export default function Results() {
         >
           <div className="ctl-container max-w-lg text-center">
             <div
+              data-surface="light"
               role={stateConfig.isAlert ? "alert" : "status"}
               className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-10"
             >

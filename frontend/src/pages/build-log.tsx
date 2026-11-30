@@ -62,50 +62,60 @@ export default function BuildLog() {
       <SkipLink />
       <Nav />
 
-      <main id="main" className="ctl-container flex-1 py-12 sm:py-16" role="main">
-        <article className="ctl-reading flex flex-col gap-10">
-          <header>
-            <div className="ctl-label mb-2 text-[var(--action)]">
-              {isEs ? "Diario" : "Build log"}
+      <main id="main" className="flex-1" role="main">
+        <section
+          data-surface="dark"
+          aria-labelledby="buildlog-heading"
+          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
+        >
+          <div className="ctl-container">
+            <div className="ctl-reading">
+              <div className="ctl-label mb-2 text-[var(--sun)]">
+                {isEs ? "Diario" : "Build log"}
+              </div>
+              <h1 id="buildlog-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
+                {isEs ? (
+                  <>
+                    Cómo <em className="italic text-[var(--sun)]">tomó forma.</em>
+                  </>
+                ) : (
+                  <>
+                    How it <em className="italic text-[var(--sun)]">came together.</em>
+                  </>
+                )}
+              </h1>
+              <p className="ctl-lead m-0 text-[var(--on-dark-2)]">
+                {isEs
+                  ? "Notas de Ishmael McCalla. De mayo de 2026 a la versión 2."
+                  : "Notes from Ishmael McCalla. From May 2026 to version 2."}
+              </p>
             </div>
-            <h1 className="ctl-display m-0 mb-4 text-[var(--ink)]">
-              {isEs ? (
-                <>
-                  Cómo <em className="italic text-[var(--navy)]">tomó forma.</em>
-                </>
-              ) : (
-                <>
-                  How it <em className="italic text-[var(--navy)]">came together.</em>
-                </>
-              )}
-            </h1>
-            <p className="ctl-lead m-0 text-[var(--ink-2)]">
-              {isEs
-                ? "Notas de Ishmael McCalla. De mayo de 2026 a la versión 2."
-                : "Notes from Ishmael McCalla. From May 2026 to version 2."}
-            </p>
-          </header>
+          </div>
+        </section>
 
-          <ol className="m-0 flex list-none flex-col gap-6 p-0">
-            {ENTRIES.map((entry) => (
-              <li
-                key={entry.hours.en}
-                className="border-b border-[var(--border-quiet)] pb-6 last:border-b-0 last:pb-0"
-              >
-                <div className="ctl-label mb-1 text-[var(--action)]">{entry.hours[lang]}</div>
-                <h2 className="ctl-h3 m-0 mb-2 italic text-[var(--ink)]">{entry.heading[lang]}</h2>
-                <p className="ctl-body m-0 text-[var(--ink-2)]">{entry.body[lang]}</p>
-              </li>
-            ))}
-          </ol>
+        <article className="ctl-container py-12 sm:py-16">
+          <div className="ctl-reading flex flex-col gap-10">
+            <ol className="m-0 flex list-none flex-col gap-6 p-0">
+              {ENTRIES.map((entry) => (
+                <li
+                  key={entry.hours.en}
+                  className="border-b border-[var(--border-quiet)] pb-6 last:border-b-0 last:pb-0"
+                >
+                  <div className="ctl-label mb-1 text-[var(--action)]">{entry.hours[lang]}</div>
+                  <h2 className="ctl-h3 m-0 mb-2 italic text-[var(--ink)]">{entry.heading[lang]}</h2>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">{entry.body[lang]}</p>
+                </li>
+              ))}
+            </ol>
 
-          <div className="flex flex-wrap gap-3 border-t border-[var(--border-quiet)] pt-6">
-            <Button href="/check" variant="primary">
-              {isEs ? "Revisar mi contrato" : "Check my lease"}
-            </Button>
-            <Button href="/how-its-built" variant="secondary">
-              {isEs ? "Cómo está hecho" : "How it's built"}
-            </Button>
+            <div className="flex flex-wrap gap-3 border-t border-[var(--border-quiet)] pt-6">
+              <Button href="/check" variant="primary">
+                {isEs ? "Revisar mi contrato" : "Check my lease"}
+              </Button>
+              <Button href="/how-its-built" variant="secondary">
+                {isEs ? "Cómo está hecho" : "How it's built"}
+              </Button>
+            </div>
           </div>
         </article>
       </main>

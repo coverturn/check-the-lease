@@ -25,7 +25,7 @@ export function QuoteBlock({
     return (
       <>
         {before}
-        <mark className="rounded-[4px] bg-[var(--sun)] px-1 py-0.5 text-[var(--ink)]">
+        <mark className="bg-[var(--sun)] px-1 py-0.5 text-[var(--ink)]">
           {match}
         </mark>
         {after}

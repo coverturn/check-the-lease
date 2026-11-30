@@ -358,11 +358,12 @@ export default function CheckPage() {
           </section>
         )}
 
-        {/* ═══════════════ STEP 2: UPLOAD YOUR LEASE (<= 30 words) ═══════════════ */}
+        {/* ═══════════════ STEP 2: UPLOAD YOUR LEASE (<= 30 words, bold Sun Yellow block) ═══════════════ */}
         {step === 2 && (
           <section
+            data-surface="light"
             aria-labelledby="check-step-heading"
-            className="flex flex-1 items-center bg-[var(--paper-2)] py-10 sm:py-14"
+            className="flex flex-1 items-center bg-[var(--sun)] py-10 text-[var(--ink)] sm:py-14"
           >
             <div className="ctl-container max-w-xl">
               <h1 id="check-step-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
