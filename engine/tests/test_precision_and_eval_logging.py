@@ -150,3 +150,89 @@ def test_leases_hard_suite_validates_with_12_cases_and_long_documents() -> None:
     assert all(wc >= 3000 for wc in long_counts)
     clean_cases = [c for c in hard_cases if len(c.labels.expected_issues) == 0]
     assert len(clean_cases) == 5
+
+
+def test_analyse_and_self_check_drop_compliant_and_omission_only_findings() -> None:
+    from engine.llm import FakeLLM
+    from engine.pipeline.analyse import analyse_clauses
+    from engine.pipeline.models import Clause, Document, Intake, Plan
+    from engine.pipeline.self_check import self_check_findings
+
+    clause = Clause(
+        clause_type="deposit",
+        label="Security Deposit",
+        value="$2,200",
+        original_quote="Tenant shall pay a security deposit of $2,200.00 upon signing this lease.",
+    )
+    plan = Plan(is_target_contract=True, jurisdiction="CA", clause_types=["deposit"])
+    retriever = InMemoryRuleRetriever(SAMPLE_PACK)
+
+    llm_analyse = FakeLLM(
+        [
+            {
+                "findings": [
+                    {
+                        "rule_id": "us-lease.CA.006",
+                        "title": "Deposit amount complies with California law",
+                        "explanation": "One month's rent complies with the statutory cap.",
+                        "conflicts_with_rule": True,
+                        "is_omission_only": False,
+                    },
+                    {
+                        "rule_id": "us-lease.CA.003",
+                        "title": "Deposit return timeline not addressed",
+                        "explanation": "The lease does not mention the 21-day return rule.",
+                        "conflicts_with_rule": True,
+                        "is_omission_only": False,
+                    },
+                    {
+                        "rule_id": "us-lease.CA.006",
+                        "title": "Flag with schema non-conflict",
+                        "explanation": "Lawful clause.",
+                        "conflicts_with_rule": False,
+                        "is_omission_only": False,
+                    },
+                    {
+                        "rule_id": "us-lease.CA.003",
+                        "title": "Flag with schema omission flag",
+                        "explanation": "Unmentioned protection.",
+                        "conflicts_with_rule": True,
+                        "is_omission_only": True,
+                    },
+                    {
+                        "rule_id": "us-lease.CA.006",
+                        "title": "Deposit exceeds California one-month cap",
+                        "explanation": "This clause may exceed the statutory limit.",
+                        "conflicts_with_rule": True,
+                        "is_omission_only": False,
+                    },
+                ]
+            }
+        ]
+    )
+    findings, _ = analyse_clauses(
+        [clause], plan, Intake(state="CA"), SAMPLE_PACK, retriever, llm_analyse
+    )
+    assert [f.title for f in findings] == ["Deposit exceeds California one-month cap"]
+
+    # Self-check also drops findings when verifier says conflicts_with_rule=False or omission-only.
+    doc = Document(
+        text=clause.original_quote,
+        pages=1,
+        method="plain_text",
+        quality_score=1.0,
+        char_count=len(clause.original_quote),
+        sections=[clause.original_quote],
+    )
+    llm_check = FakeLLM(
+        [
+            {
+                "supported": True,
+                "conflicts_with_rule": False,
+                "is_omission_only": False,
+                "reason": "Clause actually complies with the rule.",
+            }
+        ]
+    )
+    checked, _ = self_check_findings(findings, doc, plan, SAMPLE_PACK, llm_check)
+    assert checked == []
