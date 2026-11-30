@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
-import { LanguageProvider } from "@/contexts/LanguageContext";
+import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
 import { ConsentBanner } from "@/components/ds";
 import Home from "@/pages/home";
 
@@ -16,18 +16,76 @@ const Privacy = lazy(() => import("@/pages/privacy"));
 const Terms = lazy(() => import("@/pages/terms"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
+function getImmediateRouteTitle(pathname: string, lang: "en" | "es"): string {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const isEs = lang === "es";
+
+  if (path === "/") {
+    return isEs
+      ? "Check the Lease · Revisa tu contrato antes de firmar"
+      : "Check the Lease · Check your lease before you sign";
+  }
+  if (path === "/check" || path === "/upload") {
+    return isEs ? "Revisar mi contrato · Check the Lease" : "Check my lease · Check the Lease";
+  }
+  if (path === "/results/demo") {
+    return isEs
+      ? "Tu reporte de contrato de California · Check the Lease"
+      : "Your California lease report · Check the Lease";
+  }
+  if (path.startsWith("/results/")) {
+    return isEs ? "Tu reporte de contrato · Check the Lease" : "Your lease report · Check the Lease";
+  }
+  if (path === "/states" || path === "/resources") {
+    return isEs
+      ? "Guías por estado y ayuda gratis · Check the Lease"
+      : "State guides and free legal help · Check the Lease";
+  }
+  if (path.startsWith("/states/")) {
+    return isEs ? "Reglas por estado · Check the Lease" : "State renter rules · Check the Lease";
+  }
+  if (path === "/how-it-works") {
+    return isEs ? "Cómo funciona · Check the Lease" : "How it works · Check the Lease";
+  }
+  if (path === "/how-its-built") {
+    return isEs
+      ? "Cómo está hecho · Arquitectura de Check the Lease"
+      : "How it's built · Check the Lease architecture";
+  }
+  if (path === "/about") {
+    return isEs ? "Acerca de · Check the Lease" : "About · Check the Lease";
+  }
+  if (path === "/build-log") {
+    return isEs ? "Diario de construcción · Check the Lease" : "Build log · Check the Lease";
+  }
+  if (path === "/privacy") {
+    return isEs ? "Política de privacidad · Check the Lease" : "Privacy Policy · Check the Lease";
+  }
+  if (path === "/terms") {
+    return isEs ? "Términos de uso · Check the Lease" : "Terms of Use · Check the Lease";
+  }
+  return isEs ? "Página no encontrada · Check the Lease" : "Page not found · Check the Lease";
+}
+
 function UploadRedirect() {
   const search = typeof window !== "undefined" ? window.location.search : "";
   return <Redirect to={`/check${search}`} replace />;
 }
 
-function ScrollToTop() {
+function RouteChromeSync() {
   const [loc] = useLocation();
+  const { lang } = useLanguage();
+
+  useLayoutEffect(() => {
+    document.title = getImmediateRouteTitle(loc, lang);
+  }, [loc, lang]);
+
   useEffect(() => {
     if (!window.location.hash) {
       window.scrollTo(0, 0);
     }
   }, [loc]);
+
   return null;
 }
 
@@ -38,7 +96,7 @@ function PageFallback() {
 function AppRoutes() {
   return (
     <>
-      <ScrollToTop />
+      <RouteChromeSync />
       <Suspense fallback={<PageFallback />}>
         <Switch>
           <Route path="/" component={Home} />

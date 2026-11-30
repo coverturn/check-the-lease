@@ -97,13 +97,13 @@ const statesDir = path.join(distDir, "states");
 fs.mkdirSync(statesDir, { recursive: true });
 
 const statesIndexHtml = injectMetaAndContent(template, {
-  title: "State lease guides and free legal aid · Check the Lease",
-  description: `Browse ${rawRuleCount} lease rules across ${states.length} US states and territories, plus free legal aid and housing support programs.`,
+  title: "State guides and free legal help · Check the Lease",
+  description: `Read ${rawRuleCount} renter rules across ${states.length} US states and territories, plus free legal help.`,
   canonicalUrl: `${SITE_ORIGIN}/states`,
   bodyHtml: `
     <main>
       <h1>State guides</h1>
-      <p>Lease rules with statute citations, free legal aid, and housing support across ${states.length} US states and territories.</p>
+      <p>Renter rules with state laws, free legal help, and housing support across ${states.length} US states and territories.</p>
       <ul>
         ${states
           .map(
@@ -188,6 +188,62 @@ for (const state of states) {
   });
 
   fs.writeFileSync(path.join(dir, "index.html"), stateHtml, "utf8");
+}
+
+// 2b. Emit per-route static HTML shells so direct loads get the exact route <title> immediately
+const appShellRoutes = [
+  {
+    route: "/check",
+    title: "Check my lease · Check the Lease",
+    description: "Pick your state, upload your lease, and see what looks risky.",
+  },
+  {
+    route: "/results/demo",
+    title: "Your California lease report · Check the Lease",
+    description: "See what looks risky in a sample California lease, what is missing, and questions to ask.",
+  },
+  {
+    route: "/how-it-works",
+    title: "How it works · Check the Lease",
+    description: "See the 8 simple steps Check the Lease uses to read your lease and show what looks risky.",
+  },
+  {
+    route: "/how-its-built",
+    title: "How it's built · Check the Lease architecture",
+    description: "What is built and verified in the Check the Lease codebase today: architecture, grounding, privacy, and evals.",
+  },
+  {
+    route: "/about",
+    title: "About · Check the Lease",
+    description: "Why Check the Lease was made: a free lease reader with 527 rules in 56 states and territories.",
+  },
+  {
+    route: "/build-log",
+    title: "Build log · Check the Lease",
+    description: "What was built, what broke, and what we fixed while making Check the Lease 2.0.",
+  },
+  {
+    route: "/privacy",
+    title: "Privacy Policy · Check the Lease",
+    description: "Privacy Policy for Check the Lease.",
+  },
+  {
+    route: "/terms",
+    title: "Terms of Use · Check the Lease",
+    description: "Terms of Use for Check the Lease.",
+  },
+];
+
+for (const item of appShellRoutes) {
+  const dir = path.join(distDir, ...item.route.split("/").filter(Boolean));
+  fs.mkdirSync(dir, { recursive: true });
+  const html = injectMetaAndContent(template, {
+    title: item.title,
+    description: item.description,
+    canonicalUrl: `${SITE_ORIGIN}${item.route}`,
+    bodyHtml: "",
+  });
+  fs.writeFileSync(path.join(dir, "index.html"), html, "utf8");
 }
 
 // 3. Generate sitemap.xml

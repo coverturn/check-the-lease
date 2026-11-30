@@ -121,8 +121,12 @@ export default function Results() {
 
   usePageMeta(
     result
-      ? `${stateName} ${t("results_eyebrow")} · Check the Lease`
-      : `${t("results_eyebrow")} · Check the Lease`,
+      ? lang === "es"
+        ? `Tu reporte de contrato de ${stateName} · Check the Lease`
+        : `Your ${stateName} lease report · Check the Lease`
+      : lang === "es"
+        ? "Tu reporte de contrato · Check the Lease"
+        : "Your lease report · Check the Lease",
     lang === "es"
       ? "Ve las partes riesgosas de tu contrato, lo que falta y preguntas para hacer."
       : "See what looks risky in your lease, what is missing, and questions to ask.",
