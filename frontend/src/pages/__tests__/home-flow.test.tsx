@@ -45,12 +45,19 @@ describe("Home to Check to Results flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /California/i }));
     fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
 
-    // Step 2: upload a lease file
+    // Step 2: opens cleanly with ZERO error before Next is tapped
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/upload your lease/i);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // Tapping Next without a file shows the error
+    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/choose a file first/i);
+
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(fileInput).not.toBeNull();
     const leaseFile = new File(["%PDF-1.4 lease"], "lease.pdf", { type: "application/pdf" });
     fireEvent.change(fileInput!, { target: { files: [leaseFile] } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
 
     // Step 3: optional details -> submit

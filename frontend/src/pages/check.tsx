@@ -97,15 +97,16 @@ export default function CheckPage() {
   }, [allStates, stateQuery]);
 
   useEffect(() => {
+    setStateError(null);
+    setFileError(null);
     window.scrollTo(0, 0);
   }, [step]);
 
-  const selectStateAndAdvance = (code: string) => {
+  const selectState = (code: string) => {
     const found = getStateByCode(code);
     if (!found) return;
     setStateCode(found.code);
     setStateError(null);
-    setStep(2);
   };
 
   const handleFileChange = (next: File | null) => {
@@ -285,7 +286,7 @@ export default function CheckPage() {
               <div className="hidden md:block">
                 <USStateMap
                   selectedState={stateCode || null}
-                  onStateClick={selectStateAndAdvance}
+                  onStateClick={selectState}
                 />
               </div>
 
@@ -309,7 +310,7 @@ export default function CheckPage() {
                       <li key={s.code}>
                         <button
                           type="button"
-                          onClick={() => selectStateAndAdvance(s.code)}
+                          onClick={() => selectState(s.code)}
                           aria-pressed={selected}
                           className={
                             selected
@@ -328,7 +329,17 @@ export default function CheckPage() {
                 </ul>
               </div>
 
-              <div className="mt-8 flex justify-end">
+              <div className="mt-8 flex items-center justify-between gap-3">
+                <div>
+                  {stateCode && (
+                    <span className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 py-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+                      <span>{stateName}</span>
+                      <span className="font-mono text-[length:var(--text-label)] font-bold">
+                        {stateCode}
+                      </span>
+                    </span>
+                  )}
+                </div>
                 <Button variant="primary" size="lg" onClick={goNextFromStep1}>
                   {t("check_next")}
                 </Button>
