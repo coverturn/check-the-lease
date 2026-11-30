@@ -11,8 +11,8 @@ export const PIPELINE_STEP_IDS = [
   "plan",
   "extract",
   "analyse",
-  "score",
   "self_check",
+  "score",
   "escalate",
   "output",
 ] as const;

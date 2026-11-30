@@ -38,19 +38,19 @@ const PIPELINE_STEPS = [
   },
   {
     n: "05",
-    name: "Score",
-    kind: "Code",
-    input: "Finding[] + retrieval scores",
-    output: "Severity + confidence per finding",
-    detail: "Deterministic scoring from rule metadata, retrieval match strength, and verification results.",
-  },
-  {
-    n: "06",
     name: "Self-check",
     kind: "Code + Model pass",
     input: "Finding[] + Document",
     output: "Verified or dropped findings",
     detail: "Deterministic code strips any citation not on file for the state and any quote not present in the lease, then a second pass checks logical support.",
+  },
+  {
+    n: "06",
+    name: "Score",
+    kind: "Code",
+    input: "Verified findings + retrieval scores",
+    output: "Severity + confidence per finding",
+    detail: "Deterministic scoring from rule metadata, retrieval match strength, and self-check verification results.",
   },
   {
     n: "07",

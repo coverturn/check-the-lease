@@ -21,6 +21,8 @@ describe("AgentSteps", () => {
     expect(items).toHaveLength(8);
     expect(items[2]).toHaveAttribute("aria-current", "step");
     expect(items[0]).not.toHaveAttribute("aria-current");
+    expect(items[4]).toHaveTextContent(/self-check/i);
+    expect(items[5]).toHaveTextContent(/score/i);
   });
 
   it("collapses to a one-line summary when all steps complete and expands on click", () => {
