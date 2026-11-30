@@ -38,7 +38,13 @@ from engine.db.spend import (
     create_spend_tracker,
     get_daily_spend_cap_usd,
 )
-from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
+from engine.llm import (
+    GroqLLM,
+    LLMClient,
+    LLMProviderError,
+    LLMRateLimitError,
+    UsageCollectorLLM,
+)
 from engine.packs import Pack, PackLoadError, load_pack
 from engine.pipeline import (
     AskRequest,
@@ -386,12 +392,37 @@ def create_app(
             )
             return _error_response(429, BUSY_MESSAGE, "SERVER_BUSY", headers={"Retry-After": "30"})
 
+        scan_collector = UsageCollectorLLM(get_llm())
+
+        def _record_collected_spend(route: str, collector: UsageCollectorLLM) -> None:
+            recorded = collector.responses
+            if not recorded:
+                return
+            tracker = get_spend_tracker()
+            if tracker is None:
+                return
+            p_tok = sum(r.prompt_tokens for r in recorded)
+            c_tok = sum(r.completion_tokens for r in recorded)
+            r_costs = [r.cost_usd for r in recorded if r.cost_usd is not None]
+            t_cost = round(sum(r_costs), 8) if r_costs else 0.0
+            m_name = next((r.model for r in recorded if r.model), None)
+            tracker.record_usage(
+                route=route,
+                model=m_name,
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                cost_usd=t_cost,
+            )
+
         def _run_scan() -> Any:
             active_pack = get_pack()
-            active_llm = get_llm()
             active_retriever = get_retriever(active_pack)
             return run_pipeline(
-                file_bytes, parsed_intake, active_pack, active_llm, retriever=active_retriever
+                file_bytes,
+                parsed_intake,
+                active_pack,
+                scan_collector,
+                retriever=active_retriever,
             )
 
         t0 = time.perf_counter()
@@ -411,6 +442,13 @@ def create_app(
                 500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
             )
         except PipelineError as exc:
+            try:
+                await run_in_threadpool(_record_collected_spend, "/v1/scans", scan_collector)
+            except Exception:
+                logger.error(
+                    "Failed to record partial scan spend in database",
+                    extra={"event": "spend_record_error", "route": "/v1/scans"},
+                )
             logger.warning(
                 "Scan failed with pipeline error",
                 extra={
@@ -422,12 +460,26 @@ def create_app(
             )
             return _error_response(exc.http_status, exc.user_message, exc.code)
         except LLMRateLimitError:
+            try:
+                await run_in_threadpool(_record_collected_spend, "/v1/scans", scan_collector)
+            except Exception:
+                logger.error(
+                    "Failed to record partial scan spend in database",
+                    extra={"event": "spend_record_error", "route": "/v1/scans"},
+                )
             logger.warning(
                 "Scan rate limited by model provider",
                 extra={"event": "scan_error", "route": "/v1/scans", "error_code": "RATE_LIMITED"},
             )
             return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
         except LLMProviderError as exc:
+            try:
+                await run_in_threadpool(_record_collected_spend, "/v1/scans", scan_collector)
+            except Exception:
+                logger.error(
+                    "Failed to record partial scan spend in database",
+                    extra={"event": "spend_record_error", "route": "/v1/scans"},
+                )
             logger.error(
                 "Model provider failed during scan",
                 extra={
@@ -448,19 +500,8 @@ def create_app(
         total_cost = round(sum(costs), 8) if costs else 0.0
         model_name = next((t.model for t in run_result.traces if t.model), None)
 
-        def _record_spend() -> None:
-            tracker = get_spend_tracker()
-            if tracker is not None:
-                tracker.record_usage(
-                    route="/v1/scans",
-                    model=model_name,
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=completion_tokens,
-                    cost_usd=total_cost,
-                )
-
         try:
-            await run_in_threadpool(_record_spend)
+            await run_in_threadpool(_record_collected_spend, "/v1/scans", scan_collector)
         except Exception:
             logger.error(
                 "Failed to record scan spend in database",
@@ -537,6 +578,28 @@ def create_app(
             )
 
         t0 = time.perf_counter()
+        ask_collector = UsageCollectorLLM(get_llm())
+
+        def _record_ask_spend() -> None:
+            recorded = ask_collector.responses
+            if not recorded:
+                return
+            tracker = get_spend_tracker()
+            if tracker is None:
+                return
+            p_tok = sum(r.prompt_tokens for r in recorded)
+            c_tok = sum(r.completion_tokens for r in recorded)
+            r_costs = [r.cost_usd for r in recorded if r.cost_usd is not None]
+            t_cost = round(sum(r_costs), 8) if r_costs else 0.0
+            m_name = next((r.model for r in recorded if r.model), None)
+            tracker.record_usage(
+                route="/v1/ask",
+                model=m_name,
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                cost_usd=t_cost,
+            )
+
         tracer = get_tracer()
         with tracer.start_as_current_span("pipeline.ask") as ask_span:
             ask_span.set_attribute("jurisdiction", body.state)
@@ -545,9 +608,8 @@ def create_app(
 
                 def _run_ask() -> Any:
                     active_pack = get_pack()
-                    active_llm = get_llm()
                     active_retriever = get_retriever(active_pack)
-                    return answer_question(body, active_pack, active_retriever, active_llm)
+                    return answer_question(body, active_pack, active_retriever, ask_collector)
 
                 response = await run_in_threadpool(_run_ask)
             except PackLoadError:
@@ -566,11 +628,25 @@ def create_app(
                     500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
                 )
             except PipelineError as exc:
+                try:
+                    await run_in_threadpool(_record_ask_spend)
+                except Exception:
+                    logger.error(
+                        "Failed to record partial ask spend in database",
+                        extra={"event": "spend_record_error", "route": "/v1/ask"},
+                    )
                 ask_span.set_attribute("outcome", "error")
                 ask_span.set_attribute("error_code", exc.code)
                 ask_span.set_status(Status(StatusCode.ERROR, exc.code))
                 return _error_response(exc.http_status, exc.user_message, exc.code)
             except LLMRateLimitError:
+                try:
+                    await run_in_threadpool(_record_ask_spend)
+                except Exception:
+                    logger.error(
+                        "Failed to record partial ask spend in database",
+                        extra={"event": "spend_record_error", "route": "/v1/ask"},
+                    )
                 ask_span.set_attribute("outcome", "error")
                 ask_span.set_attribute("error_code", "RATE_LIMITED")
                 ask_span.set_status(Status(StatusCode.ERROR, "RATE_LIMITED"))
@@ -582,6 +658,13 @@ def create_app(
                     429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"}
                 )
             except LLMProviderError as exc:
+                try:
+                    await run_in_threadpool(_record_ask_spend)
+                except Exception:
+                    logger.error(
+                        "Failed to record partial ask spend in database",
+                        extra={"event": "spend_record_error", "route": "/v1/ask"},
+                    )
                 ask_span.set_attribute("outcome", "error")
                 ask_span.set_attribute("error_code", "PROVIDER_UNAVAILABLE")
                 ask_span.set_status(Status(StatusCode.ERROR, "PROVIDER_UNAVAILABLE"))
@@ -595,6 +678,14 @@ def create_app(
                     },
                 )
                 return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+
+            try:
+                await run_in_threadpool(_record_ask_spend)
+            except Exception:
+                logger.error(
+                    "Failed to record ask spend in database",
+                    extra={"event": "spend_record_error", "route": "/v1/ask"},
+                )
 
             duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             ask_span.set_attribute("duration_ms", duration_ms)

@@ -9,7 +9,7 @@ from typing import Any
 
 from engine.llm.base import LLMClient, LLMResponse, Message
 
-ResponseItem = str | dict[str, Any] | Exception
+ResponseItem = str | dict[str, Any] | LLMResponse | Exception
 ResponseHandler = Callable[[list[Message], dict[str, Any] | None], ResponseItem]
 
 
@@ -56,6 +56,8 @@ class FakeLLM(LLMClient):
 
         if isinstance(item, Exception):
             raise item
+        if isinstance(item, LLMResponse):
+            return item
 
         text = json.dumps(item) if isinstance(item, dict) else item
         prompt_tokens = sum(len(m.content.split()) for m in messages)

@@ -6,6 +6,7 @@ from engine.llm.base import (
     LLMRateLimitError,
     LLMResponse,
     Message,
+    UsageCollectorLLM,
 )
 from engine.llm.fake import FakeLLM
 from engine.llm.groq import (
@@ -27,5 +28,6 @@ __all__ = [
     "LLMRateLimitError",
     "LLMResponse",
     "Message",
+    "UsageCollectorLLM",
     "estimate_cost_usd",
 ]

@@ -9,7 +9,7 @@ from typing import Literal
 
 from opentelemetry.trace import Span, Status, StatusCode
 
-from engine.llm.base import LLMClient, LLMResponse
+from engine.llm.base import LLMClient, LLMResponse, UsageCollectorLLM
 from engine.packs.schema import Pack
 from engine.pipeline.analyse import analyse_clauses
 from engine.pipeline.errors import PipelineError
@@ -41,6 +41,23 @@ def _apply_step_span_attributes(span: Span, entry: TraceEntry) -> None:
         span.set_attribute("error_code", entry.error_code)
     if entry.status == "error":
         span.set_status(Status(StatusCode.ERROR, entry.error_code or "error"))
+
+
+def _attach_root_usage(root_span: Span, traces: list[TraceEntry]) -> None:
+    """Attach aggregated model calls, tokens, and cost to the root scan span."""
+    total_model_calls = sum(t.model_calls for t in traces)
+    total_prompt = sum(t.prompt_tokens for t in traces)
+    total_completion = sum(t.completion_tokens for t in traces)
+    total_tokens = sum(t.total_tokens for t in traces)
+    costs = [t.cost_usd for t in traces if t.cost_usd is not None]
+    total_cost = round(sum(costs), 8) if costs else 0.0
+    primary_model = next((t.model for t in traces if t.model), "none")
+    root_span.set_attribute("model", primary_model)
+    root_span.set_attribute("model_calls", total_model_calls)
+    root_span.set_attribute("prompt_tokens", total_prompt)
+    root_span.set_attribute("completion_tokens", total_completion)
+    root_span.set_attribute("total_tokens", total_tokens)
+    root_span.set_attribute("cost_usd", total_cost)
 
 
 def _build_trace(
@@ -114,29 +131,37 @@ def _run_llm_step[T](
     step_name: str,
     fn: Callable[[], tuple[T, list[LLMResponse]]],
     traces: list[TraceEntry],
+    collector: UsageCollectorLLM,
 ) -> T:
-    """Run a model-backed step inside an OpenTelemetry span and record its TraceEntry."""
+    """Run a model-backed step inside an OpenTelemetry span and record its TraceEntry.
+
+    Even when a step raises partway through, any model calls completed before the
+    failure are captured from ``collector`` so tokens and cost are never lost.
+    """
     started_at = utc_now()
     t0 = time.perf_counter()
+    start_idx = collector.count
     tracer = get_tracer()
     with tracer.start_as_current_span(f"pipeline.step.{step_name}") as span:
         try:
             output, responses = fn()
         except PipelineError as exc:
             elapsed = (time.perf_counter() - t0) * 1000.0
+            partial = collector.slice_from(start_idx)
             entry = _build_trace(
-                step_name, started_at, elapsed, [], status="error", error_code=exc.code
+                step_name, started_at, elapsed, partial, status="error", error_code=exc.code
             )
             traces.append(entry)
             _apply_step_span_attributes(span, entry)
             raise
         except Exception as exc:
             elapsed = (time.perf_counter() - t0) * 1000.0
+            partial = collector.slice_from(start_idx)
             entry = _build_trace(
                 step_name,
                 started_at,
                 elapsed,
-                [],
+                partial,
                 status="error",
                 error_code=type(exc).__name__,
             )
@@ -172,6 +197,7 @@ def run_pipeline(
 ) -> PipelineRunResult:
     """Execute all eight pipeline steps in order inside a single OpenTelemetry trace."""
     active_retriever = retriever if retriever is not None else create_retriever(pack)
+    collector = UsageCollectorLLM(llm)
     traces: list[TraceEntry] = []
     tracer = get_tracer()
     t0 = time.perf_counter()
@@ -186,7 +212,9 @@ def run_pipeline(
             document = _run_code_step("ingest", lambda: ingest(file_bytes), traces)
 
             # 2. Plan
-            plan = _run_llm_step("plan", lambda: plan_scan(document, intake, pack, llm), traces)
+            plan = _run_llm_step(
+                "plan", lambda: plan_scan(document, intake, pack, collector), traces, collector
+            )
 
             if not plan.is_target_contract:
                 # Non-target documents (e.g. invoices or offer letters) are flagged at Plan
@@ -198,7 +226,10 @@ def run_pipeline(
             else:
                 # 3. Extract
                 clauses = _run_llm_step(
-                    "extract", lambda: extract_clauses(document, plan, pack, llm), traces
+                    "extract",
+                    lambda: extract_clauses(document, plan, pack, collector),
+                    traces,
+                    collector,
                 )
 
                 # 4. Analyse
@@ -210,10 +241,11 @@ def run_pipeline(
                         intake,
                         pack,
                         active_retriever,
-                        llm,
+                        collector,
                         max_concurrency=max_concurrency,
                     ),
                     traces,
+                    collector,
                 )
 
                 # 5. Self-check (runs before Score so the result can count as evidence)
@@ -224,11 +256,12 @@ def run_pipeline(
                         document,
                         plan,
                         pack,
-                        llm,
+                        collector,
                         clauses=clauses,
                         max_concurrency=max_concurrency,
                     ),
                     traces,
+                    collector,
                 )
 
                 # 6. Score
@@ -253,12 +286,14 @@ def run_pipeline(
             scan_result = _run_llm_step(
                 "output",
                 lambda: build_output(
-                    document, plan, intake, clauses, escalated, warnings, pack, llm
+                    document, plan, intake, clauses, escalated, warnings, pack, collector
                 ),
                 traces,
+                collector,
             )
         except PipelineError as exc:
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            _attach_root_usage(root_span, traces)
             root_span.set_attribute("duration_ms", elapsed_ms)
             root_span.set_attribute("outcome", "error")
             root_span.set_attribute("error_code", exc.code)
@@ -266,6 +301,7 @@ def run_pipeline(
             raise
         except Exception as exc:
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            _attach_root_usage(root_span, traces)
             root_span.set_attribute("duration_ms", elapsed_ms)
             root_span.set_attribute("outcome", "error")
             root_span.set_attribute("error_code", type(exc).__name__)
@@ -273,20 +309,7 @@ def run_pipeline(
             raise
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        total_model_calls = sum(t.model_calls for t in traces)
-        total_prompt = sum(t.prompt_tokens for t in traces)
-        total_completion = sum(t.completion_tokens for t in traces)
-        total_tokens = sum(t.total_tokens for t in traces)
-        costs = [t.cost_usd for t in traces if t.cost_usd is not None]
-        total_cost = round(sum(costs), 8) if costs else 0.0
-        primary_model = next((t.model for t in traces if t.model), "none")
-
-        root_span.set_attribute("model", primary_model)
-        root_span.set_attribute("model_calls", total_model_calls)
-        root_span.set_attribute("prompt_tokens", total_prompt)
-        root_span.set_attribute("completion_tokens", total_completion)
-        root_span.set_attribute("total_tokens", total_tokens)
-        root_span.set_attribute("cost_usd", total_cost)
+        _attach_root_usage(root_span, traces)
         root_span.set_attribute("duration_ms", elapsed_ms)
         root_span.set_attribute("outcome", "ok")
         root_span.set_attribute("issue_count", len(scan_result.potential_issues))

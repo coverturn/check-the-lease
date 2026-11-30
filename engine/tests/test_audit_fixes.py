@@ -548,3 +548,74 @@ class TestFinding3InputBoundsAndStateValidation:
         assert ask_res.status_code == 400
         assert ask_res.json()["code"] == "UNKNOWN_JURISDICTION"
         assert len(llm.calls) == 0
+
+
+class TestFinding16AndReviewNote5PartialSpendAccounting:
+    def test_failed_scan_still_records_partial_spend_in_tracker(self) -> None:
+        from fastapi.testclient import TestClient
+
+        from engine.app import create_app
+        from engine.db.spend import InMemorySpendTracker
+        from engine.llm import LLMProviderError, LLMResponse
+
+        plan_response = LLMResponse(
+            text=(
+                '{"is_target_contract": true, "detected_contract_type": "residential lease", '
+                '"detected_jurisdiction": "CA", "clause_types": ["deposit"], '
+                '"suspected_prompt_injection": false}'
+            ),
+            prompt_tokens=400,
+            completion_tokens=100,
+            total_tokens=500,
+            model="openai/gpt-oss-120b",
+            cost_usd=0.0025,
+        )
+        llm = FakeLLM([plan_response, LLMProviderError("provider down", status_code=503)])
+        tracker = InMemorySpendTracker()
+        client = TestClient(
+            create_app(pack=SAMPLE_PACK, llm=llm, spend_tracker=tracker, daily_spend_cap_usd=5.0)
+        )
+
+        res = client.post(
+            "/v1/scans",
+            files={"file": ("lease.txt", b"Residential lease with $3000 rent.", "text/plain")},
+            data={"state": "CA"},
+        )
+        assert res.status_code == 502
+        assert tracker.get_today_spend_usd() == pytest.approx(0.0025)
+
+    def test_failed_step_span_records_tokens_spent_before_failure(self) -> None:
+        from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+        from engine.llm import LLMResponse
+        from engine.pipeline import Intake, StepValidationError, run_pipeline
+        from engine.tracing import configure_tracing, reset_tracing
+
+        bad_reply = LLMResponse(
+            text="not valid json",
+            prompt_tokens=250,
+            completion_tokens=50,
+            total_tokens=300,
+            model="openai/gpt-oss-120b",
+            cost_usd=0.001,
+        )
+        llm = FakeLLM([bad_reply, bad_reply])
+        exporter = InMemorySpanExporter()
+        configure_tracing(exporter=exporter, simple_processor=True)
+        try:
+            with pytest.raises(StepValidationError):
+                run_pipeline(
+                    b"Residential lease agreement with monthly rent $2,500.",
+                    Intake(state="CA"),
+                    SAMPLE_PACK,
+                    llm,
+                )
+            spans = list(exporter.get_finished_spans())
+            plan_span = next(s for s in spans if s.name == "pipeline.step.plan")
+            attrs = dict(plan_span.attributes or {})
+            assert attrs["outcome"] == "error"
+            assert attrs["model_calls"] == 2
+            assert attrs["total_tokens"] == 600
+            assert attrs["cost_usd"] == pytest.approx(0.002)
+        finally:
+            reset_tracing()
