@@ -1,5 +1,16 @@
 import { SkipLink } from "@/components/SkipLink";
-import { IconHouseSmall, IconUser } from "@/components/icons/Icon";
+import {
+  IconDocumentSmall,
+  IconFlag,
+  IconHouseSmall,
+  IconMapPin,
+  IconScale,
+  IconSearchSmall,
+  IconShield,
+  IconUpload,
+  IconUser,
+  IconWarning,
+} from "@/components/icons/Icon";
 import { Button, ColorBlock, Footer, Nav, Notice } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
@@ -8,7 +19,9 @@ const EIGHT_STEPS = [
   {
     n: "01",
     bg: "bg-[var(--paper)] text-[var(--ink)]",
+    iconBg: "bg-[var(--sun)]",
     dark: false,
+    Icon: IconUpload,
     title: { en: "Read your file", es: "Leer tu archivo" },
     body: {
       en: "We pull out the text in memory. We do not save your file.",
@@ -17,8 +30,10 @@ const EIGHT_STEPS = [
   },
   {
     n: "02",
-    bg: "bg-[var(--navy)] text-[var(--on-dark)]",
-    dark: true,
+    bg: "bg-[var(--sun)] text-[var(--ink)]",
+    iconBg: "bg-[var(--paper)]",
+    dark: false,
+    Icon: IconMapPin,
     title: { en: "Check the state", es: "Confirmar el estado" },
     body: {
       en: "We make sure it is a lease and check which state it names.",
@@ -27,8 +42,10 @@ const EIGHT_STEPS = [
   },
   {
     n: "03",
-    bg: "bg-[var(--paper-2)] text-[var(--ink)]",
-    dark: false,
+    bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+    iconBg: "bg-[var(--sun)]",
+    dark: true,
+    Icon: IconSearchSmall,
     title: { en: "Find key parts", es: "Buscar partes clave" },
     body: {
       en: "We pull out rent, deposit, fees, entry rules, and exact quotes.",
@@ -38,7 +55,9 @@ const EIGHT_STEPS = [
   {
     n: "04",
     bg: "bg-[var(--forest)] text-[var(--on-dark)]",
+    iconBg: "bg-[var(--paper)]",
     dark: true,
+    Icon: IconScale,
     title: { en: "Match state rules", es: "Comparar reglas estatales" },
     body: {
       en: "We check each part against the rules on file for your state.",
@@ -47,18 +66,22 @@ const EIGHT_STEPS = [
   },
   {
     n: "05",
-    bg: "bg-[var(--sun)] text-[var(--ink)]",
+    bg: "bg-[var(--paper)] text-[var(--ink)]",
+    iconBg: "bg-[var(--sun)]",
     dark: false,
+    Icon: IconShield,
     title: { en: "Double-check in code", es: "Revisar dos veces en código" },
     body: {
-      en: "Code checks every quote and rule. Anything we cannot verify gets dropped.",
-      es: "El código confirma cada cita y cada ley. Lo que no podemos probar se quita.",
+      en: "Code checks every quote and law. Anything we cannot prove gets dropped.",
+      es: "El código confirma cada cita y ley. Lo que no podemos probar se quita.",
     },
   },
   {
     n: "06",
-    bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+    bg: "bg-[var(--burgundy)] text-[var(--on-dark)]",
+    iconBg: "bg-[var(--paper)]",
     dark: true,
+    Icon: IconFlag,
     title: { en: "Rank the risk", es: "Medir el riesgo" },
     body: {
       en: "Each item gets a clear tag: high, medium, or low.",
@@ -67,8 +90,10 @@ const EIGHT_STEPS = [
   },
   {
     n: "07",
-    bg: "bg-[var(--burgundy)] text-[var(--on-dark)]",
-    dark: true,
+    bg: "bg-[var(--sun)] text-[var(--ink)]",
+    iconBg: "bg-[var(--paper)]",
+    dark: false,
+    Icon: IconWarning,
     title: { en: "Flag big issues for help", es: "Marcar temas graves" },
     body: {
       en: "Big risks get a clear note to talk to a lawyer or free legal aid.",
@@ -77,8 +102,10 @@ const EIGHT_STEPS = [
   },
   {
     n: "08",
-    bg: "bg-[var(--paper)] text-[var(--ink)]",
-    dark: false,
+    bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+    iconBg: "bg-[var(--sun)]",
+    dark: true,
+    Icon: IconDocumentSmall,
     title: { en: "Write your report", es: "Crear tu reporte" },
     body: {
       en: "You get plain words first, with the quote and law one tap away.",
@@ -104,14 +131,17 @@ export default function HowItWorks() {
       <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* Bold full-bleed header */}
+        {/* Intro screen (one idea, no competing primary button — the single CTA sits at the end) */}
         <section
           data-surface="dark"
           aria-labelledby="hiw-heading"
-          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-14 text-[var(--on-dark)] sm:py-20"
+          className="flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--navy)] py-16 text-[var(--on-dark)]"
         >
-          <div className="ctl-container text-center">
-            <h1 id="hiw-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
+          <div className="ctl-container max-w-2xl text-center">
+            <div className="ctl-label mb-3 text-[var(--sun)]">
+              {isEs ? "Ocho pasos claros" : "Eight simple steps"}
+            </div>
+            <h1 id="hiw-heading" className="ctl-display m-0 mb-5 text-[var(--on-dark)]">
               {isEs ? (
                 <>
                   Cómo <em className="italic text-[var(--sun)]">funciona.</em>
@@ -122,58 +152,59 @@ export default function HowItWorks() {
                 </>
               )}
             </h1>
-            <p className="ctl-lead mx-auto m-0 mb-8 max-w-lg text-[var(--on-dark-2)]">
+            <p className="ctl-lead mx-auto m-0 max-w-lg text-[var(--on-dark-2)]">
               {isEs
-                ? "Ocho pasos claros desde tu archivo hasta un reporte sencillo."
-                : "Eight clear steps from your file to a plain report."}
+                ? "Un paso por pantalla, de tu archivo a un reporte claro."
+                : "One step at a time, from your file to a clear report."}
             </p>
-            <Button
-              href="/check"
-              variant="onDark"
-              size="lg"
-              className="bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
-            >
-              {isEs ? "Revisar mi contrato" : "Check my lease"}
-            </Button>
           </div>
         </section>
 
-        {/* Eight steps, one step per full-bleed band */}
-        {EIGHT_STEPS.map((step) => (
+        {/* Eight steps: one step per full screen, large 96px icon each, alternating full-width colour */}
+        {EIGHT_STEPS.map(({ n, bg, iconBg, dark, Icon, title, body }) => (
           <section
-            key={step.n}
-            data-surface={step.dark ? "dark" : "light"}
-            aria-labelledby={`step-${step.n}`}
-            className={`border-b-2 border-[var(--ink)] py-14 sm:py-20 ${step.bg}`}
+            key={n}
+            data-surface={dark ? "dark" : "light"}
+            aria-labelledby={`step-${n}`}
+            className={`flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] py-14 sm:py-20 ${bg}`}
           >
-            <div className="ctl-container max-w-2xl text-center">
+            <div className="ctl-container flex max-w-2xl flex-col items-center text-center">
               <div
                 className={
-                  step.dark
-                    ? "ctl-label mb-3 text-[var(--sun)]"
-                    : "ctl-label mb-3 text-[var(--ink)]"
+                  dark
+                    ? "ctl-label mb-6 text-[var(--sun)]"
+                    : "ctl-label mb-6 text-[var(--ink)]"
                 }
               >
-                {isEs ? `Paso ${step.n} de 08` : `Step ${step.n} of 08`}
+                {isEs ? `Paso ${n} de 08` : `Step ${n} of 08`}
               </div>
-              <h2 id={`step-${step.n}`} className="ctl-h2 m-0 mb-3">
-                {step.title[lang]}
+
+              <div
+                className={`mb-8 flex h-32 w-32 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] shadow-[var(--shadow-card)] ${iconBg}`}
+              >
+                <Icon size={96} aria-hidden={true} />
+              </div>
+
+              <h2 id={`step-${n}`} className="ctl-display m-0 mb-4">
+                {title[lang]}
               </h2>
+
               <p
                 className={
-                  step.dark
-                    ? "ctl-lead mx-auto m-0 max-w-lg text-[var(--on-dark-2)]"
-                    : "ctl-lead mx-auto m-0 max-w-lg text-[var(--ink)]"
+                  dark
+                    ? "ctl-lead mx-auto m-0 max-w-md text-[var(--on-dark-2)]"
+                    : "ctl-lead mx-auto m-0 max-w-md text-[var(--ink)]"
                 }
               >
-                {step.body[lang]}
+                {body[lang]}
               </p>
             </div>
           </section>
         ))}
 
-        {/* Short Renters and Landlords section moved from Home */}
+        {/* Short Renters and Landlords section */}
         <section
+          data-surface="light"
           aria-labelledby="who-heading"
           className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)] py-14 sm:py-20"
         >
@@ -184,41 +215,54 @@ export default function HowItWorks() {
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <ColorBlock tone="navy" shadow="ink" padding="lg">
-                <div className="mb-3">
-                  <IconUser size={40} aria-hidden={true} />
+                <div className="mb-4">
+                  <IconUser size={56} aria-hidden={true} />
                 </div>
                 <h3 className="ctl-h3 m-0 mb-2 text-[var(--on-dark)]">
                   {isEs ? "Para inquilinos" : "For renters"}
                 </h3>
-                <p className="ctl-body m-0 mb-5 text-[var(--on-dark-2)]">
+                <p className="ctl-body m-0 text-[var(--on-dark-2)]">
                   {isEs
                     ? "Encuentra líneas riesgosas y ve qué preguntar antes de firmar."
                     : "Spot risky lines and see what to ask before you sign."}
                 </p>
-                <Button href="/check" variant="onDark">
-                  {isEs ? "Revisar un contrato" : "Check a lease"}
-                </Button>
               </ColorBlock>
 
               <ColorBlock tone="forest" shadow="ink" padding="lg">
-                <div className="mb-3">
-                  <IconHouseSmall size={40} aria-hidden={true} />
+                <div className="mb-4">
+                  <IconHouseSmall size={56} aria-hidden={true} />
                 </div>
                 <h3 className="ctl-h3 m-0 mb-2 text-[var(--on-dark)]">
                   {isEs ? "Para dueños" : "For landlords"}
                 </h3>
-                <p className="ctl-body m-0 mb-5 text-[var(--on-dark-2)]">
+                <p className="ctl-body m-0 text-[var(--on-dark-2)]">
                   {isEs
                     ? "Detecta cláusulas viejas y reglas faltantes antes de enviar un contrato."
                     : "Catch old lines and missing rules before you send a lease."}
                 </p>
-                <Button href="/check" variant="onDark">
-                  {isEs ? "Revisar una plantilla" : "Check a template"}
-                </Button>
               </ColorBlock>
             </div>
+          </div>
+        </section>
 
-            <div className="mt-10">
+        {/* Closing full-width CTA screen: ONE "Check my lease" button */}
+        <section
+          data-surface="light"
+          aria-labelledby="hiw-cta-heading"
+          className="bg-[var(--sun)] py-16 text-[var(--ink)] sm:py-20"
+        >
+          <div className="ctl-container flex max-w-xl flex-col items-center text-center">
+            <h2 id="hiw-cta-heading" className="ctl-display m-0 mb-4 text-[var(--ink)]">
+              {isEs ? "¿Listo para revisar?" : "Ready to check yours?"}
+            </h2>
+            <p className="ctl-lead m-0 mb-8 text-[var(--ink)]">
+              {isEs ? "Gratis. Sin cuenta. No se guarda." : "Free. No account. Not stored."}
+            </p>
+            <Button href="/check" variant="primary" size="lg" className="px-9 py-4 text-[length:var(--text-lead)]">
+              {isEs ? "Revisar mi contrato" : "Check my lease"}
+            </Button>
+
+            <div className="mt-10 w-full text-left">
               <Notice />
             </div>
           </div>
