@@ -91,6 +91,22 @@ CLAUSE_TYPE_SCHEMA: dict[str, Any] = {
 }
 
 
+CLAUSE_TYPE_BATCH_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "results": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "array",
+                "items": {"type": "string", "enum": ALLOWED_CLAUSE_TYPES},
+            },
+        }
+    },
+    "required": ["results"],
+    "additionalProperties": False,
+}
+
+
 def load_cached_clause_types(csv_path: Path) -> dict[str, list[str]]:
     """Read previously proposed clause types from review/clause-types.csv if present."""
     if not csv_path.is_file():
@@ -136,7 +152,54 @@ def propose_clause_types(rule_text: str, llm: LLMClient) -> list[str]:
     proposed = [
         ct for ct in data.get("clause_types", []) if isinstance(ct, str) and ct in allowed
     ]
-    return list(dict.fromkeys(proposed))
+    deduped = list(dict.fromkeys(proposed))
+    return deduped or ["other"]
+
+
+def propose_clause_types_batch(
+    batch: list[tuple[str, str]],
+    llm: LLMClient,
+) -> dict[str, list[str]]:
+    """Classify a batch of (rule_id, rule_text) pairs in one model call."""
+    allowed_csv = ", ".join(ALLOWED_CLAUSE_TYPES)
+    lines = [f"- {rule_id}: {rule_text}" for rule_id, rule_text in batch]
+    messages = [
+        Message(
+            role="system",
+            content=(
+                "You classify US residential housing-law rules into one or more clause types "
+                f"from this exact allowed list: {allowed_csv}. "
+                "Return JSON with a single key 'results' mapping each rule_id to a non-empty "
+                "array of 1 to 3 matching clause types from that exact list only."
+            ),
+        ),
+        Message(
+            role="user",
+            content="Classify every rule below:\n" + "\n".join(lines),
+        ),
+    ]
+    response = llm.complete(messages, json_schema=CLAUSE_TYPE_BATCH_SCHEMA)
+    raw = response.text.strip()
+    if raw.startswith("```"):
+        raw = raw.strip("`").removeprefix("json").strip()
+    data = json.loads(raw)
+    raw_results = data.get("results") if isinstance(data, dict) else {}
+    if not isinstance(raw_results, dict):
+        raw_results = {}
+
+    allowed = set(ALLOWED_CLAUSE_TYPES)
+    classified: dict[str, list[str]] = {}
+    for rule_id, _rule_text in batch:
+        items = raw_results.get(rule_id)
+        if isinstance(items, list):
+            valid = list(
+                dict.fromkeys(
+                    ct for ct in items if isinstance(ct, str) and ct in allowed
+                )
+            )
+            if valid:
+                classified[rule_id] = valid
+    return classified
 
 
 def write_yaml(path: Path, data: Any) -> None:
@@ -186,6 +249,22 @@ def _sync_prompts(sample_dir: Path, full_dir: Path) -> None:
         shutil.copy2(md_file, dst_prompts / md_file.name)
 
 
+def _load_existing_statute_refs(sample_dir: Path) -> dict[str, list[str]]:
+    """Preserve any statute_refs already collected on sample rules."""
+    rules_dir = sample_dir / "rules"
+    if not rules_dir.is_dir():
+        return {}
+    refs_by_id: dict[str, list[str]] = {}
+    for path in sorted(rules_dir.glob("*.yaml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not isinstance(data, list):
+            continue
+        for item in data:
+            if isinstance(item, dict) and item.get("id") and item.get("statute_refs"):
+                refs_by_id[str(item["id"])] = list(item["statute_refs"])
+    return refs_by_id
+
+
 def migrate(
     *,
     source_path: Path = REPO_ROOT / "worker" / "data" / "state-previews.json",
@@ -193,6 +272,7 @@ def migrate(
     sample_dir: Path = REPO_ROOT / "packs" / "sample",
     review_csv: Path = REPO_ROOT / "review" / "clause-types.csv",
     llm: LLMClient | None = None,
+    batch_size: int = 1,
 ) -> tuple[int, int, int]:
     """Convert state-previews.json into packs/full and packs/sample.
 
@@ -202,6 +282,7 @@ def migrate(
     states: dict[str, dict[str, Any]] = raw_data["states"]
 
     cached_types = load_cached_clause_types(review_csv)
+    existing_statute_refs = _load_existing_statute_refs(sample_dir)
     active_llm = llm
     if active_llm is None and os.environ.get("GROQ_API_KEY", "").strip():
         active_llm = GroqLLM()
@@ -211,6 +292,28 @@ def migrate(
             "Note: GROQ_API_KEY is not set; leaving clause_types empty in migration output.",
             file=sys.stderr,
         )
+
+    # Pre-classify any uncached rules in batches when batch_size > 1.
+    all_rule_pairs: list[tuple[str, str]] = [
+        (f"{PACK_ID}.{code}.{idx:03d}", right["text"])
+        for code, entry in states.items()
+        for idx, right in enumerate(entry.get("rights", []), start=1)
+    ]
+    if active_llm is not None and batch_size > 1:
+        pending = [pair for pair in all_rule_pairs if pair[0] not in cached_types]
+        for start in range(0, len(pending), batch_size):
+            chunk = pending[start : start + batch_size]
+            batch_result = propose_clause_types_batch(chunk, active_llm)
+            cached_types.update(batch_result)
+            # Fall back to single-rule classification for any item missed in batch output.
+            for rule_id, rule_text in chunk:
+                if rule_id not in cached_types:
+                    cached_types[rule_id] = propose_clause_types(rule_text, active_llm)
+            # Checkpoint cache after every batch so progress survives interruptions.
+            checkpoint_rows = [
+                (rid, rtext, cached_types.get(rid, [])) for rid, rtext in all_rule_pairs
+            ]
+            write_review_csv(review_csv, checkpoint_rows)
 
     jurisdictions: dict[str, str] = {}
     rules_by_code: dict[str, list[dict[str, Any]]] = {}
@@ -238,7 +341,7 @@ def migrate(
                 "text": text,
                 "citation": citation,
                 "clause_types": clause_types,
-                "statute_refs": [],
+                "statute_refs": existing_statute_refs.get(rule_id, []),
                 "applies_to": ["renter", "landlord"],
             }
             migrated_rules.append(rule_entry)
@@ -303,7 +406,7 @@ def migrate(
 def main() -> int:
     """CLI entrypoint for scripts/migrate_rules.py."""
     try:
-        migrate()
+        migrate(batch_size=20)
     except Exception as exc:
         print(f"Migration failed: {exc}", file=sys.stderr)
         return 1
