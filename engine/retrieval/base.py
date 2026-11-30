@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
-from engine.pipeline.models import Clause, RetrievedRule
+if TYPE_CHECKING:
+    from engine.pipeline.models import Clause, RetrievedRule
 
 
 class RuleRetriever(ABC):

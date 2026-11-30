@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from engine.packs.schema import Pack
-from engine.pipeline.models import Clause, RetrievedRule
 from engine.retrieval.base import RuleRetriever
+
+if TYPE_CHECKING:
+    from engine.pipeline.models import Clause, RetrievedRule
 
 EXACT_TYPE_SCORE = 1.0
 UNCLASSIFIED_RULE_SCORE = 0.5
@@ -23,6 +27,8 @@ class InMemoryRuleRetriever(RuleRetriever):
         ran without a model key) are included at a lower fallback score so the
         pipeline can still check jurisdiction rules.
         """
+        from engine.pipeline.models import RetrievedRule
+
         rules = self._pack.rules_for(jurisdiction)
         if not rules:
             return []

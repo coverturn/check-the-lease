@@ -9,7 +9,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from engine.packs.schema import Pack, PackConfig, Program, Rule
+from engine.packs.schema import Pack, PackConfig, Program, Rule, StatuteDocument
 
 
 class PackLoadError(Exception):
@@ -130,6 +130,67 @@ def _load_prompts_dir(prompts_dir: Path) -> dict[str, str]:
     return prompts
 
 
+def _parse_front_matter_markdown(path: Path) -> tuple[dict[str, Any], str]:
+    """Parse a markdown file with leading YAML front matter (--- ... ---)."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise PackLoadError(f"Could not read statute file {path}: {exc}") from exc
+
+    if not raw.startswith("---"):
+        raise PackLoadError(f"Statute file {path} is missing YAML front matter")
+    parts = raw.split("---", 2)
+    if len(parts) < 3:
+        raise PackLoadError(f"Statute file {path} has unterminated YAML front matter")
+    try:
+        meta = yaml.safe_load(parts[1])
+    except yaml.YAMLError as exc:
+        raise PackLoadError(f"Invalid YAML front matter in {path}: {exc}") from exc
+    if not isinstance(meta, dict):
+        raise PackLoadError(f"Front matter in {path} must be a mapping")
+    body = parts[2].strip()
+    if not body:
+        raise PackLoadError(f"Statute file {path} has an empty body")
+    return meta, body
+
+
+def _load_statutes_dir(
+    statutes_dir: Path, config: PackConfig
+) -> dict[str, StatuteDocument]:
+    """Load optional statute markdown files from statutes/<CODE>/*.md."""
+    if not statutes_dir.exists():
+        return {}
+    if not statutes_dir.is_dir():
+        raise PackLoadError(f"Expected statutes path to be a directory: {statutes_dir}")
+
+    statutes: dict[str, StatuteDocument] = {}
+    for code_dir in sorted(p for p in statutes_dir.iterdir() if p.is_dir()):
+        code = code_dir.name
+        if code not in config.jurisdictions:
+            raise PackLoadError(
+                f"Statutes folder {code_dir.name} is for undeclared jurisdiction '{code}'"
+            )
+        for md_path in sorted(code_dir.glob("*.md")):
+            meta, body = _parse_front_matter_markdown(md_path)
+            statute_ref = f"{code}/{md_path.stem}"
+            try:
+                doc = StatuteDocument.model_validate(
+                    {
+                        "statute_ref": statute_ref,
+                        "jurisdiction_code": code,
+                        "citation": meta.get("citation"),
+                        "source_url": meta.get("source_url"),
+                        "date_fetched": meta.get("date_fetched"),
+                        "text": body,
+                    }
+                )
+            except ValidationError as exc:
+                raise PackLoadError(f"Invalid statute metadata in {md_path}: {exc}") from exc
+            statutes[statute_ref] = doc
+
+    return statutes
+
+
 def load_pack(pack_path: Path | str | None = None) -> Pack:
     """Load and validate a pack from pack_path or the PACK_PATH environment variable."""
     raw_path = str(pack_path) if pack_path is not None else os.environ.get("PACK_PATH", "")
@@ -153,5 +214,12 @@ def load_pack(pack_path: Path | str | None = None) -> Pack:
     rules = _load_rules_dir(root / "rules", config)
     programs = _load_programs_dir(root / "programs", config)
     prompts = _load_prompts_dir(root / "prompts")
+    statutes = _load_statutes_dir(root / "statutes", config)
 
-    return Pack(config=config, rules=rules, programs=programs, prompts=prompts)
+    return Pack(
+        config=config,
+        rules=rules,
+        programs=programs,
+        prompts=prompts,
+        statutes=statutes,
+    )

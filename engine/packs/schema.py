@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from datetime import date
+
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -49,11 +53,23 @@ class Program(BaseModel):
     category: str | None = None
 
 
+class StatuteDocument(BaseModel):
+    """Official statute text loaded from statutes/<CODE>/*.md with front matter."""
+
+    statute_ref: str = Field(min_length=1)
+    jurisdiction_code: str = Field(min_length=1)
+    citation: str = Field(min_length=1)
+    source_url: str = Field(min_length=1)
+    date_fetched: date
+    text: str = Field(min_length=1)
+
+
 class PackConfig(BaseModel):
     """Manifest loaded from pack.yaml."""
 
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
+    version: str | None = None
     contract_type: str = Field(min_length=1)
     jurisdictions: dict[str, str] = Field(min_length=1)
     clause_types: list[str] = Field(min_length=1)
@@ -69,6 +85,28 @@ class Pack(BaseModel):
     rules: dict[str, list[Rule]]
     programs: dict[str, list[Program]] = Field(default_factory=dict)
     prompts: dict[str, str] = Field(default_factory=dict)
+    statutes: dict[str, StatuteDocument] = Field(default_factory=dict)
+
+    def version_tag(self) -> str:
+        """Return explicit pack version or a stable SHA-256 content hash."""
+        if self.config.version and self.config.version.strip():
+            return self.config.version.strip()
+        payload = {
+            "id": self.config.id,
+            "jurisdictions": sorted(self.config.jurisdictions.items()),
+            "rules": {
+                code: [r.model_dump(mode="json") for r in rules]
+                for code, rules in sorted(self.rules.items())
+            },
+            "statutes": {
+                ref: doc.model_dump(mode="json")
+                for ref, doc in sorted(self.statutes.items())
+            },
+        }
+        digest = hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        return digest[:16]
 
     def resolve_jurisdiction(self, value: str | None) -> str | None:
         """Resolve a jurisdiction code (e.g. 'CA') or name (e.g. 'California') to its code."""
