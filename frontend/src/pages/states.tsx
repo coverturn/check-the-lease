@@ -15,6 +15,15 @@ import {
 } from "@/lib/states";
 import { getStateColorTheme } from "@/lib/state-colors";
 
+const REGION_LABELS_ES: Record<"All" | StateRegion, string> = {
+  All: "Todos",
+  Northeast: "Noreste",
+  South: "Sur",
+  Midwest: "Medio Oeste",
+  West: "Oeste",
+  Territories: "Territorios",
+};
+
 export default function StatesPage() {
   const [, navigate] = useLocation();
   const { lang } = useLanguage();
@@ -114,7 +123,7 @@ export default function StatesPage() {
                         : "min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
                     }
                   >
-                    {r}
+                    {lang === "es" ? REGION_LABELS_ES[r] : r}
                   </button>
                 ))}
               </div>

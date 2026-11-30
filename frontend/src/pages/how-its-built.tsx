@@ -110,6 +110,17 @@ export default function HowItsBuilt() {
         </section>
 
         <div className="ctl-container flex flex-col gap-12 py-12 sm:py-16">
+          {lang === "es" && (
+            <div
+              role="note"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4"
+            >
+              <p className="ctl-small m-0 text-[var(--ink)]">
+                Estas notas técnicas de ingeniería se muestran en inglés.
+              </p>
+            </div>
+          )}
+
           {/* 1. What is running in code today */}
           <section aria-labelledby="live-heading">
             <div className="mb-5 max-w-2xl">

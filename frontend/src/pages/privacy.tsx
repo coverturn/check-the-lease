@@ -1,6 +1,7 @@
 import React from "react";
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Footer, Nav } from "@/components/ds";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
 const LAST_UPDATED = "May 2026";
@@ -39,8 +40,9 @@ function Ul({ items }: { items: string[] }) {
 }
 
 export default function Privacy() {
+  const { lang } = useLanguage();
   usePageMeta(
-    "Privacy Policy · Check the Lease",
+    lang === "es" ? "Política de privacidad · Check the Lease" : "Privacy Policy · Check the Lease",
     "Check the Lease privacy policy: how your lease document and session data are handled.",
   );
 
@@ -66,9 +68,13 @@ export default function Privacy() {
             role="note"
             className="rounded-[var(--radius-md)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] p-5"
           >
-            <div className="ctl-label mb-1 text-[var(--burgundy)]">Version 1 policy notice</div>
+            <div className="ctl-label mb-1 text-[var(--burgundy)]">
+              {lang === "es" ? "Aviso de política versión 1" : "Version 1 policy notice"}
+            </div>
             <p className="ctl-small m-0 text-[var(--ink)]">
-              This policy was last updated in May 2026 and describes version 1 of Check the Lease. It has not yet been updated for version 2 and should not be read as the final version 2 privacy policy.
+              {lang === "es"
+                ? "Esta política se actualizó en mayo de 2026 y describe la versión 1 de Check the Lease. Todavía no se ha actualizado para la versión 2. El texto legal oficial se muestra en inglés."
+                : "This policy was last updated in May 2026 and describes version 1 of Check the Lease. It has not yet been updated for version 2 and should not be read as the final version 2 privacy policy."}
             </p>
           </div>
 

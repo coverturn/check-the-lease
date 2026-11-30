@@ -403,7 +403,7 @@ export default function CheckPage() {
               )}
 
               <div className="flex flex-col gap-5">
-                <div className="grid grid-cols-2 gap-3" role="group" aria-label="Role">
+                <div className="grid grid-cols-2 gap-3" role="group" aria-label={lang === "es" ? "Tu rol" : "Role"}>
                   {(
                     [
                       ["renter", t("check_persp_renter")],
@@ -426,7 +426,7 @@ export default function CheckPage() {
                   ))}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3" role="group" aria-label="Timing">
+                <div className="grid grid-cols-2 gap-3" role="group" aria-label={lang === "es" ? "Momento" : "Timing"}>
                   {(
                     [
                       ["before", t("check_stage_before")],

@@ -82,7 +82,10 @@ export function AskPanel({
   return (
     <Card padding="lg" className={className}>
       <h2 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">
-        {heading ?? `Ask about ${stateName}'s law`}
+        {heading ??
+          (lang === "es"
+            ? `Pregunta sobre las reglas de ${stateName}`
+            : `Ask about ${stateName}'s law`)}
       </h2>
       <p className="ctl-small m-0 mb-4 text-[var(--ink-2)]">{t("ask_helper")}</p>
 

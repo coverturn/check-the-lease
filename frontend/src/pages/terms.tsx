@@ -1,6 +1,7 @@
 import React from "react";
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Footer, Nav } from "@/components/ds";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
 const LAST_UPDATED = "May 2026";
@@ -39,8 +40,9 @@ function Ul({ items }: { items: string[] }) {
 }
 
 export default function Terms() {
+  const { lang } = useLanguage();
   usePageMeta(
-    "Terms of Service · Check the Lease",
+    lang === "es" ? "Términos de uso · Check the Lease" : "Terms of Service · Check the Lease",
     "Terms of Service for Check the Lease: legal information only, not legal advice.",
   );
 
@@ -61,6 +63,17 @@ export default function Terms() {
             </p>
             <div className="ctl-label text-[var(--ink-2)]">Last updated: {LAST_UPDATED}</div>
           </header>
+
+          {lang === "es" && (
+            <div
+              role="note"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4"
+            >
+              <p className="ctl-small m-0 text-[var(--ink)]">
+                El texto legal oficial de los términos de uso se muestra en inglés.
+              </p>
+            </div>
+          )}
 
           <div
             role="note"
