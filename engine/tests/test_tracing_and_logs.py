@@ -257,11 +257,19 @@ def test_ask_trace_and_logs_contain_no_question_or_key_text() -> None:
 
 
 def test_default_local_exporter_is_console_and_respects_none(monkeypatch) -> None:
+    from opentelemetry.sdk.trace.sampling import ALWAYS_ON
+
     from engine.tracing.otel import _build_default_exporter
 
     monkeypatch.delenv("K_SERVICE", raising=False)
     monkeypatch.delenv("OTEL_TRACES_EXPORTER", raising=False)
     assert isinstance(_build_default_exporter(), ConsoleSpanExporter)
+
+    provider = configure_tracing(exporter=InMemorySpanExporter(), simple_processor=True)
+    try:
+        assert provider.sampler is ALWAYS_ON
+    finally:
+        reset_tracing()
 
     monkeypatch.setenv("OTEL_TRACES_EXPORTER", "none")
     assert _build_default_exporter() is None

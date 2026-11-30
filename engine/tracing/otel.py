@@ -22,6 +22,7 @@ from opentelemetry.sdk.trace.export import (
     SimpleSpanProcessor,
     SpanExporter,
 )
+from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 from opentelemetry.trace import Tracer
 
 logger = logging.getLogger(__name__)
@@ -67,7 +68,10 @@ def configure_tracing(
     """
     global _ACTIVE_PROVIDER, _GLOBAL_SET
 
-    provider = TracerProvider(resource=Resource.create({"service.name": service_name}))
+    provider = TracerProvider(
+        resource=Resource.create({"service.name": service_name}),
+        sampler=ALWAYS_ON,
+    )
     chosen_exporter = exporter if exporter is not None else _build_default_exporter(project_id)
 
     if chosen_exporter is not None:
