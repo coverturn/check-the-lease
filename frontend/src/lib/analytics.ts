@@ -1,0 +1,176 @@
+import posthog from "posthog-js";
+
+export type AnalyticsEvent =
+  | "landed"
+  | "upload_started"
+  | "upload_succeeded"
+  | "scan_started"
+  | "scan_completed"
+  | "results_viewed"
+  | "exported_or_copied"
+  | "feedback_given"
+  | "wrong_result_reported"
+  | "state_page_viewed";
+
+export type ConsentStatus = "accepted" | "rejected" | "unset";
+
+export const CONSENT_STORAGE_KEY = "ctl-analytics-consent";
+
+export const ALLOWED_ANALYTICS_PROPERTIES = new Set<string>([
+  "state",
+  "language",
+  "perspective",
+  "stage",
+  "page",
+  "file_type",
+  "file_size_bucket",
+  "issue_count",
+  "high_count",
+  "medium_count",
+  "low_count",
+  "missing_count",
+  "question_count",
+  "escalated",
+  "action",
+  "rating",
+  "include_scan",
+  "mode",
+  "duration_ms",
+]);
+
+export type SafePropertyValue = string | number | boolean;
+export type AnalyticsProperties = Record<string, unknown>;
+
+export interface AnalyticsTransport {
+  capture: (event: AnalyticsEvent, properties: Record<string, SafePropertyValue>) => void;
+}
+
+let initialized = false;
+let customTransport: AnalyticsTransport | null = null;
+const listeners = new Set<(status: ConsentStatus) => void>();
+
+export function getConsentStatus(): ConsentStatus {
+  try {
+    const raw = window.localStorage.getItem(CONSENT_STORAGE_KEY);
+    if (raw === "accepted" || raw === "rejected") return raw;
+  } catch {
+    /* storage unavailable */
+  }
+  return "unset";
+}
+
+export function subscribeConsent(listener: (status: ConsentStatus) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifyConsent(status: ConsentStatus): void {
+  listeners.forEach((fn) => fn(status));
+}
+
+function ensurePosthogInit(): void {
+  if (initialized) return;
+  const key = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
+  const host = (import.meta.env.VITE_POSTHOG_HOST as string | undefined) || "https://us.i.posthog.com";
+  if (!key) return;
+
+  posthog.init(key, {
+    api_host: host,
+    autocapture: false,
+    capture_pageview: false,
+    capture_pageleave: false,
+    disable_session_recording: true,
+    disable_surveys: true,
+    persistence: "memory",
+    respect_dnt: true,
+  });
+  initialized = true;
+}
+
+export function setConsentStatus(status: "accepted" | "rejected"): void {
+  try {
+    window.localStorage.setItem(CONSENT_STORAGE_KEY, status);
+  } catch {
+    /* storage unavailable */
+  }
+
+  if (status === "accepted") {
+    ensurePosthogInit();
+    if (initialized) {
+      posthog.opt_in_capturing();
+    }
+  } else if (initialized) {
+    posthog.opt_out_capturing();
+  }
+
+  notifyConsent(status);
+}
+
+/**
+ * Strips any property key not explicitly on ALLOWED_ANALYTICS_PROPERTIES.
+ * Guarantees document text, questions, file names, emails, addresses, and
+ * other PII can never be sent through the analytics wrapper.
+ */
+export function sanitizeAnalyticsProperties(
+  properties?: AnalyticsProperties,
+): Record<string, SafePropertyValue> {
+  const clean: Record<string, SafePropertyValue> = {};
+  if (!properties) return clean;
+
+  for (const [key, value] of Object.entries(properties)) {
+    if (!ALLOWED_ANALYTICS_PROPERTIES.has(key)) continue;
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      clean[key] = value;
+    }
+  }
+  return clean;
+}
+
+export function bucketFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return "<1mb";
+  if (bytes < 5 * 1024 * 1024) return "1-5mb";
+  return "5-25mb";
+}
+
+export function classifyFileType(file: File): string {
+  const name = file.name.toLowerCase();
+  if (file.type.includes("pdf") || name.endsWith(".pdf")) return "pdf";
+  if (name.endsWith(".docx") || file.type.includes("wordprocessingml")) return "docx";
+  if (file.type.startsWith("image/") || /\.(png|jpe?g|webp)$/.test(name)) return "image";
+  if (file.type.startsWith("text/") || name.endsWith(".txt")) return "text";
+  return "other";
+}
+
+export function track(event: AnalyticsEvent, properties?: AnalyticsProperties): boolean {
+  if (getConsentStatus() !== "accepted") {
+    return false;
+  }
+
+  const safeProps = sanitizeAnalyticsProperties(properties);
+
+  if (customTransport) {
+    customTransport.capture(event, safeProps);
+    return true;
+  }
+
+  ensurePosthogInit();
+  if (initialized) {
+    posthog.capture(event, safeProps);
+    return true;
+  }
+
+  return false;
+}
+
+/** Test hook to inspect captured events without touching network. */
+export function _setAnalyticsTransportForTest(transport: AnalyticsTransport | null): void {
+  customTransport = transport;
+}
+
+/** Test hook to reset initialization state between runs. */
+export function _resetAnalyticsForTest(): void {
+  initialized = false;
+  customTransport = null;
+}
