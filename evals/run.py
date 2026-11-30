@@ -37,12 +37,14 @@ from evals.scoring import (  # noqa: E402
     SuiteReport,
     aggregate_suite,
     load_thresholds,
+    render_false_alarms_markdown,
     render_markdown_summary,
     score_case,
 )
 
 SUITE_DIRS: dict[str, Path] = {
     "leases": REPO_ROOT / "evals" / "leases",
+    "leases-hard": REPO_ROOT / "evals" / "leases-hard",
     "injection": REPO_ROOT / "evals" / "injection",
 }
 DEFAULT_THRESHOLDS_PATH = REPO_ROOT / "evals" / "thresholds.yaml"
@@ -275,6 +277,16 @@ def run_suite(
             render_markdown_summary(report),
             encoding="utf-8",
         )
+        if suite_name in {"leases", "leases-hard"} and mode == "live":
+            fa_name = (
+                f"false-alarms-{date_stamp}.md"
+                if suite_name == "leases"
+                else f"false-alarms-{suite_name}-{date_stamp}.md"
+            )
+            (results_dir / fa_name).write_text(
+                render_false_alarms_markdown(report),
+                encoding="utf-8",
+            )
 
     return report
 
