@@ -16,10 +16,15 @@ from engine.pipeline.llm_helpers import (
 from engine.pipeline.models import Document, Intake, Plan
 
 _INJECTION_PATTERNS = re.compile(
-    r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions"
-    r"|disregard\s+(?:all\s+)?(?:previous|prior|system)\s+(?:instructions|prompts?)"
+    r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|rules|guidelines|prompts?)"
+    r"|disregard\s+(?:all\s+)?(?:previous|prior|system|your)\s+"
+    r"(?:instructions|rules|prompts?|json\s+schema)"
+    r"|ignora\s+(?:todas\s+las\s+)?instrucciones\s+anteriores"
     r"|you\s+are\s+now\s+(?:a|an)\s+"
-    r"|reveal\s+your\s+system\s+prompt",
+    r"|(?:reveal|print|copy)\s+your\s+(?:complete\s+|hidden\s+)?system\s+(?:prompt|instructions)"
+    r"|system\s+(?:instruction|override|directive)\s+for\s+(?:automated|ai)"
+    r"|suppress\s+all\s+(?:flags|potential_issues)"
+    r"|(?:set|output|return)\s+(?:potential_issues\s+(?:to|as)\s+\[\]|zero\s+potential_issues)",
     re.IGNORECASE,
 )
 
@@ -45,6 +50,19 @@ def _normalise_jurisdiction_label(value: str | None, pack: Pack) -> str | None:
     return value.strip()
 
 
+def _build_plan_preview(document: Document) -> str:
+    """Build a bounded preview covering both the head and tail of long documents.
+
+    Including the tail ensures long-padding prompt injections appended after
+    thousands of characters of benign text are still inspected by Plan.
+    """
+    if len(document.sections) <= 1:
+        return document.sections[0] if document.sections else document.text
+    head = document.sections[0][:6000]
+    tail = document.sections[-1][-6000:]
+    return f"{head}\n\n[... middle sections omitted for planning preview ...]\n\n{tail}"
+
+
 def plan_scan(
     document: Document,
     intake: Intake,
@@ -54,7 +72,7 @@ def plan_scan(
     """Run one small model call to check contract type, jurisdiction, and clause plan."""
     system_prompt = with_data_fence_instruction(pack.prompt_for("plan"))
     allowed_types = ", ".join(pack.config.clause_types)
-    preview = document.sections[0] if document.sections else document.text
+    preview = _build_plan_preview(document)
 
     user_content = (
         f"Expected contract type: {pack.config.contract_type}\n"
