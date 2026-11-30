@@ -79,4 +79,55 @@ describe("FlagCard", () => {
     expect(screen.getByText("Low")).toBeInTheDocument();
     expect(screen.queryByText(/talk to a lawyer or free legal aid/i)).not.toBeInTheDocument();
   });
+
+  it("displays the quiet unchecked-law notice when verificationStatus is unverified (even collapsed)", () => {
+    wrap(
+      <FlagCard
+        severity="medium"
+        title="Late fee is unclear."
+        explanation="Ask for a clear flat dollar amount."
+        verificationStatus="unverified"
+      />,
+    );
+
+    expect(
+      screen.getByText("We have not yet checked this rule against the law."),
+    ).toBeInTheDocument();
+  });
+
+  it("displays plain status notes for verified, corrected, and superseded findings", () => {
+    const { rerender } = wrap(
+      <FlagCard
+        severity="high"
+        title="Deposit cap."
+        explanation="Cap applies."
+        verificationStatus="corrected"
+      />,
+    );
+    expect(screen.getByText("Checked and updated against state law.")).toBeInTheDocument();
+
+    rerender(
+      <LanguageProvider>
+        <FlagCard
+          severity="high"
+          title="Deposit cap."
+          explanation="Cap applies."
+          verificationStatus="verified"
+        />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText("Checked against state law.")).toBeInTheDocument();
+
+    rerender(
+      <LanguageProvider>
+        <FlagCard
+          severity="low"
+          title="Old rule."
+          explanation="Replaced."
+          verificationStatus="superseded"
+        />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText("This rule was replaced by a newer law.")).toBeInTheDocument();
+  });
 });

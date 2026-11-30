@@ -3,6 +3,7 @@ import { getStateByCode } from "@/lib/states";
 
 export type Severity = "high" | "medium" | "low";
 export type Confidence = "high" | "medium" | "low";
+export type VerificationStatus = "verified" | "unverified" | "corrected" | "superseded";
 export type Perspective = "renter" | "landlord" | "both";
 export type SigningStage = "before" | "already";
 
@@ -49,6 +50,7 @@ export interface PotentialIssue {
   confidence: Confidence;
   escalated: boolean;
   rule_ids: string[];
+  verification_status?: VerificationStatus;
   title: string;
   explanation: string;
   citation?: string;
@@ -75,6 +77,7 @@ export interface ScanResult {
   confidence: Confidence;
   escalated: boolean;
   rule_ids: string[];
+  rule_verifications?: Record<string, VerificationStatus>;
   scan_warnings: string[];
   key_terms: KeyTerm[];
   potential_issues: PotentialIssue[];

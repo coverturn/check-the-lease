@@ -572,6 +572,10 @@ export default function Results() {
                     citation={issue.citation}
                     stateCode={stateCode}
                     confidence={issue.confidence}
+                    verificationStatus={
+                      issue.verification_status ??
+                      (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
+                    }
                     escalated={issue.escalated}
                     defaultOpen={idx === 0}
                   />

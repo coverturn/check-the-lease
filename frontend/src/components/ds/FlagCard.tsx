@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
-import type { Confidence, Severity } from "@/lib/api";
+import type { Confidence, Severity, VerificationStatus } from "@/lib/api";
 import { QuoteBlock } from "./QuoteBlock";
 import { CitationChip } from "./CitationChip";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ export interface FlagCardProps {
   citation?: string;
   stateCode?: string;
   confidence?: Confidence;
+  verificationStatus?: VerificationStatus;
   escalated?: boolean;
   defaultOpen?: boolean;
   className?: string;
@@ -84,6 +85,7 @@ export function FlagCard({
   citation,
   stateCode,
   confidence,
+  verificationStatus,
   escalated = false,
   defaultOpen = false,
   className,
@@ -156,7 +158,20 @@ export function FlagCard({
       )}
 
       {/* Plain-word title first */}
-      <h3 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{title}</h3>
+      <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{title}</h3>
+
+      {/* Rule verification status line (always visible for unverified/superseded; quiet line for verified/corrected) */}
+      {verificationStatus && (
+        <p className="ctl-small m-0 mb-3 text-[var(--ink-2)]">
+          {verificationStatus === "unverified"
+            ? t("flag_status_unverified")
+            : verificationStatus === "corrected"
+              ? t("flag_status_corrected")
+              : verificationStatus === "superseded"
+                ? t("flag_status_superseded")
+                : t("flag_status_verified")}
+        </p>
+      )}
 
       {/* Tap to reveal quote, explanation, and law */}
       {hasDetails && (

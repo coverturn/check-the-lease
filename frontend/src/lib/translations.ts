@@ -180,6 +180,22 @@ export const T = {
     en: "Get help. Talk to a lawyer or free legal aid before you act on this.",
     es: "Busca ayuda. Habla con un abogado o ayuda legal gratis antes de actuar.",
   },
+  flag_status_unverified: {
+    en: "We have not yet checked this rule against the law.",
+    es: "Todavía no hemos revisado esta regla contra la ley.",
+  },
+  flag_status_verified: {
+    en: "Checked against state law.",
+    es: "Revisado contra la ley estatal.",
+  },
+  flag_status_corrected: {
+    en: "Checked and updated against state law.",
+    es: "Revisado y actualizado contra la ley estatal.",
+  },
+  flag_status_superseded: {
+    en: "This rule was replaced by a newer law.",
+    es: "Esta regla fue reemplazada por una ley más nueva.",
+  },
   citation_view_rule: { en: "See the law", es: "Ver la ley" },
   citation_hide_rule: { en: "Hide the law", es: "Ocultar la ley" },
 

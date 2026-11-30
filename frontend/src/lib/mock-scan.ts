@@ -31,6 +31,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: true,
           rule_ids: ["us-lease.CA.006"],
+          verification_status: "corrected" as const,
           title: isEs
             ? "El depósito es demasiado alto."
             : "Your deposit is higher than the cap.",
@@ -47,6 +48,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: true,
           rule_ids: ["us-lease.CA.010"],
+          verification_status: "verified" as const,
           title: isEs
             ? "El dueño no puede cambiar las cerraduras."
             : "Your landlord cannot lock you out.",
@@ -64,6 +66,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: false,
           rule_ids: ["us-lease.CA.002"],
+          verification_status: "verified" as const,
           title: isEs
             ? "El dueño debe avisar antes de entrar."
             : "Your landlord must warn you before coming in.",
@@ -81,6 +84,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "medium" as const,
           escalated: false,
           rule_ids: ["us-lease.CA.007"],
+          verification_status: "unverified" as const,
           title: isEs
             ? "No dice cuánto cuesta el cargo por mora."
             : "The late fee amount is blank.",
@@ -99,10 +103,11 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: true,
           rule_ids: [`us-lease.${stateCode}.001`],
+          verification_status: "unverified" as const,
           title: isEs
             ? `Revisa el depósito bajo la ley de ${stateName}.`
             : `Your deposit may break ${stateName} rules.`,
-          explanation: firstRule?.text ?? `Check deposit limits in ${stateName}.`,
+          explanation: firstRule?.plain?.[intake.language] ?? firstRule?.text ?? `Check deposit limits in ${stateName}.`,
           citation: firstRule?.citation,
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
@@ -113,10 +118,11 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: true,
           rule_ids: [`us-lease.${stateCode}.002`],
+          verification_status: "unverified" as const,
           title: isEs
             ? `El dueño no puede cambiar las cerraduras en ${stateName}.`
             : `Lockout wording clashes with ${stateName} law.`,
-          explanation: secondRule?.text ?? `Landlords must use court steps in ${stateName}.`,
+          explanation: secondRule?.plain?.[intake.language] ?? secondRule?.text ?? `Landlords must use court steps in ${stateName}.`,
           citation: secondRule?.citation,
           original_quote:
             "If rent is 5 days late, Landlord may change the locks without going to court.",
@@ -128,10 +134,11 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: false,
           rule_ids: [`us-lease.${stateCode}.003`],
+          verification_status: "unverified" as const,
           title: isEs
             ? `Revisa el aviso de entrada en ${stateName}.`
             : `Entry notice is missing under ${stateName} rules.`,
-          explanation: thirdRule?.text ?? `Check entry notice rules in ${stateName}.`,
+          explanation: thirdRule?.plain?.[intake.language] ?? thirdRule?.text ?? `Check entry notice rules in ${stateName}.`,
           citation: thirdRule?.citation,
           original_quote:
             "Tenant gives up the right to notice. Landlord may enter at any time.",
@@ -145,10 +152,11 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
                 confidence: "medium" as const,
                 escalated: false,
                 rule_ids: [`us-lease.${stateCode}.004`],
+                verification_status: "unverified" as const,
                 title: isEs
                   ? `El cargo por mora no está claro.`
                   : `The late fee wording is vague.`,
-                explanation: fourthRule.text,
+                explanation: fourthRule.plain?.[intake.language] ?? fourthRule.text,
                 citation: fourthRule.citation,
                 original_quote: "Late rent adds a fee set by Landlord alone.",
                 matched_phrase: "set by Landlord alone",
@@ -249,6 +257,12 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
     : `We found ${potential_issues.length} things to look at in this ${stateName} lease.`;
 
   const rule_ids = potential_issues.flatMap((i) => i.rule_ids);
+  const rule_verifications: Record<string, "verified" | "unverified" | "corrected" | "superseded"> = {};
+  for (const issue of potential_issues) {
+    for (const rid of issue.rule_ids) {
+      rule_verifications[rid] = issue.verification_status ?? "unverified";
+    }
+  }
 
   return {
     id,
@@ -258,6 +272,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
     confidence: "high",
     escalated,
     rule_ids,
+    rule_verifications,
     scan_warnings: [],
     key_terms: [
       { label: isEs ? "RENTA" : "RENT", value: "$3,200/mo", original_quote: "$3,200 each month" },
