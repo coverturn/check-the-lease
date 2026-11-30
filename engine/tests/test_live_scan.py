@@ -9,7 +9,13 @@ import pytest
 
 from engine.llm import GroqLLM
 from engine.packs import load_pack
-from engine.pipeline import Intake, quote_appears_in_lease, run_pipeline
+from engine.pipeline import (
+    Intake,
+    is_known_citation,
+    known_citations,
+    quote_appears_in_lease,
+    run_pipeline,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE_PACK_DIR = REPO_ROOT / "packs" / "sample"
@@ -29,11 +35,18 @@ def test_live_scan_california_sample_lease() -> None:
 
     run = run_pipeline(lease_bytes, Intake(state="CA"), pack, llm)
     result = run.result
+    known = known_citations("CA", pack)
 
     assert len(result.potential_issues) >= 1
+    seen_keys: set[tuple[str | None, str]] = set()
     for issue in result.potential_issues:
         if issue.original_quote:
             assert quote_appears_in_lease(issue.original_quote, lease_text)
+        if issue.citation:
+            assert is_known_citation(issue.citation, known)
+        key = (issue.rule_id, issue.title.strip().lower())
+        assert key not in seen_keys
+        seen_keys.add(key)
     for term in result.key_terms:
         if term.original_quote:
             assert quote_appears_in_lease(term.original_quote, lease_text)

@@ -8,16 +8,24 @@ from engine.llm.base import (
     Message,
 )
 from engine.llm.fake import FakeLLM
-from engine.llm.groq import DEFAULT_GROQ_MODEL, GROQ_URL, GroqLLM
+from engine.llm.groq import (
+    DEFAULT_GROQ_MODEL,
+    GROQ_MODEL_PRICING_PER_MILLION,
+    GROQ_URL,
+    GroqLLM,
+    estimate_cost_usd,
+)
 
 __all__ = [
     "DEFAULT_GROQ_MODEL",
     "FakeLLM",
+    "GROQ_MODEL_PRICING_PER_MILLION",
     "GROQ_URL",
     "GroqLLM",
     "LLMClient",
     "LLMProviderError",
-    "LLMResponse",
     "LLMRateLimitError",
+    "LLMResponse",
     "Message",
+    "estimate_cost_usd",
 ]

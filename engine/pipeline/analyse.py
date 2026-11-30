@@ -68,6 +68,9 @@ def analyse_clauses(
         if plan.jurisdiction
         else (intake.state or "unknown")
     )
+    all_terms_summary = "\n".join(
+        f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses
+    )
 
     for clause in clauses:
         retrieved = retriever.retrieve(clause, plan.jurisdiction)
@@ -81,6 +84,9 @@ def analyse_clauses(
             f"Clause type: {clause.clause_type}\n"
             f"Clause label: {clause.label}\n"
             f"Extracted value: {clause.value}\n\n"
+            f"OTHER EXTRACTED TERMS IN THIS DOCUMENT (for cross-clause context such as "
+            f"comparing a deposit amount against monthly rent):\n"
+            f"{fence_document(all_terms_summary)}\n\n"
             f"RETRIEVED RULES (cite ONLY from this list):\n"
             f"{_format_retrieved_rules(retrieved)}\n\n"
             f"Clause quote:\n{fence_document(clause.original_quote)}"

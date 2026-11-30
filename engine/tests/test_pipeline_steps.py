@@ -318,6 +318,33 @@ class TestStep4Analyse:
         assert findings[1].rule_id is None
         assert findings[1].citation is None
 
+    def test_analyse_includes_other_extracted_terms_for_cross_clause_context(self) -> None:
+        rent_clause = Clause(
+            clause_type="rent",
+            label="Monthly Rent",
+            value="$3,200/month",
+            original_quote="Tenant agrees to pay Landlord $3,200.00 per month as rent.",
+        )
+        deposit_clause = Clause(
+            clause_type="deposit",
+            label="Security Deposit",
+            value="$9,600",
+            original_quote="Tenant shall deposit with Landlord $9,600.00 as a security deposit.",
+        )
+        plan = Plan(is_target_contract=True, jurisdiction="CA", clause_types=["rent", "deposit"])
+        llm = FakeLLM([{"findings": []}, {"findings": []}])
+        analyse_clauses(
+            [rent_clause, deposit_clause],
+            plan,
+            Intake(state="CA"),
+            SAMPLE_PACK,
+            InMemoryRuleRetriever(SAMPLE_PACK),
+            llm,
+        )
+        # When analysing the deposit clause (call 2), Monthly Rent must be in the prompt.
+        deposit_messages, _ = llm.calls[1]
+        assert "$3,200/month" in deposit_messages[1].content
+
 
 class TestStep5Score:
     def test_uses_pack_yaml_thresholds_not_hardcoded_constants(self) -> None:
@@ -412,6 +439,42 @@ class TestStep6SelfCheck:
         assert len(verified) == 1
         assert verified[0].title == "Deposit exceeds limit"
         assert verified[0].verified is True
+
+    def test_self_check_includes_extracted_terms_for_cross_clause_checks(self) -> None:
+        doc = ingest(SAMPLE_LEASE_PATH.read_bytes())
+        plan = Plan(is_target_contract=True, jurisdiction="CA")
+        ca_rule = SAMPLE_PACK.rules_for("CA")[0]
+        deposit_quote = (
+            "Upon execution of this Lease, Tenant shall deposit with Landlord the sum of "
+            "NINE THOUSAND SIX HUNDRED DOLLARS ($9,600.00)"
+        )
+        rent_clause = Clause(
+            clause_type="rent",
+            label="Monthly Rent",
+            value="$3,200/month",
+            original_quote="THREE THOUSAND TWO HUNDRED DOLLARS ($3,200.00) per month as rent",
+        )
+        deposit_clause = Clause(
+            clause_type="deposit",
+            label="Security Deposit",
+            value="$9,600",
+            original_quote=deposit_quote,
+        )
+        finding = Finding(
+            clause=deposit_clause,
+            retrieved_rules=[RetrievedRule(rule=ca_rule, score=1.0)],
+            rule_id=ca_rule.id,
+            title="Deposit exceeds limit",
+            explanation="Three months' rent exceeds cap.",
+            citation=ca_rule.citation,
+            original_quote=deposit_quote,
+        )
+        llm = FakeLLM([{"supported": True, "reason": "$9,600 is 3x $3,200 monthly rent."}])
+        verified, _ = self_check_findings(
+            [finding], doc, plan, SAMPLE_PACK, llm, clauses=[rent_clause, deposit_clause]
+        )
+        assert len(verified) == 1
+        assert "$3,200/month" in llm.calls[0][0][1].content
 
 
 class TestStep7Escalate:
@@ -630,3 +693,53 @@ class TestStep8OutputAndRunner:
         )
         assert "información legal" in result.disclaimer
         assert result.parent_considerations is None
+
+    def test_output_deduplicates_duplicate_findings_keeping_highest_severity(self) -> None:
+        doc = ingest(SAMPLE_LEASE_PATH.read_bytes())
+        plan = Plan(is_target_contract=True, jurisdiction="CA")
+        entry_quote = (
+            "Landlord and its agents shall have the right to enter the Premises at any time "
+            "for any purpose"
+        )
+        clause = Clause(
+            clause_type="entry",
+            label="Entry",
+            value="Any time",
+            original_quote=entry_quote,
+        )
+        dup_low = Finding(
+            clause=clause,
+            rule_id="us-lease.CA.002",
+            title="Entry notice requirement",
+            explanation="Lower severity duplicate.",
+            citation="Cal. Civ. Code § 1954",
+            original_quote=entry_quote,
+            severity="medium",
+            confidence=0.7,
+        )
+        dup_high = Finding(
+            clause=clause,
+            rule_id="us-lease.CA.002",
+            title="Entry notice requirement",
+            explanation="Higher severity primary finding.",
+            citation="Cal. Civ. Code § 1954",
+            original_quote=entry_quote,
+            severity="high",
+            confidence=0.95,
+        )
+        llm = FakeLLM(
+            [
+                {
+                    "summary": "Entry notice issue found.",
+                    "missing_protections": {"renter": [], "landlord": []},
+                    "questions": ["Consider asking about entry notice."],
+                    "parent_considerations": None,
+                }
+            ]
+        )
+        result, _ = build_output(
+            doc, plan, Intake(state="CA"), [clause], [dup_low, dup_high], [], SAMPLE_PACK, llm
+        )
+        assert len(result.potential_issues) == 1
+        assert result.potential_issues[0].severity == "high"
+        assert result.stats.potential_issues == 1

@@ -18,6 +18,7 @@ class TraceEntry(BaseModel):
     step: str
     started_at: datetime
     duration_ms: float = Field(ge=0.0)
+    model_calls: int = Field(default=0, ge=0)
     prompt_tokens: int = Field(default=0, ge=0)
     completion_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(default=0, ge=0)

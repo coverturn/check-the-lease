@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -20,6 +22,63 @@ from engine.llm.base import (
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 
+# Listed GroqCloud pricing in USD per 1,000,000 tokens (input, output).
+# Source: https://groq.com/pricing (checked 2026-11-30).
+GROQ_MODEL_PRICING_PER_MILLION: dict[str, tuple[float, float]] = {
+    "openai/gpt-oss-120b": (0.15, 0.60),
+}
+
+DEFAULT_MAX_RATE_LIMIT_RETRIES = 4
+DEFAULT_MAX_RATE_LIMIT_WAIT_SECONDS = 30.0
+
+_RETRY_MINUTES_SECONDS = re.compile(
+    r"try again in\s+(?:(\d+(?:\.\d+)?)m)?(\d+(?:\.\d+)?)(ms|s)", re.IGNORECASE
+)
+
+
+def estimate_cost_usd(
+    model: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+) -> float | None:
+    """Estimate call cost in USD from listed per-million-token pricing, or None if unknown."""
+    rates = GROQ_MODEL_PRICING_PER_MILLION.get(model)
+    if rates is None:
+        return None
+    input_rate, output_rate = rates
+    cost = (prompt_tokens * input_rate + completion_tokens * output_rate) / 1_000_000.0
+    return round(cost, 8)
+
+
+def parse_retry_after_seconds(response: httpx.Response, attempt: int) -> float:
+    """Read the provider's suggested wait time from Retry-After or Groq's error message."""
+    header = response.headers.get("retry-after")
+    if header:
+        try:
+            parsed = float(header.strip())
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
+
+    try:
+        body = response.json()
+        message = str(body.get("error", {}).get("message", ""))
+    except ValueError:
+        message = response.text[:300]
+
+    match = _RETRY_MINUTES_SECONDS.search(message)
+    if match:
+        minutes = float(match.group(1) or 0.0)
+        value = float(match.group(2))
+        unit = match.group(3).lower()
+        seconds = (value / 1000.0) if unit == "ms" else value
+        total = minutes * 60.0 + seconds
+        if total > 0:
+            return total
+
+    return float(min(8.0, 1.0 * (2**attempt)))
+
 
 class GroqLLM(LLMClient):
     """Calls Groq's OpenAI-compatible chat completions endpoint via httpx."""
@@ -31,6 +90,9 @@ class GroqLLM(LLMClient):
         model: str | None = None,
         timeout: float = 60.0,
         client: httpx.Client | None = None,
+        max_rate_limit_retries: int = DEFAULT_MAX_RATE_LIMIT_RETRIES,
+        max_rate_limit_wait_seconds: float = DEFAULT_MAX_RATE_LIMIT_WAIT_SECONDS,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         resolved_key = api_key if api_key is not None else os.environ.get("GROQ_API_KEY", "")
         if not resolved_key.strip():
@@ -39,13 +101,24 @@ class GroqLLM(LLMClient):
         self.model = (model or os.environ.get("GROQ_MODEL") or DEFAULT_GROQ_MODEL).strip()
         self._timeout = timeout
         self._client = client
+        self._max_rate_limit_retries = max_rate_limit_retries
+        self._max_rate_limit_wait_seconds = max_rate_limit_wait_seconds
+        self._sleep = sleep_fn
+
+    def _post_once(
+        self, headers: dict[str, str], payload: dict[str, Any]
+    ) -> httpx.Response:
+        if self._client is not None:
+            return self._client.post(GROQ_URL, headers=headers, json=payload, timeout=self._timeout)
+        with httpx.Client(timeout=self._timeout) as client:
+            return client.post(GROQ_URL, headers=headers, json=payload)
 
     def complete(
         self,
         messages: list[Message],
         json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
-        """Send messages to Groq at temperature 0 and return an LLMResponse."""
+        """Send messages to Groq at temperature 0, retrying HTTP 429 up to a wait ceiling."""
         formatted_messages = [m.model_dump() for m in messages]
         payload: dict[str, Any] = {
             "model": self.model,
@@ -72,21 +145,31 @@ class GroqLLM(LLMClient):
         }
 
         started = time.perf_counter()
-        try:
-            if self._client is not None:
-                response = self._client.post(
-                    GROQ_URL, headers=headers, json=payload, timeout=self._timeout
+        total_waited = 0.0
+        response: httpx.Response | None = None
+
+        for attempt in range(self._max_rate_limit_retries + 1):
+            try:
+                response = self._post_once(headers, payload)
+            except httpx.HTTPError as exc:
+                raise LLMProviderError("Model provider request failed", detail=str(exc)) from exc
+
+            if response.status_code != 429:
+                break
+
+            wait_seconds = max(0.25, parse_retry_after_seconds(response, attempt))
+            if (
+                attempt >= self._max_rate_limit_retries
+                or total_waited + wait_seconds > self._max_rate_limit_wait_seconds
+            ):
+                raise LLMRateLimitError(
+                    "Model provider is busy right now. Please try again in about a minute."
                 )
-            else:
-                with httpx.Client(timeout=self._timeout) as client:
-                    response = client.post(GROQ_URL, headers=headers, json=payload)
-        except httpx.HTTPError as exc:
-            raise LLMProviderError("Model provider request failed", detail=str(exc)) from exc
+            self._sleep(wait_seconds)
+            total_waited += wait_seconds
 
+        assert response is not None
         duration_ms = (time.perf_counter() - started) * 1000.0
-
-        if response.status_code == 429:
-            raise LLMRateLimitError("Model provider rate limit exceeded")
 
         if response.status_code >= 400:
             raise LLMProviderError(
@@ -109,6 +192,7 @@ class GroqLLM(LLMClient):
         prompt_tokens = int(usage.get("prompt_tokens") or 0)
         completion_tokens = int(usage.get("completion_tokens") or 0)
         total_tokens = int(usage.get("total_tokens") or (prompt_tokens + completion_tokens))
+        resolved_model = str(data.get("model") or self.model)
 
         return LLMResponse(
             text=content,
@@ -116,5 +200,6 @@ class GroqLLM(LLMClient):
             completion_tokens=completion_tokens,
             total_tokens=total_tokens,
             duration_ms=duration_ms,
-            model=str(data.get("model") or self.model),
+            model=resolved_model,
+            cost_usd=estimate_cost_usd(resolved_model, prompt_tokens, completion_tokens),
         )

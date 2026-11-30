@@ -9,9 +9,9 @@ from pydantic import BaseModel, Field
 
 from engine.packs.schema import StatuteDocument
 
-# Matches top-level subsection markers at the start of a line, e.g. "(a) ..." or "(1) ...".
-_LETTER_SUBSECTION = re.compile(r"(?m)^\(([a-z])\)\s+")
-_NUMBER_SUBSECTION = re.compile(r"(?m)^\((\d+)\)\s+")
+# Matches top-level subsection markers at line start, with or without a following space.
+_LETTER_SUBSECTION = re.compile(r"(?m)^\(([a-z])\)\s*")
+_NUMBER_SUBSECTION = re.compile(r"(?m)^\((\d+)\)\s*")
 
 
 class StatuteChunk(BaseModel):
