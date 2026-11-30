@@ -619,3 +619,20 @@ class TestFinding16AndReviewNote5PartialSpendAccounting:
             assert attrs["cost_usd"] == pytest.approx(0.002)
         finally:
             reset_tracing()
+
+
+class TestFinding4SpanishAdviceGuard:
+    @pytest.mark.parametrize(
+        "phrase",
+        [
+            "Esto es ilegal bajo la ley estatal.",
+            "Debes demandar a tu arrendador de inmediato.",
+            "Te recomiendo no firmar este contrato.",
+            "No pagues la renta hasta que reparen el techo.",
+        ],
+    )
+    def test_spanish_advice_phrases_are_removed_while_info_stays(self, phrase: str) -> None:
+        safe = "En California el depósito de seguridad suele limitarse a un mes de renta."
+        cleaned, removed = clean_free_text(f"{safe} {phrase}", set())
+        assert removed == 1
+        assert cleaned == safe
