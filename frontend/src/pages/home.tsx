@@ -196,23 +196,21 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ═══════════════ SCREEN 3: THE MAP (FULL-BLEED PAPER, NO RULES PANEL) ═══════════════ */}
+        {/* ═══════════════ SCREEN 3: THE MAP (FULL-BLEED PHONE MAP, STICKY-NAV CLEARANCE) ═══════════════ */}
         <section
           id="state-coverage"
           aria-labelledby="map-heading"
-          className="bg-[var(--paper)] py-14 sm:py-20"
+          className="scroll-mt-[var(--nav-height)] flex min-h-[calc(100svh-var(--nav-height))] flex-col justify-center bg-[var(--paper)] py-10 sm:py-16"
         >
-          <div className="ctl-container">
-            <div className="mb-8 text-center">
-              <h2 id="map-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
-                {t("home_map_heading")}
-              </h2>
-              <p className="ctl-lead m-0 text-[var(--ink-2)]">{t("home_map_sub")}</p>
-            </div>
+          <div className="ctl-container mb-5 text-center sm:mb-8">
+            <h2 id="map-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
+              {t("home_map_heading")}
+            </h2>
+            <p className="ctl-lead m-0 text-[var(--ink-2)]">{t("home_map_sub")}</p>
+          </div>
 
-            <div className="mx-auto max-w-4xl">
-              <USStateMap onStateClick={handleStateTap} />
-            </div>
+          <div className="mx-auto w-full max-w-5xl sm:px-6 lg:px-8">
+            <USStateMap onStateClick={handleStateTap} fullBleedMobile />
           </div>
         </section>
       </main>

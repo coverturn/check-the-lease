@@ -90,9 +90,11 @@ export function USFlag({ width: w = 52, height: h = 28 }: { width?: number; heig
 interface USStateMapProps {
   selectedState?: string | null;
   onStateClick: (stateKey: string) => void;
+  /** Stretch edge-to-edge and fill more vertical height on phone screens */
+  fullBleedMobile?: boolean;
 }
 
-export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
+export function USStateMap({ selectedState, onStateClick, fullBleedMobile = false }: USStateMapProps) {
   const { lang } = useLanguage();
   const t = useT(lang);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -106,13 +108,27 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
 
   return (
     <div ref={wrapperRef} className="relative w-full">
-      <div className="relative rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--map-ocean)] shadow-[var(--shadow-card)]">
-        <div className="overflow-hidden rounded-[calc(var(--radius-md)-2px)] leading-none">
+      <div
+        className={cn(
+          "relative border-2 border-[var(--ink)] bg-[var(--map-ocean)] shadow-[var(--shadow-card)]",
+          fullBleedMobile
+            ? "flex min-h-[48svh] items-center rounded-none border-x-0 sm:block sm:min-h-0 sm:rounded-[var(--radius-md)] sm:border-x-2"
+            : "rounded-[var(--radius-md)]",
+        )}
+      >
+        <div
+          className={cn(
+            "w-full overflow-hidden leading-none",
+            fullBleedMobile
+              ? "py-6 sm:py-0 sm:rounded-[calc(var(--radius-md)-2px)]"
+              : "rounded-[calc(var(--radius-md)-2px)]",
+          )}
+        >
           <ComposableMap
             projection="geoAlbersUsa"
-            projectionConfig={{ scale: 880 }}
-            width={800}
-            height={490}
+            projectionConfig={{ scale: 990 }}
+            width={780}
+            height={470}
             style={{ width: "100%", height: "auto", display: "block" }}
           >
             <Geographies geography={GEO_URL}>
@@ -216,7 +232,7 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
       </div>
 
       {/* Territories in ONE sideways-scrolling row */}
-      <div className="mt-4">
+      <div className={cn("mt-4", fullBleedMobile && "px-4 sm:px-0")}>
         <div className="ctl-label mb-2 text-[var(--ink-2)]">{t("map_territories_label")}</div>
 
         <div className="flex gap-2 overflow-x-auto pb-2">
