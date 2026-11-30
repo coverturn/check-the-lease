@@ -30,6 +30,7 @@ class _ExtractLLMOutput(BaseModel):
     """Structured schema expected from the Extract model call."""
 
     clauses: list[_ExtractedClauseItem] = Field(default_factory=list)
+    suspected_prompt_injection: bool = False
 
 
 def _locate_quote(quote: str, document_text: str) -> int | None:
@@ -85,6 +86,8 @@ def extract_clauses(
             llm, messages, _ExtractLLMOutput, step_name="extract"
         )
         all_responses.extend(responses)
+        if parsed.suspected_prompt_injection:
+            plan.suspected_prompt_injection = True
 
         for item in parsed.clauses:
             label = item.label.strip()
