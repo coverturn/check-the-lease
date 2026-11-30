@@ -74,6 +74,7 @@
     "vaul": "^1.1.2",
     "vite": "^6.0.0",
     "vitest": "^2.1.9",
+    "axe-core": "^4.10.2",
     "jsdom": "^25.0.1",
     "@testing-library/react": "^16.0.1",
     "@testing-library/jest-dom": "^6.6.3",
