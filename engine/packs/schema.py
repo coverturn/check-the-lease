@@ -46,6 +46,7 @@ class Rule(BaseModel):
     clause_types: list[str] = Field(default_factory=list)
     statute_refs: list[str] = Field(default_factory=list)
     applies_to: list[str] = Field(default_factory=lambda: ["renter", "landlord"])
+    retired: bool = False
 
 
 class Program(BaseModel):
@@ -139,6 +140,10 @@ class Pack(BaseModel):
         if code is None:
             return []
         return list(self.rules.get(code, []))
+
+    def active_rules_for(self, jurisdiction: str | None) -> list[Rule]:
+        """Return non-retired rules for a jurisdiction code or name."""
+        return [r for r in self.rules_for(jurisdiction) if not r.retired]
 
     def programs_for(self, jurisdiction: str | None) -> list[Program]:
         """Return all programmes for a jurisdiction code or name, or an empty list if unknown."""

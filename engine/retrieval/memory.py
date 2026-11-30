@@ -70,7 +70,7 @@ class InMemoryRuleRetriever(RuleRetriever):
         """
         from engine.pipeline.models import RetrievedRule
 
-        rules = self._pack.rules_for(jurisdiction)
+        rules = self._pack.active_rules_for(jurisdiction)
         if not rules:
             return []
 
@@ -112,7 +112,7 @@ class InMemoryRuleRetriever(RuleRetriever):
         from engine.pipeline.models import RetrievedRule, StatutePassage
 
         code = self._pack.resolve_jurisdiction(jurisdiction)
-        rules = self._pack.rules_for(code)
+        rules = self._pack.active_rules_for(code)
         if not rules or not query.strip():
             return [], []
 

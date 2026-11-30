@@ -636,3 +636,27 @@ class TestFinding4SpanishAdviceGuard:
         cleaned, removed = clean_free_text(f"{safe} {phrase}", set())
         assert removed == 1
         assert cleaned == safe
+
+
+class TestFinding5RetireSupersededRule:
+    def test_retired_ca001_is_excluded_from_active_rules_and_retrieval(self) -> None:
+        from engine.retrieval import InMemoryRuleRetriever
+
+        pack = load_pack(REPO_ROOT / "packs" / "sample")
+        raw_ca001 = next(r for r in pack.rules["CA"] if r.id == "us-lease.CA.001")
+        assert raw_ca001.retired is True
+
+        active_ids = {r.id for r in pack.active_rules_for("CA")}
+        assert "us-lease.CA.001" not in active_ids
+        assert "us-lease.CA.006" in active_ids
+
+        retriever = InMemoryRuleRetriever(pack)
+        clause = Clause(
+            clause_type="deposit",
+            label="Security Deposit",
+            value="$6,000",
+            original_quote="Tenant shall pay a security deposit of $6,000.",
+        )
+        retrieved_ids = {item.rule.id for item in retriever.retrieve(clause, "CA")}
+        assert "us-lease.CA.001" not in retrieved_ids
+        assert "us-lease.CA.006" in retrieved_ids

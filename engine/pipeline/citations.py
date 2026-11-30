@@ -90,7 +90,7 @@ def known_citations_from_rules(rules: Sequence[Rule]) -> set[str]:
 
 def known_citations(state: str | None, pack: Pack) -> set[str]:
     """Every statute citation on file for a jurisdiction, normalised."""
-    return known_citations_from_rules(pack.rules_for(state))
+    return known_citations_from_rules(pack.active_rules_for(state))
 
 
 def _matches_known(normalised: str, known: set[str]) -> bool:

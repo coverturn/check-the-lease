@@ -46,6 +46,8 @@ def load_pack_into_db(
     rule_rows: list[tuple[str, Rule]] = []
     for code, rules in sorted(pack.rules.items()):
         for rule in rules:
+            if rule.retired:
+                continue
             rule_rows.append((code, rule))
 
     rule_vectors = (
