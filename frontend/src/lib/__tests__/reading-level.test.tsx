@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { T } from "@/lib/translations";
+import { getAllStates } from "@/lib/states";
 import HomePage from "@/pages/home";
 import CheckPage from "@/pages/check";
 import StatesPage from "@/pages/states";
@@ -154,6 +155,37 @@ describe("reading level & plain-language rules (Rule 3 from day-5c-restructure)"
 
     expect(failures).toEqual([]);
   });
+
+  it("scores Flesch-Kincaid Grade 6.0 or lower on EVERY one of the 56 state pages and across all plain rules", () => {
+    const states = getAllStates();
+    expect(states).toHaveLength(56);
+
+    const failures: string[] = [];
+    const bannedRegex = new RegExp(`\\b(${BANNED_WORDS.join("|")})\\b`, "i");
+
+    for (const st of states) {
+      // 1. Measure rendered state portal page (showing initial 5 plain rules + chrome, excluding external org lists)
+      const rendered = measureRoute(`/states/${st.code.toLowerCase()}`, <StateDetailPage />, "ul, ol");
+      if (rendered.grade > 6.0) {
+        failures.push(`/states/${st.code.toLowerCase()} rendered page: FK Grade ${rendered.grade}`);
+      }
+      if (bannedRegex.test(rendered.text)) {
+        failures.push(`/states/${st.code.toLowerCase()} rendered page contains banned jargon`);
+      }
+
+      // 2. Measure ALL plain rules of the state (including rules beyond the first 5)
+      const allRulesText = st.rights.map((r) => r.plain?.en ?? r.text).join(" ");
+      const rulesMetrics = fleschKincaidGrade(allRulesText);
+      if (rulesMetrics.grade > 6.0) {
+        failures.push(`${st.code} (${st.name}) all ${st.rights.length} rules: FK Grade ${rulesMetrics.grade}`);
+      }
+      if (bannedRegex.test(allRulesText)) {
+        failures.push(`${st.code} (${st.name}) rules contain banned jargon`);
+      }
+    }
+
+    expect(failures).toEqual([]);
+  }, 30000);
 
   it("contains zero banned legal or engineering jargon in English translation strings", () => {
     const violations: string[] = [];

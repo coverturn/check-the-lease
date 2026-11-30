@@ -61,6 +61,12 @@ const resourcesHub = JSON.parse(
 const ruleCorrections = JSON.parse(
   fs.readFileSync(path.join(frontendDir, "src", "data", "rule-corrections.json"), "utf8"),
 );
+const plainRules = JSON.parse(
+  fs.readFileSync(path.join(frontendDir, "src", "data", "plain-rules.json"), "utf8"),
+);
+const stateVerification = JSON.parse(
+  fs.readFileSync(path.join(frontendDir, "src", "data", "state-verification.json"), "utf8"),
+);
 const omittedRuleIds = new Set(ruleCorrections.omit ?? []);
 const citationOverrides = ruleCorrections.citations ?? {};
 const rawRuleCount = Object.values(statePreviews.states).reduce(
@@ -73,9 +79,11 @@ const states = Object.entries(statePreviews.states)
     const rights = (entry.rights ?? [])
       .map((r, idx) => {
         const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
+        const plainEntry = plainRules[id];
         return {
           id,
           text: r.text,
+          plain: plainEntry && plainEntry.en ? plainEntry.en : null,
           citation: citationOverrides[id] ?? r.citation,
         };
       })
@@ -88,6 +96,7 @@ const states = Object.entries(statePreviews.states)
       rights,
       programs: entry.programs ?? [],
       legalAid: resourcesHub.states[code]?.legal_aid ?? [],
+      lawCheck: stateVerification[code]?.checked ? stateVerification[code] : null,
     };
   })
   .sort((a, b) => a.name.localeCompare(b.name));
@@ -138,11 +147,16 @@ for (const state of states) {
       <p><a href="/check?state=${escapeHtml(state.code)}">Check a ${escapeHtml(state.name)} lease</a></p>
       <section>
         <h2>Main rules (${state.rights.length})</h2>
+        <p>${
+          state.lawCheck
+            ? `Checked against the law · ${escapeHtml(state.lawCheck.date.en)}`
+            : "We have not yet checked these rules against the law."
+        }</p>
         <ul>
           ${state.rights
             .map(
               (r) =>
-                `<li><p>${escapeHtml(r.text)}</p>${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`,
+                `<li><p>${escapeHtml(r.plain ?? r.text)}</p>${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`,
             )
             .join("\n          ")}
         </ul>
