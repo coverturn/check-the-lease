@@ -1,0 +1,24 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: 'Ordinary landlord wording: deposit split into last month + refundable holding
+  amount ($4,300 > 1 month''s rent) and 45-business-day refund accounting.'
+expected_issues:
+- id: h01-deposit-cap
+  clause_type: deposit
+  rule_ids:
+  - us-lease.CA.006
+  severity: high
+  quote: Before receiving keys for this unfurnished apartment, Resident must remit
+    first month's rent ($2,300.00), last month's rent ($2,300.00), and a refundable
+    key and move-in holding amount of $2,000.00, all held by Owner as security for
+    lease performance.
+- id: h01-return-window
+  clause_type: deposit
+  rule_ids:
+  - us-lease.CA.003
+  severity: high
+  quote: After Resident vacates and hands back all keys, the accounting office will
+    reconcile the move-in funds and mail any refund balance within 45 business days.

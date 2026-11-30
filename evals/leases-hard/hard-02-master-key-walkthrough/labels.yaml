@@ -1,0 +1,23 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: 'Ordinary wording: unannounced master-key walkthroughs (entry notice) and automatic
+  14% annual rent step-up in 1998 apartment building (AB 1482).'
+expected_issues:
+- id: h02-rent-cap
+  clause_type: rent
+  rule_ids:
+  - us-lease.CA.004
+  severity: medium
+  quote: On every twelve-month anniversary, monthly rent automatically steps up by
+    14 percent to track regional market rates.
+- id: h02-entry-notice
+  clause_type: entry
+  rule_ids:
+  - us-lease.CA.002
+  severity: medium
+  quote: Management keeps a master passkey on file and conducts unannounced quarterly
+    filter and housekeeping walkthroughs whenever a property supervisor is on site,
+    without advance scheduling.

@@ -130,3 +130,23 @@ def test_production_paths_never_emit_or_import_eval_quote_diagnostics() -> None:
     )
     metrics = _build_metrics_payload(run_res, SAMPLE_PACK, "InMemoryRuleRetriever")
     assert marker not in json.dumps(metrics)
+
+
+def test_leases_hard_suite_validates_with_12_cases_and_long_documents() -> None:
+    from evals.schema import load_eval_suite
+
+    hard_cases = load_eval_suite(REPO_ROOT / "evals" / "leases-hard")
+    assert len(hard_cases) == 12
+    assert all(c.labels.status == "draft" for c in hard_cases)
+    assert all(c.labels.labelled_by == "model" for c in hard_cases)
+    long_counts = [
+        len(c.document_path.read_text(encoding="utf-8").split())
+        for c in hard_cases
+        if c.case_id.startswith("hard-05")
+        or c.case_id.startswith("hard-06")
+        or c.case_id.startswith("hard-07")
+    ]
+    assert len(long_counts) == 3
+    assert all(wc >= 3000 for wc in long_counts)
+    clean_cases = [c for c in hard_cases if len(c.labels.expected_issues) == 0]
+    assert len(clean_cases) == 5

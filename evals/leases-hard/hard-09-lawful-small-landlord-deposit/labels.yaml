@@ -1,0 +1,8 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Looks risky ($4,000 deposit = 2 months' rent) but is explicitly lawful under
+  AB 12 small-landlord exception (individual owning 1 duplex / 2 units).
+expected_issues: []

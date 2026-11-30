@@ -1,0 +1,8 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Short lawful lease that is simply silent on deposit-return timeline, repair-and-deduct,
+  and disclosures — silence belongs in missing_protections, not potential_issues.
+expected_issues: []
