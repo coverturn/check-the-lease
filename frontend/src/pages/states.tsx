@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import { USFlag, USStateMap } from "@/components/USStateMap";
+import { USStateMap } from "@/components/USStateMap";
 import { Card, Field, Footer, Nav, Notice } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
@@ -13,6 +13,7 @@ import {
   STATE_TOTALS,
   type StateRegion,
 } from "@/lib/states";
+import { getStateColorTheme } from "@/lib/state-colors";
 
 export default function StatesPage() {
   const [, navigate] = useLocation();
@@ -21,11 +22,11 @@ export default function StatesPage() {
 
   usePageMeta(
     lang === "es"
-      ? "Guías estatales de inquilinos y asistencia legal · Check the Lease"
-      : "State lease guides and free legal aid · Check the Lease",
+      ? "Guías por estado y ayuda gratis · Check the Lease"
+      : "State guides and free legal help · Check the Lease",
     lang === "es"
-      ? "Consulta 527 reglas de arrendamiento en 56 estados y territorios de EE. UU., además de asistencia legal gratuita y programas de vivienda."
-      : "Browse 527 lease rules across 56 US states and territories, plus free legal aid and housing support programs.",
+      ? "Lee 527 reglas de renta en 56 estados y territorios, más ayuda legal gratis."
+      : "Read 527 renter rules across 56 US states and territories, plus free legal help.",
   );
 
   const [query, setQuery] = useState("");
@@ -53,36 +54,34 @@ export default function StatesPage() {
       <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* Header */}
+        {/* Bold full-bleed header */}
         <section
+          data-surface="dark"
           aria-labelledby="states-heading"
-          className="border-b border-[var(--border-quiet)] py-10 sm:py-14"
+          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
         >
           <div className="ctl-container">
-            <div className="mb-3 flex items-center gap-3">
-              <USFlag width={52} height={28} />
-              <span className="ctl-label text-[var(--action)]">
-                {STATE_TOTALS.jurisdictions}{" "}
-                {lang === "es" ? "estados y territorios" : "states & territories"} ·{" "}
-                {STATE_TOTALS.rules} {lang === "es" ? "reglas" : "rules"}
-              </span>
+            <div className="ctl-label mb-2 text-[var(--sun)]">
+              {STATE_TOTALS.jurisdictions}{" "}
+              {lang === "es" ? "estados y territorios" : "states and territories"} ·{" "}
+              {STATE_TOTALS.rules} {lang === "es" ? "reglas" : "rules"}
             </div>
-            <h1 id="states-heading" className="ctl-display m-0 mb-3 text-[var(--ink)]">
+            <h1 id="states-heading" className="ctl-display m-0 mb-3 text-[var(--on-dark)]">
               {t("states_title")}
             </h1>
-            <p className="ctl-lead m-0 max-w-2xl text-[var(--ink-2)]">{t("states_lead")}</p>
+            <p className="ctl-lead m-0 max-w-xl text-[var(--on-dark-2)]">{t("states_lead")}</p>
           </div>
         </section>
 
-        {/* Interactive Map */}
-        <section aria-label={lang === "es" ? "Mapa de estados" : "US states map"} className="py-10">
-          <div className="ctl-container">
+        {/* Map */}
+        <section aria-label={lang === "es" ? "Mapa de estados" : "US states map"} className="bg-[var(--paper)] py-10">
+          <div className="ctl-container max-w-4xl">
             <USStateMap onStateClick={handleMapClick} />
           </div>
         </section>
 
-        {/* Search + 56-state directory */}
-        <section aria-labelledby="directory-heading" className="pb-14">
+        {/* Search + 56 state list */}
+        <section aria-labelledby="directory-heading" className="bg-[var(--paper)] pb-14">
           <div className="ctl-container">
             <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div className="w-full md:max-w-sm">
@@ -123,56 +122,59 @@ export default function StatesPage() {
 
             <h2 id="directory-heading" className="ctl-label mb-4 text-[var(--ink-2)]">
               {filtered.length}{" "}
-              {lang === "es"
-                ? filtered.length === 1
-                  ? "jurisdicción"
-                  : "jurisdicciones"
-                : filtered.length === 1
-                  ? "jurisdiction"
-                  : "jurisdictions"}
+              {lang === "es" ? "lugares" : filtered.length === 1 ? "place" : "places"}
             </h2>
 
             {filtered.length === 0 ? (
               <Card padding="lg" shadow="none" surface="paper-2">
                 <p className="ctl-body m-0 text-[var(--ink-2)]">
                   {lang === "es"
-                    ? `No hay resultados para "${query}". Prueba otro nombre o código.`
-                    : `No matches for "${query}". Try another state name or 2-letter code.`}
+                    ? `No hay nada para "${query}". Prueba otro nombre.`
+                    : `No match for "${query}". Try another name.`}
                 </p>
               </Card>
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {filtered.map((state) => (
-                  <Link
-                    key={state.code}
-                    href={`/states/${state.code.toLowerCase()}`}
-                    className="ctl-card-interactive flex min-h-[72px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]">
-                        {state.code}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate font-display text-[length:var(--text-lead)] font-medium leading-tight text-[var(--ink)]">
-                          {state.name}
-                        </div>
-                        <div className="ctl-small text-[var(--ink-2)]">
-                          {state.rights.length} {lang === "es" ? "reglas" : "rules"} ·{" "}
-                          {state.legalAid.length} {lang === "es" ? "ayuda legal" : "legal aid"}
+                {filtered.map((state) => {
+                  const theme = getStateColorTheme(state.code);
+                  return (
+                    <Link
+                      key={state.code}
+                      href={`/states/${state.code.toLowerCase()}`}
+                      className="ctl-card-interactive flex min-h-[68px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={
+                            theme.surface === "dark"
+                              ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
+                              : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
+                          }
+                          style={{ backgroundColor: theme.bgVar }}
+                        >
+                          {state.code}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate font-display text-[length:var(--text-lead)] font-medium leading-tight text-[var(--ink)]">
+                            {state.name}
+                          </div>
+                          <div className="ctl-small text-[var(--ink-2)]">
+                            {state.rights.length} {lang === "es" ? "reglas" : "rules"}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <span aria-hidden="true" className="font-sans text-[length:var(--text-lead)] text-[var(--action)]">
-                      →
-                    </span>
-                  </Link>
-                ))}
+                      <span aria-hidden="true" className="font-sans text-[length:var(--text-lead)] text-[var(--action)]">
+                        →
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>
         </section>
 
-        {/* National Legal Aid & Housing Help (moved from /resources) */}
+        {/* National Legal Help */}
         <section
           aria-labelledby="national-help-heading"
           className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] py-12 sm:py-16"
@@ -194,17 +196,15 @@ export default function StatesPage() {
                   rel="noopener noreferrer"
                   className="ctl-card-interactive flex flex-col justify-between gap-2 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
                 >
-                  <div>
-                    <div className="mb-1.5 flex items-start justify-between gap-2">
-                      <span className="font-display text-[length:var(--text-lead)] font-medium leading-snug text-[var(--ink)]">
-                        {org.name}
-                      </span>
-                      <span aria-hidden="true" className="font-mono text-[length:var(--text-small)] text-[var(--action)]">
-                        ↗
-                      </span>
-                    </div>
-                    <p className="ctl-small m-0 text-[var(--ink-2)]">{org.desc}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-display text-[length:var(--text-lead)] font-medium leading-snug text-[var(--ink)]">
+                      {org.name}
+                    </span>
+                    <span aria-hidden="true" className="font-mono text-[var(--action)]">
+                      ↗
+                    </span>
                   </div>
+                  <p className="ctl-small m-0 text-[var(--ink-2)]">{org.desc}</p>
                 </a>
               ))}
             </div>

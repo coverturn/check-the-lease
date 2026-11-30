@@ -3,12 +3,12 @@ import { useRoute } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { HomeFinal } from "@/components/illustrations/HomeFinal";
 import {
-  AgentSteps,
   AskPanel,
   Button,
   Card,
   ColorBlock,
   EmptyState,
+  ErrorState,
   Field,
   FlagCard,
   Footer,
@@ -21,7 +21,6 @@ import { usePageMeta } from "@/lib/page-meta";
 import { getStateName } from "@/lib/states";
 import {
   loadScanFromSession,
-  PIPELINE_STEP_IDS,
   submitFeedback,
   type ScanIntake,
   type ScanResult,
@@ -31,6 +30,8 @@ import { buildMockScanResult } from "@/lib/mock-scan";
 import { track } from "@/lib/analytics";
 
 const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
+
+type FailureView = "clean" | "not-a-lease" | "wrong-state" | "error" | "unreadable" | null;
 
 const DEFAULT_DEMO_INTAKE: ScanIntake = {
   state: "CA",
@@ -43,10 +44,29 @@ const DEFAULT_DEMO_INTAKE: ScanIntake = {
   language: "en",
 };
 
+function readFailureParam(): FailureView {
+  try {
+    const val = new URLSearchParams(window.location.search).get("view");
+    if (
+      val === "clean" ||
+      val === "not-a-lease" ||
+      val === "wrong-state" ||
+      val === "error" ||
+      val === "unreadable"
+    ) {
+      return val;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 export default function Results() {
   const [, params] = useRoute("/results/:id");
   const routeId = params?.id ?? "demo";
   const isDemo = routeId === "demo";
+  const failureView = readFailureParam();
 
   const { lang } = useLanguage();
   const t = useT(lang);
@@ -57,7 +77,14 @@ export default function Results() {
   }>(() => {
     if (isDemo) {
       const demoIntake = { ...DEFAULT_DEMO_INTAKE, language: lang };
-      return { intake: demoIntake, result: buildMockScanResult(demoIntake, "demo") };
+      const base = buildMockScanResult(demoIntake, "demo");
+      if (failureView === "clean") {
+        return {
+          intake: demoIntake,
+          result: { ...base, potential_issues: [], escalated: false, stats: { ...base.stats, potential_issues: 0 } },
+        };
+      }
+      return { intake: demoIntake, result: base };
     }
     return loadScanFromSession();
   });
@@ -65,11 +92,19 @@ export default function Results() {
   useEffect(() => {
     if (isDemo) {
       const demoIntake = { ...DEFAULT_DEMO_INTAKE, language: lang };
-      setLoaded({ intake: demoIntake, result: buildMockScanResult(demoIntake, "demo") });
+      const base = buildMockScanResult(demoIntake, "demo");
+      if (failureView === "clean") {
+        setLoaded({
+          intake: demoIntake,
+          result: { ...base, potential_issues: [], escalated: false, stats: { ...base.stats, potential_issues: 0 } },
+        });
+      } else {
+        setLoaded({ intake: demoIntake, result: base });
+      }
     } else {
       setLoaded(loadScanFromSession());
     }
-  }, [isDemo, lang, routeId]);
+  }, [isDemo, lang, routeId, failureView]);
 
   const [checkedQuestions, setCheckedQuestions] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState(false);
@@ -79,6 +114,7 @@ export default function Results() {
   const [reportSending, setReportSending] = useState(false);
   const [reportSent, setReportSent] = useState(false);
   const [rating, setRating] = useState<"up" | "down" | null>(null);
+  const [activeTab, setActiveTab] = useState("section-flags");
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
   const stateName = getStateName(stateCode);
@@ -88,11 +124,10 @@ export default function Results() {
       ? `${stateName} ${t("results_eyebrow")} · Check the Lease`
       : `${t("results_eyebrow")} · Check the Lease`,
     lang === "es"
-      ? "Resumen de cláusulas señaladas, protecciones faltantes y preguntas para revisar en tu contrato de arrendamiento."
-      : "Summary of flagged lease clauses with state citations, missing protections, and questions to raise.",
+      ? "Ve las partes riesgosas de tu contrato, lo que falta y preguntas para hacer."
+      : "See what looks risky in your lease, what is missing, and questions to ask.",
   );
 
-  // Sort flags strictly by severity: high -> medium -> low
   const sortedIssues = useMemo(() => {
     if (!result) return [];
     return [...result.potential_issues].sort(
@@ -100,7 +135,6 @@ export default function Results() {
     );
   }, [result]);
 
-  // Compute missing protections once so tiles and summary sentence ALWAYS use the same numbers
   const allProts = useMemo(() => {
     if (!result) return [];
     if (intake?.perspective === "landlord") {
@@ -128,7 +162,7 @@ export default function Results() {
   };
 
   useEffect(() => {
-    if (!result) return;
+    if (!result || failureView) return;
     track("results_viewed", {
       state: result.state,
       language: lang,
@@ -145,36 +179,93 @@ export default function Results() {
     });
   }, [result?.id]);
 
-  // Consistent summary sentence guaranteed to match tile counts
-  const consistentSummary = useMemo(() => {
-    if (!result) return "";
-    if (lang === "es") {
-      return `Este contrato de ${stateName} tiene ${counts.flags} cláusulas señaladas (${counts.high} de riesgo alto), ${counts.missing} protecciones faltantes y ${counts.questions} preguntas para hacer. Cada cita legal y texto citado fue verificado en código.`;
-    }
-    return `This ${stateName} lease has ${counts.flags} flagged clause${counts.flags === 1 ? "" : "s"} (${counts.high} high severity), ${counts.missing} missing protection${counts.missing === 1 ? "" : "s"}, and ${counts.questions} question${counts.questions === 1 ? "" : "s"} to raise. Every citation and lease quote below is checked in code.`;
-  }, [result, lang, stateName, counts.flags, counts.high, counts.missing, counts.questions]);
+  // Dedicated failure views (not a lease, wrong state, unreadable, error)
+  if (
+    failureView === "not-a-lease" ||
+    failureView === "wrong-state" ||
+    failureView === "unreadable" ||
+    failureView === "error"
+  ) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
+        <SkipLink />
+        <Nav />
+        <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
+          <div className="w-full max-w-xl">
+            {failureView === "error" ? (
+              <ErrorState
+                title={t("state_error_title")}
+                message={
+                  lang === "es"
+                    ? "No pudimos terminar la revisión. Prueba una vez más."
+                    : "We could not finish this check. Try one more time."
+                }
+                onRetry={() => {
+                  window.location.href = "/check";
+                }}
+              />
+            ) : (
+              <EmptyState
+                title={
+                  failureView === "not-a-lease"
+                    ? t("results_not_lease_title")
+                    : failureView === "wrong-state"
+                      ? t("results_wrong_state_title")
+                      : t("results_unreadable_title")
+                }
+                body={
+                  failureView === "not-a-lease"
+                    ? t("results_not_lease_body")
+                    : failureView === "wrong-state"
+                      ? t("results_wrong_state_body")
+                      : t("results_unreadable_body")
+                }
+                actionLabel={t("results_check_another")}
+                actionHref="/check"
+              />
+            )}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
-  const completedSteps = useMemo(
-    () => PIPELINE_STEP_IDS.map((id) => ({ id, status: "done" as const })),
-    [],
-  );
+  if (!result) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
+        <SkipLink />
+        <Nav />
+        <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
+          <EmptyState
+            title={t("results_empty_title")}
+            body={t("results_empty_body")}
+            actionLabel={t("nav_check_lease")}
+            actionHref="/check"
+            secondaryLabel={t("footer_sample_report")}
+            secondaryHref="/results/demo"
+          />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const bigHeadline =
+    counts.flags === 0
+      ? t("results_clean_title")
+      : lang === "es"
+        ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} para revisar.`
+        : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to look at.`;
 
   const handleCopy = async () => {
-    if (!result) return;
     const lines = [
       `Check the Lease · ${stateName}`,
-      consistentSummary,
+      bigHeadline,
       "",
-      `Flagged clauses (${counts.flags}):`,
       ...sortedIssues.map(
         (item) => `- [${item.severity.toUpperCase()}] ${item.title}${item.citation ? ` (${item.citation})` : ""}`,
       ),
-      "",
-      `Missing protections (${counts.missing}):`,
-      ...allProts.map((p) => `- ${p.title}`),
-      "",
-      `Questions to ask (${counts.questions}):`,
-      ...questions.map((q, idx) => `${idx + 1}. ${q}`),
       "",
       t("notice_title"),
     ];
@@ -183,7 +274,7 @@ export default function Results() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      /* clipboard unavailable */
+      /* ignore */
     }
     track("exported_or_copied", { state: stateCode, language: lang, action: "copy" });
   };
@@ -194,19 +285,17 @@ export default function Results() {
   };
 
   const handleRating = async (next: "up" | "down") => {
-    if (!result) return;
     setRating(next);
     track("feedback_given", { state: stateCode, language: lang, rating: next });
     try {
       await submitFeedback({ scanId: result.id, kind: "rating", rating: next });
     } catch {
-      /* ignore transient rating error */
+      /* ignore */
     }
   };
 
   const handleWrongResultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!result) return;
     setReportSending(true);
     try {
       await submitFeedback({
@@ -227,25 +316,13 @@ export default function Results() {
     }
   };
 
-  if (!result) {
-    return (
-      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
-        <SkipLink />
-        <Nav />
-        <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
-          <EmptyState
-            title={t("results_empty_title")}
-            body={t("results_empty_body")}
-            actionLabel={t("nav_check_lease")}
-            actionHref="/"
-            secondaryLabel={t("home_sample_link")}
-            secondaryHref="/results/demo"
-          />
-        </main>
-        <Footer />
-      </div>
-    );
-  }
+  const tabs = [
+    { id: "section-flags", label: t("results_tab_flags") },
+    { id: "section-terms", label: t("results_tab_terms") },
+    { id: "section-missing", label: t("results_tab_missing") },
+    { id: "section-questions", label: t("results_tab_questions") },
+    { id: "section-ask", label: t("results_tab_ask") },
+  ];
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
@@ -253,82 +330,81 @@ export default function Results() {
       <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* ── Top Summary Band ── */}
+        {/* Top bold full-bleed Navy block */}
         <section
           data-surface="dark"
           aria-labelledby="results-heading"
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-10 text-[var(--on-dark)] sm:py-14"
         >
           <div className="ctl-container">
-            <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div className="mb-3 flex flex-wrap items-center gap-2.5">
               <span className="ctl-label text-[var(--sun)]">
                 {t("results_eyebrow")} · {stateName}
               </span>
               {(isDemo || result.mode === "mock") && (
-                <span className="rounded-[var(--radius-sm)] border border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] px-2.5 py-0.5 font-mono text-[length:var(--text-label)] uppercase text-[var(--on-dark)]">
+                <span className="rounded-[var(--radius-pill)] border border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] px-3 py-0.5 font-mono text-[length:var(--text-label)] uppercase text-[var(--on-dark)]">
                   {t("results_demo_badge")}
                 </span>
               )}
             </div>
 
-            <h1 id="results-heading" className="ctl-h2 m-0 mb-4 max-w-3xl text-[var(--on-dark)]">
-              {counts.high > 0
-                ? lang === "es"
-                  ? `${counts.high} cláusula${counts.high === 1 ? "" : "s"} de riesgo alto para revisar.`
-                  : `${counts.high} high-severity clause${counts.high === 1 ? "" : "s"} flagged.`
-                : lang === "es"
-                  ? "Resumen de tu contrato."
-                  : "Your lease check summary."}
+            <h1 id="results-heading" className="ctl-display m-0 mb-8 max-w-3xl text-[var(--on-dark)]">
+              {bigHeadline}
             </h1>
 
-            <p className="ctl-lead m-0 mb-8 max-w-2xl text-[var(--on-dark-2)]">
-              {consistentSummary}
-            </p>
-
-            {/* Count tiles, sourced from exact same `counts` object */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {/* Three large jump-link count tiles */}
+            <div className="grid grid-cols-3 gap-3 sm:gap-4">
               {[
                 {
+                  href: "#section-flags",
                   n: counts.flags,
                   label: t("results_tile_flags"),
-                  accent: counts.high > 0 ? "bg-[var(--burgundy)] text-[var(--paper)]" : "bg-[var(--paper)] text-[var(--ink)]",
-                  subClass: counts.high > 0 ? "text-[var(--on-dark-2)]" : "text-[var(--ink-2)]",
+                  accent:
+                    counts.high > 0
+                      ? "bg-[var(--burgundy)] text-[var(--paper)]"
+                      : "bg-[var(--sun)] text-[var(--ink)]",
+                  subClass: counts.high > 0 ? "text-[var(--on-dark-2)]" : "text-[var(--ink)]",
                 },
                 {
+                  href: "#section-missing",
                   n: counts.missing,
                   label: t("results_tile_missing"),
                   accent: "bg-[var(--paper)] text-[var(--ink)]",
                   subClass: "text-[var(--ink-2)]",
                 },
                 {
+                  href: "#section-questions",
                   n: counts.questions,
                   label: t("results_tile_questions"),
                   accent: "bg-[var(--paper)] text-[var(--ink)]",
                   subClass: "text-[var(--ink-2)]",
                 },
               ].map((tile) => (
-                <div
-                  key={tile.label}
-                  className={`rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-5 shadow-[var(--shadow-card)] ${tile.accent}`}
+                <a
+                  key={tile.href}
+                  href={tile.href}
+                  onClick={() => setActiveTab(tile.href.slice(1))}
+                  className={`ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-4 sm:p-6 no-underline shadow-[var(--shadow-card)] ${tile.accent}`}
                 >
                   <div className="font-display text-[length:var(--text-display)] font-medium leading-none tracking-[-0.04em] tabular-nums">
                     {tile.n}
                   </div>
-                  <div className={`ctl-small mt-3 font-semibold ${tile.subClass}`}>{tile.label}</div>
-                </div>
+                  <div className={`ctl-small mt-2 font-semibold ${tile.subClass}`}>{tile.label}</div>
+                </a>
               ))}
             </div>
 
-            {/* Action bar */}
-            <div className="mt-8 flex flex-wrap items-center gap-3 ctl-no-print">
-              <Button variant="onDark" onClick={() => void handleCopy()}>
+            {/* Quiet action bar */}
+            <div className="mt-7 flex flex-wrap items-center gap-2.5 ctl-no-print">
+              <Button variant="onDark" size="md" onClick={() => void handleCopy()}>
                 {copied ? t("results_copied") : t("results_copy")}
               </Button>
-              <Button variant="onDarkOutline" onClick={handlePrint}>
+              <Button variant="onDarkOutline" size="md" onClick={handlePrint}>
                 {t("results_print")}
               </Button>
               <Button
                 variant="onDarkOutline"
+                size="md"
                 onClick={() => {
                   setReportOpen((v) => !v);
                   setReportSent(false);
@@ -342,40 +418,55 @@ export default function Results() {
                 <span className="ctl-label text-[var(--on-dark-muted)]">
                   {lang === "es" ? "¿Útil?" : "Helpful?"}
                 </span>
-                <button
-                  type="button"
-                  aria-pressed={rating === "up"}
-                  onClick={() => void handleRating("up")}
-                  className={`min-h-[44px] rounded-[var(--radius-sm)] border-2 px-3 font-sans text-[length:var(--text-small)] font-semibold cursor-pointer ${
-                    rating === "up"
-                      ? "border-[var(--sun)] bg-[var(--sun)] text-[var(--ink)]"
-                      : "border-[var(--on-dark-border)] bg-transparent text-[var(--on-dark)]"
-                  }`}
-                >
-                  {lang === "es" ? "Sí" : "Yes"}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={rating === "down"}
-                  onClick={() => void handleRating("down")}
-                  className={`min-h-[44px] rounded-[var(--radius-sm)] border-2 px-3 font-sans text-[length:var(--text-small)] font-semibold cursor-pointer ${
-                    rating === "down"
-                      ? "border-[var(--sun)] bg-[var(--sun)] text-[var(--ink)]"
-                      : "border-[var(--on-dark-border)] bg-transparent text-[var(--on-dark)]"
-                  }`}
-                >
-                  {lang === "es" ? "No" : "No"}
-                </button>
+                {(["up", "down"] as const).map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={rating === val}
+                    onClick={() => void handleRating(val)}
+                    className={
+                      rating === val
+                        ? "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--sun)] bg-[var(--sun)] px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
+                        : "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--on-dark-border)] bg-transparent px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] cursor-pointer"
+                    }
+                  >
+                    {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
         </section>
 
-        <div className="ctl-container flex flex-col gap-10 py-10 sm:py-14">
-          {/* Always-visible legal notice */}
+        {/* Sticky section tabs */}
+        <nav
+          aria-label={lang === "es" ? "Secciones del reporte" : "Report sections"}
+          className="sticky top-[var(--nav-height)] z-30 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] ctl-no-print"
+        >
+          <div className="ctl-container flex gap-1 overflow-x-auto py-1">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <a
+                  key={tab.id}
+                  href={`#${tab.id}`}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={
+                    isActive
+                      ? "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
+                      : "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] no-underline hover:text-[var(--ink)]"
+                  }
+                >
+                  {tab.label}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="ctl-container flex flex-col gap-12 py-10 sm:py-14">
           <Notice />
 
-          {/* Report a wrong result drawer */}
           {reportOpen && (
             <Card padding="lg" shadow="ink" className="ctl-no-print">
               <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{t("results_report_heading")}</h2>
@@ -421,64 +512,49 @@ export default function Results() {
             </Card>
           )}
 
-          {/* Collapsed 8-step completion summary */}
-          <AgentSteps steps={completedSteps} collapsible defaultCollapsedWhenDone />
+          {/* 1. Flags — first card open, rest behind "Show why" */}
+          <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-32">
+            <h2 id="flags-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+              {t("results_section_flags")} ({counts.flags})
+            </h2>
 
-          {/* Scan-level warnings */}
-          {result.scan_warnings.length > 0 && (
-            <div
-              role="note"
-              className="rounded-[var(--radius-md)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] p-5"
-            >
-              {result.scan_warnings.map((w, i) => (
-                <p key={i} className="ctl-small m-0 font-medium text-[var(--ink)]">
-                  {w}
-                </p>
-              ))}
-            </div>
-          )}
-
-          {/* ── 1. Flagged clauses sorted by severity ── */}
-          <section aria-labelledby="flags-heading">
-            <div className="mb-5">
-              <div className="ctl-label mb-1 text-[var(--burgundy)]">01</div>
-              <h2 id="flags-heading" className="ctl-h2 m-0 text-[var(--ink)]">
-                {t("results_section_flags")} ({counts.flags})
-              </h2>
-            </div>
-
-            <div className="flex flex-col gap-5">
-              {sortedIssues.map((issue) => (
-                <FlagCard
-                  key={issue.id}
-                  severity={issue.severity}
-                  title={issue.title}
-                  explanation={issue.explanation}
-                  quote={issue.original_quote}
-                  matchedPhrase={issue.matched_phrase}
-                  citation={issue.citation}
-                  stateCode={stateCode}
-                  confidence={issue.confidence}
-                  escalated={issue.escalated}
-                />
-              ))}
-            </div>
+            {sortedIssues.length === 0 ? (
+              <Card padding="lg" shadow="sage" surface="paper-2">
+                <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("results_clean_title")}</h3>
+                <p className="ctl-body m-0 text-[var(--ink-2)]">{t("results_clean_body")}</p>
+              </Card>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {sortedIssues.map((issue, idx) => (
+                  <FlagCard
+                    key={issue.id}
+                    severity={issue.severity}
+                    title={issue.title}
+                    explanation={issue.explanation}
+                    quote={issue.original_quote}
+                    matchedPhrase={issue.matched_phrase}
+                    citation={issue.citation}
+                    stateCode={stateCode}
+                    confidence={issue.confidence}
+                    escalated={issue.escalated}
+                    defaultOpen={idx === 0}
+                  />
+                ))}
+              </div>
+            )}
           </section>
 
-          {/* ── 2. Key terms ── */}
+          {/* 2. Key terms */}
           {result.key_terms.length > 0 && (
-            <section aria-labelledby="terms-heading">
-              <div className="mb-5">
-                <div className="ctl-label mb-1 text-[var(--action)]">02</div>
-                <h2 id="terms-heading" className="ctl-h2 m-0 text-[var(--ink)]">
-                  {t("results_section_terms")}
-                </h2>
-              </div>
+            <section id="section-terms" aria-labelledby="terms-heading" className="scroll-mt-32">
+              <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                {t("results_section_terms")}
+              </h2>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {result.key_terms.map((term, idx) => (
-                  <Card key={`${term.label}-${idx}`} padding="md" shadow="none" surface="paper-2">
-                    <div className="ctl-label mb-1.5 text-[var(--action)]">{term.label}</div>
+                  <Card key={`${term.label}-${idx}`} padding="sm" shadow="none" surface="paper-2">
+                    <div className="ctl-label mb-1 text-[var(--action)]">{term.label}</div>
                     <div className="ctl-h3 text-[var(--ink)]">{term.value}</div>
                   </Card>
                 ))}
@@ -486,17 +562,14 @@ export default function Results() {
             </section>
           )}
 
-          {/* ── 3. Missing protections ── */}
+          {/* 3. Missing */}
           {allProts.length > 0 && (
-            <section aria-labelledby="missing-heading">
-              <div className="mb-5">
-                <div className="ctl-label mb-1 text-[var(--navy)]">03</div>
-                <h2 id="missing-heading" className="ctl-h2 m-0 text-[var(--ink)]">
-                  {t("results_section_missing")} ({counts.missing})
-                </h2>
-              </div>
+            <section id="section-missing" aria-labelledby="missing-heading" className="scroll-mt-32">
+              <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                {t("results_section_missing")} ({counts.missing})
+              </h2>
 
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 {allProts.map((item, idx) => (
                   <Card
                     key={idx}
@@ -504,7 +577,7 @@ export default function Results() {
                     shadow="ink"
                     className="ctl-print-break-avoid border-t-[6px] border-t-[var(--clay)]"
                   >
-                    <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{item.title}</h3>
+                    <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
                     <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
                   </Card>
                 ))}
@@ -512,15 +585,12 @@ export default function Results() {
             </section>
           )}
 
-          {/* ── 4. Questions to ask ── */}
+          {/* 4. Questions */}
           {questions.length > 0 && (
-            <section aria-labelledby="questions-heading">
-              <div className="mb-5">
-                <div className="ctl-label mb-1 text-[var(--navy)]">04</div>
-                <h2 id="questions-heading" className="ctl-h2 m-0 text-[var(--ink)]">
-                  {t("results_section_questions")} ({counts.questions})
-                </h2>
-              </div>
+            <section id="section-questions" aria-labelledby="questions-heading" className="scroll-mt-32">
+              <h2 id="questions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                {t("results_section_questions")} ({counts.questions})
+              </h2>
 
               <Card padding="sm" shadow="ink">
                 <ol className="m-0 list-none divide-y divide-[var(--border-quiet)] p-0">
@@ -555,16 +625,16 @@ export default function Results() {
             </section>
           )}
 
-          {/* ── Optional Parent considerations ── */}
+          {/* Optional Parent notes */}
           {result.parent_considerations && result.parent_considerations.length > 0 && (
             <section aria-labelledby="parents-heading">
               <h2 id="parents-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
                 {t("results_section_parents")}
               </h2>
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 {result.parent_considerations.map((item, idx) => (
                   <Card key={idx} padding="md" shadow="sage">
-                    <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{item.title}</h3>
+                    <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
                     <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
                   </Card>
                 ))}
@@ -572,8 +642,8 @@ export default function Results() {
             </section>
           )}
 
-          {/* ── Inline Ask panel (replaces floating chat button) ── */}
-          <section aria-label={t("results_ask_heading")} className="ctl-no-print">
+          {/* 5. Ask */}
+          <section id="section-ask" aria-label={t("results_ask_heading")} className="scroll-mt-32 ctl-no-print">
             <AskPanel
               stateCode={stateCode}
               stateName={stateName}
@@ -582,30 +652,28 @@ export default function Results() {
             />
           </section>
 
-          {/* ── State guide + free legal aid CTA ── */}
-          <ColorBlock tone="navy" shadow="ink" padding="md" className="ctl-no-print">
+          {/* State rules + free help link */}
+          <ColorBlock tone="forest" shadow="ink" padding="md" className="ctl-no-print">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="ctl-label mb-1 text-[var(--sun)]">{stateName}</div>
                 <p className="ctl-h3 m-0 text-[var(--on-dark)]">
                   {lang === "es"
-                    ? `Reglas estatales y asistencia legal gratuita en ${stateName}.`
-                    : `${stateName} rules, legal aid, and support programs.`}
+                    ? `Reglas y ayuda gratis en ${stateName}.`
+                    : `${stateName} rules and free legal help.`}
                 </p>
               </div>
               <Button href={`/states/${stateCode.toLowerCase()}`} variant="onDark">
-                {t("results_state_help_cta")} →
+                {t("results_state_help_cta")}
               </Button>
             </div>
           </ColorBlock>
 
-          {/* Always-visible legal notice at bottom too */}
           <Notice />
 
-          {/* Closing hand-drawn illustration */}
           <div className="flex flex-col items-center gap-4 border-t border-[var(--border-quiet)] pt-8 text-center ctl-no-print">
-            <HomeFinal size={110} />
-            <Button href="/" variant="secondary">
+            <HomeFinal size={100} />
+            <Button href="/check" variant="secondary">
               {t("results_check_another")}
             </Button>
           </div>
