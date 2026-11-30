@@ -111,3 +111,16 @@
 
 **Stage 4 started (10:35)**
 - Cloud stage handed to the engine conversation with hard cost limits.
+
+**Paused by a usage limit (10:50 to 13:16)**
+- Antigravity reported "Individual quota reached" for Gemini 4 Neon. Both conversations stopped. Running two side by side roughly doubled the usage rate. Ishmael chose to wait for the reset, not to pay for overages.
+- Cloud stage at the pause: corrections layer and the CA.006 fix, Dockerfile, limits and access key, tracing. Nothing created on Google Cloud yet.
+- Front end at the pause: partway through components, nothing committed.
+
+**Review work done during the pause**
+- Independent read of all 10 lease eval cases against the California rules. The answer keys are sound and the two clean leases are clean, so the 6 findings on them are false alarms. The test leases are too easy: planted clauses nearly quote the rules.
+- The eval results do not record what the extra findings were. That must be fixed before any tuning.
+- **Second fault in the existing rules.** `us-lease.CA.001` says deposits are capped at two months (three if furnished). The official text of Cal. Civ. Code § 1950.5(c)(1), fetched this morning, says one month, with a two-month exception for certain small landlords and no effect on deposits taken before 1 July 2024. `us-lease.CA.006` already states the current cap, so the two rules contradict each other on the live site.
+- That text also shows the "2025" archive includes the 2024 amendment.
+- An independent audit of the engine code by a separate reviewer was started at Ishmael's earlier request.
+- Stage 7 written: `prompts/day-7-precision.md`.
