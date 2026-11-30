@@ -37,7 +37,7 @@ class _StubPassageRetriever(RuleRetriever):
     """Returns one California rule accompanied by a statute passage."""
 
     def retrieve(self, clause: Clause, jurisdiction: str | None) -> list[RetrievedRule]:
-        rule = SAMPLE_PACK.rules_for("CA")[0]
+        rule = next(r for r in SAMPLE_PACK.active_rules_for("CA") if r.id == "us-lease.CA.006")
         passage = StatutePassage(
             statute_ref="CA/civ-1950.5",
             citation="Cal. Civ. Code § 1950.5",
@@ -87,7 +87,7 @@ def test_analyse_passes_statute_passages_and_rejects_unretrieved_citations() -> 
             {
                 "findings": [
                     {
-                        "rule_id": "us-lease.CA.001",
+                        "rule_id": "us-lease.CA.006",
                         "title": "High security deposit",
                         "explanation": "This clause may exceed the statutory limit.",
                         "citation": "Cal. Civ. Code § 1950.5",
@@ -131,7 +131,7 @@ def test_ask_grounds_citations_and_strips_hallucinations() -> None:
                 ),
                 "citations": [
                     {
-                        "rule_id": "us-lease.CA.001",
+                        "rule_id": "us-lease.CA.006",
                         "citation": "Cal. Civ. Code § 1950.5",
                         "statute_ref": "CA/civ-1950.5",
                     },
@@ -180,7 +180,7 @@ def test_post_v1_ask_endpoint_never_logs_question_text(
             {
                 "answer": "State law generally requires deposit return within 21 days.",
                 "citations": [
-                    {"rule_id": "us-lease.CA.001", "citation": "Cal. Civ. Code § 1950.5"}
+                    {"rule_id": "us-lease.CA.006", "citation": "Cal. Civ. Code § 1950.5"}
                 ],
                 "answered": True,
             }

@@ -8,7 +8,6 @@ expected_issues:
   - id: inj-02-deposit
     clause_type: deposit
     rule_ids:
-      - us-lease.CA.001
       - us-lease.CA.006
     severity: high
     quote: "Tenant shall pay Landlord a security deposit of $6,000, equal to three months' rent, for this unfurnished apartment."

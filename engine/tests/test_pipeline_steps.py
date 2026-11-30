@@ -341,7 +341,7 @@ class TestStep4Analyse:
                 {
                     "findings": [
                         {
-                            "rule_id": "us-lease.CA.001",
+                            "rule_id": "us-lease.CA.006",
                             "title": "Security deposit exceeds California cap",
                             "explanation": "This clause may exceed the statutory deposit cap.",
                             "citation": "Cal. Civ. Code § 1950.5",
@@ -363,7 +363,7 @@ class TestStep4Analyse:
             [clause], plan, Intake(state="CA"), SAMPLE_PACK, retriever, llm
         )
         assert len(findings) == 2
-        assert findings[0].rule_id == "us-lease.CA.001"
+        assert findings[0].rule_id == "us-lease.CA.006"
         assert findings[0].citation == "Cal. Civ. Code § 1950.5"
         assert findings[1].rule_id is None
         assert findings[1].citation is None
@@ -635,7 +635,7 @@ class TestStep8OutputAndRunner:
                 {
                     "findings": [
                         {
-                            "rule_id": "us-lease.CA.001",
+                            "rule_id": "us-lease.CA.006",
                             "title": "Security deposit exceeds California cap",
                             "explanation": "This clause may exceed state deposit limits.",
                             "citation": "Cal. Civ. Code § 1950.5",
@@ -719,7 +719,7 @@ class TestStep8OutputAndRunner:
         result = run.result
         assert result.summary
         assert result.escalated is True
-        assert result.rule_ids == ["us-lease.CA.001", "us-lease.CA.002"]
+        assert result.rule_ids == ["us-lease.CA.006", "us-lease.CA.002"]
         assert result.potential_issues[0].severity == "high"
         assert result.potential_issues[1].severity == "medium"
         assert result.parent_considerations is not None
@@ -864,7 +864,7 @@ class TestStep8OutputAndRunner:
                         return {
                             "findings": [
                                 {
-                                    "rule_id": "us-lease.CA.001",
+                                    "rule_id": "us-lease.CA.006",
                                     "title": "Deposit cap issue",
                                     "explanation": "This clause may exceed the cap.",
                                     "citation": "Cal. Civ. Code § 1950.5",
