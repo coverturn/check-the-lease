@@ -205,12 +205,15 @@ export default function StateDetailPage() {
             <h2 id="rules-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
               {t("state_rules_heading")} ({state.rights.length})
             </h2>
-            {lang === "es" && !state.rights.every((r) => Boolean(r.plain)) ? (
-              <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">
-                Las citas y resúmenes oficiales de cada estado se muestran en inglés.
+            <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">
+              {state.lawCheck
+                ? `${t("state_law_checked_prefix")} · ${state.lawCheck.date[lang]}`
+                : t("state_law_unchecked")}
+            </p>
+            {lang === "es" && !state.rights.every((r) => Boolean(r.plain)) && (
+              <p className="ctl-small m-0 -mt-4 mb-6 text-[var(--ink-2)]">
+                Las citas y resúmenes originales de cada estado se muestran en inglés.
               </p>
-            ) : (
-              <div className="mb-4" />
             )}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

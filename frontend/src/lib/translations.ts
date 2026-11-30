@@ -275,6 +275,11 @@ export const T = {
   state_show_less: { en: "Show fewer", es: "Ver menos" },
   state_legalaid_heading: { en: "Free legal help", es: "Ayuda legal gratis" },
   state_programs_heading: { en: "Housing help", es: "Ayuda de vivienda" },
+  state_law_checked_prefix: { en: "Checked against the law", es: "Revisado contra la ley" },
+  state_law_unchecked: {
+    en: "We have not yet checked these rules against the law.",
+    es: "Todavía no hemos revisado estas reglas contra la ley.",
+  },
 
   /* ── Feedback / Error / Busy States ── */
   state_busy_title: { en: "Busy right now.", es: "Ocupado ahora." },

@@ -2,12 +2,18 @@ import rawStatePreviews from "@state-data";
 import resourcesHub from "@/data/resources-hub.json";
 import ruleCorrections from "@/data/rule-corrections.json";
 import plainRulesData from "@/data/plain-rules.json";
+import stateVerificationData from "@/data/state-verification.json";
 
 export interface StateRule {
   id?: string;
   text: string;
   plain?: { en: string; es: string };
   citation?: string;
+}
+
+export interface StateLawCheck {
+  checked: true;
+  date: { en: string; es: string };
 }
 
 export interface StateProgram {
@@ -32,6 +38,7 @@ export interface StateGuideData {
   rights: StateRule[];
   programs: StateProgram[];
   legalAid: LegalAidOrg[];
+  lawCheck: StateLawCheck | null;
 }
 
 export type StateRegion = "Northeast" | "South" | "Midwest" | "West" | "Territories";
@@ -71,7 +78,9 @@ const rawStates = (rawStatePreviews as { states: Record<string, RawStateEntry> }
 const legalAidByCode = resourcesHub.states as Record<string, { name: string; legal_aid: LegalAidOrg[] }>;
 const omittedRuleIds = new Set<string>(ruleCorrections.omit ?? []);
 const citationOverrides: Record<string, string> = ruleCorrections.citations ?? {};
-const plainRules = plainRulesData as Record<string, { en: string; es: string }>;
+type RawPlainEntry = { en: string; es: string } | { unsimplified: true; reason: string };
+const plainRules = plainRulesData as Record<string, RawPlainEntry>;
+const stateVerification = stateVerificationData as Record<string, StateLawCheck>;
 
 export const NATIONAL_LEGAL_AID: LegalAidOrg[] = resourcesHub.national;
 
@@ -85,10 +94,12 @@ const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
     const rights: StateRule[] = (entry.rights ?? [])
       .map((rule, idx) => {
         const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
+        const rawPlain = plainRules[id];
+        const plain = rawPlain && "en" in rawPlain ? { en: rawPlain.en, es: rawPlain.es } : undefined;
         return {
           id,
           text: rule.text,
-          plain: plainRules[id],
+          plain,
           citation: citationOverrides[id] ?? rule.citation,
         };
       })
@@ -102,6 +113,7 @@ const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
       rights,
       programs: entry.programs ?? [],
       legalAid: legalAidByCode[code]?.legal_aid ?? [],
+      lawCheck: stateVerification[code]?.checked ? stateVerification[code] : null,
     };
   })
   .sort((a, b) => a.name.localeCompare(b.name));
