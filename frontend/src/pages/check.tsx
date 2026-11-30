@@ -102,6 +102,16 @@ export default function CheckPage() {
     window.scrollTo(0, 0);
   }, [step]);
 
+  // When previewing ?step=progress without an active upload, tick through the 4 plain-word steps cleanly
+  useEffect(() => {
+    if (step !== "progress" || file) return;
+    setProgressPhase(0);
+    const id = window.setInterval(() => {
+      setProgressPhase((prev) => (prev < 3 ? prev + 1 : 3));
+    }, 1100);
+    return () => window.clearInterval(id);
+  }, [step, file]);
+
   const selectState = (code: string) => {
     const found = getStateByCode(code);
     if (!found) return;
@@ -514,10 +524,10 @@ export default function CheckPage() {
                       aria-current={isActive ? "step" : undefined}
                       className={
                         isActive
-                          ? "flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--sun)] bg-[var(--on-dark-surface)] px-5 py-4"
+                          ? "flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--sun)] bg-[var(--on-dark-surface)] px-5 py-4 transition-colors duration-200 motion-reduce:transition-none"
                           : isDone
-                            ? "flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--sage)] px-5 py-4 opacity-90"
-                            : "flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--on-dark-border)] px-5 py-4 opacity-55"
+                            ? "flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--sage)] px-5 py-4 opacity-90 transition-colors duration-200 motion-reduce:transition-none"
+                            : "flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--on-dark-border)] px-5 py-4 opacity-55 transition-colors duration-200 motion-reduce:transition-none"
                       }
                     >
                       <span
