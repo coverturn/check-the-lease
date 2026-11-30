@@ -1,6 +1,7 @@
 """Eight-step contract analysis pipeline and runner."""
 
 from engine.pipeline.analyse import analyse_clauses
+from engine.pipeline.ask import AskCitation, AskRequest, AskResponse, answer_question
 from engine.pipeline.citations import (
     GroundingReport,
     citation_forms,
@@ -30,6 +31,7 @@ from engine.pipeline.models import (
     RetrievedRule,
     ScanResult,
     ScanStats,
+    StatutePassage,
 )
 from engine.pipeline.output import build_output
 from engine.pipeline.plan import plan_scan
@@ -38,6 +40,9 @@ from engine.pipeline.score import score_findings
 from engine.pipeline.self_check import self_check_findings
 
 __all__ = [
+    "AskCitation",
+    "AskRequest",
+    "AskResponse",
     "Clause",
     "Document",
     "Finding",
@@ -55,8 +60,10 @@ __all__ = [
     "RetrievedRule",
     "ScanResult",
     "ScanStats",
+    "StatutePassage",
     "StepValidationError",
     "analyse_clauses",
+    "answer_question",
     "build_output",
     "citation_forms",
     "escalate_findings",

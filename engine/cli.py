@@ -8,9 +8,11 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from engine.db import load_pack_into_db, run_migrations
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import Pack, PackLoadError, load_pack
 from engine.pipeline import Intake, PipelineError, run_pipeline
+from engine.retrieval import LocalEmbedder
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -60,6 +62,29 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Override PACK_PATH environment variable.",
     )
+
+    db_parser = subparsers.add_parser("db", help="Manage the local PostgreSQL+pgvector database.")
+    db_subparsers = db_parser.add_subparsers(dest="db_command", required=True)
+    migrate_parser = db_subparsers.add_parser("migrate", help="Apply pending SQL migrations.")
+    migrate_parser.add_argument(
+        "--database-url",
+        default=None,
+        help="Override DATABASE_URL environment variable.",
+    )
+    load_parser = db_subparsers.add_parser(
+        "load-pack", help="Embed and upsert the pack at PACK_PATH into PostgreSQL."
+    )
+    load_parser.add_argument(
+        "--pack-path",
+        type=Path,
+        default=None,
+        help="Override PACK_PATH environment variable.",
+    )
+    load_parser.add_argument(
+        "--database-url",
+        default=None,
+        help="Override DATABASE_URL environment variable.",
+    )
     return parser
 
 
@@ -72,6 +97,41 @@ def run_cli(
     """Execute the CLI and return a process exit code."""
     parser = _build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if args.command == "db":
+        if args.db_command == "migrate":
+            try:
+                applied = run_migrations(args.database_url)
+            except Exception as exc:
+                print(f"Error: database migration failed ({type(exc).__name__}).", file=sys.stderr)
+                return 1
+            if applied:
+                print(f"Applied migrations: {', '.join(applied)}")
+            else:
+                print("Database is already up to date.")
+            return 0
+        if args.db_command == "load-pack":
+            try:
+                active_pack = pack if pack is not None else load_pack(args.pack_path)
+                summary = load_pack_into_db(
+                    active_pack,
+                    LocalEmbedder(),
+                    database_url=args.database_url,
+                )
+            except PackLoadError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            except Exception as exc:
+                print(f"Error: loading pack failed ({type(exc).__name__}).", file=sys.stderr)
+                return 1
+            print(
+                f"Loaded {summary.jurisdictions} jurisdictions, {summary.rules} rules, "
+                f"{summary.statute_chunks} statute chunks "
+                f"(pack {summary.pack_id} version {summary.pack_version})"
+            )
+            return 0
+        parser.print_help()
+        return 2
 
     if args.command != "scan":
         parser.print_help()

@@ -1,0 +1,203 @@
+"""PostgreSQL + pgvector implementation of RuleRetriever."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from engine.db.connection import connect
+from engine.packs.schema import Pack, Rule
+from engine.retrieval.base import RuleRetriever
+from engine.retrieval.embeddings import Embedder, LocalEmbedder
+
+if TYPE_CHECKING:
+    from engine.pipeline.models import Clause, RetrievedRule, StatutePassage
+
+
+class PgVectorRuleRetriever(RuleRetriever):
+    """Retrieves rules and statute passages from PostgreSQL using pgvector cosine similarity."""
+
+    def __init__(
+        self,
+        pack: Pack,
+        *,
+        database_url: str | None = None,
+        embedder: Embedder | None = None,
+        top_k_rules: int = 5,
+        top_k_passages_per_rule: int = 3,
+    ) -> None:
+        self._pack = pack
+        self._database_url = database_url
+        self._embedder = embedder if embedder is not None else LocalEmbedder()
+        self._top_k_rules = top_k_rules
+        self._top_k_passages_per_rule = top_k_passages_per_rule
+
+    def _fetch_passages(
+        self,
+        cur: Any,
+        query_vec: list[float],
+        jurisdiction_code: str,
+        statute_refs: list[str],
+        limit: int,
+    ) -> list[StatutePassage]:
+        from engine.pipeline.models import StatutePassage
+
+        if not statute_refs:
+            return []
+        cur.execute(
+            """
+            SELECT statute_ref, citation, subsection, content,
+                   GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score
+            FROM statute_chunks
+            WHERE jurisdiction_code = %s
+              AND statute_ref = ANY(%s)
+              AND embedding IS NOT NULL
+            ORDER BY embedding <=> %s::vector
+            LIMIT %s
+            """,
+            (query_vec, jurisdiction_code, statute_refs, query_vec, limit),
+        )
+        rows = cur.fetchall()
+        return [
+            StatutePassage(
+                statute_ref=row[0],
+                citation=row[1],
+                subsection=row[2] or "",
+                content=row[3],
+                score=round(float(row[4]), 4),
+            )
+            for row in rows
+        ]
+
+    def retrieve(self, clause: Clause, jurisdiction: str | None) -> list[RetrievedRule]:
+        """Filter by jurisdiction and clause_type, then rank rules and passages by cosine score."""
+        from engine.pipeline.models import RetrievedRule
+
+        code = self._pack.resolve_jurisdiction(jurisdiction)
+        if code is None:
+            return []
+
+        query_text = (
+            f"{clause.label} ({clause.clause_type}): {clause.value}. {clause.original_quote}"
+        )
+        query_vec = self._embedder.embed([query_text])[0]
+        clause_type = clause.clause_type.strip().lower()
+
+        results: list[RetrievedRule] = []
+        with connect(self._database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT id, text, citation, clause_types, statute_refs, applies_to,
+                           GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score
+                    FROM rules
+                    WHERE jurisdiction_code = %s
+                      AND embedding IS NOT NULL
+                      AND (cardinality(clause_types) = 0 OR %s = ANY(clause_types))
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT %s
+                    """,
+                    (query_vec, code, clause_type, query_vec, self._top_k_rules),
+                )
+                rule_rows = cur.fetchall()
+
+                for row in rule_rows:
+                    rule = Rule(
+                        id=row[0],
+                        text=row[1],
+                        citation=row[2],
+                        clause_types=list(row[3] or []),
+                        statute_refs=list(row[4] or []),
+                        applies_to=list(row[5] or ["renter", "landlord"]),
+                    )
+                    score = round(float(row[6]), 4)
+                    passages = self._fetch_passages(
+                        cur,
+                        query_vec,
+                        code,
+                        rule.statute_refs,
+                        self._top_k_passages_per_rule,
+                    )
+                    results.append(
+                        RetrievedRule(rule=rule, score=score, statute_passages=passages)
+                    )
+
+        return results
+
+    def retrieve_for_query(
+        self,
+        query: str,
+        jurisdiction: str | None,
+        *,
+        top_k_rules: int = 5,
+        top_k_passages: int = 5,
+    ) -> tuple[list[RetrievedRule], list[StatutePassage]]:
+        """Rank rules and statute chunks for a free-text question using pgvector."""
+        from engine.pipeline.models import RetrievedRule, StatutePassage
+
+        code = self._pack.resolve_jurisdiction(jurisdiction)
+        if code is None or not query.strip():
+            return [], []
+
+        query_vec = self._embedder.embed([query])[0]
+        retrieved_rules: list[RetrievedRule] = []
+        retrieved_passages: list[StatutePassage] = []
+
+        with connect(self._database_url) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT id, text, citation, clause_types, statute_refs, applies_to,
+                           GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score
+                    FROM rules
+                    WHERE jurisdiction_code = %s
+                      AND embedding IS NOT NULL
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT %s
+                    """,
+                    (query_vec, code, query_vec, top_k_rules),
+                )
+                for row in cur.fetchall():
+                    rule = Rule(
+                        id=row[0],
+                        text=row[1],
+                        citation=row[2],
+                        clause_types=list(row[3] or []),
+                        statute_refs=list(row[4] or []),
+                        applies_to=list(row[5] or ["renter", "landlord"]),
+                    )
+                    score = round(float(row[6]), 4)
+                    passages = self._fetch_passages(
+                        cur,
+                        query_vec,
+                        code,
+                        rule.statute_refs,
+                        self._top_k_passages_per_rule,
+                    )
+                    retrieved_rules.append(
+                        RetrievedRule(rule=rule, score=score, statute_passages=passages)
+                    )
+
+                cur.execute(
+                    """
+                    SELECT statute_ref, citation, subsection, content,
+                           GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score
+                    FROM statute_chunks
+                    WHERE jurisdiction_code = %s
+                      AND embedding IS NOT NULL
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT %s
+                    """,
+                    (query_vec, code, query_vec, top_k_passages),
+                )
+                for row in cur.fetchall():
+                    retrieved_passages.append(
+                        StatutePassage(
+                            statute_ref=row[0],
+                            citation=row[1],
+                            subsection=row[2] or "",
+                            content=row[3],
+                            score=round(float(row[4]), 4),
+                        )
+                    )
+
+        return retrieved_rules, retrieved_passages

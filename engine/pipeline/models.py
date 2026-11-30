@@ -68,11 +68,22 @@ class Clause(BaseModel):
     position: int | None = None
 
 
+class StatutePassage(BaseModel):
+    """A retrieved chunk of official statute text linked to a rule."""
+
+    statute_ref: str = Field(min_length=1)
+    citation: str = Field(min_length=1)
+    subsection: str = ""
+    content: str = Field(min_length=1)
+    score: float = Field(ge=0.0, le=1.0)
+
+
 class RetrievedRule(BaseModel):
-    """A pack rule paired with its retrieval relevance score."""
+    """A pack rule paired with its retrieval relevance score and statute passages."""
 
     rule: Rule
     score: float = Field(ge=0.0, le=1.0)
+    statute_passages: list[StatutePassage] = Field(default_factory=list)
 
 
 class Finding(BaseModel):

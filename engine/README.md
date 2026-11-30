@@ -60,3 +60,27 @@ Endpoints:
 
 - `GET /healthz` — health check
 - `POST /v1/scans` — multipart form upload (`file` + intake fields) returning JSON scan results
+- `POST /v1/ask` — grounded Q&A over retrieved rules and statute passages (question text is never logged or stored)
+
+## Local pgvector database
+
+Start PostgreSQL with pgvector locally (bound to `127.0.0.1` only):
+
+```bash
+docker compose up -d
+python -m engine db migrate
+PACK_PATH=packs/sample python -m engine db load-pack
+```
+
+Set `DATABASE_URL=postgresql://ctl@127.0.0.1:5432/check_the_lease` to switch the engine from the in-memory retriever to `PgVectorRuleRetriever` and to run the marked database tests:
+
+```bash
+DATABASE_URL=postgresql://ctl@127.0.0.1:5432/check_the_lease pytest -m db
+```
+
+## Collect California statute texts and run retrieval evals
+
+```bash
+python scripts/collect_statutes.py --jurisdiction CA
+DATABASE_URL=postgresql://ctl@127.0.0.1:5432/check_the_lease python -m evals.retrieval.runner
+```
