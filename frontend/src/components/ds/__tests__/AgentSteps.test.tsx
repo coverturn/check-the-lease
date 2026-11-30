@@ -21,8 +21,8 @@ describe("AgentSteps", () => {
     expect(items).toHaveLength(8);
     expect(items[2]).toHaveAttribute("aria-current", "step");
     expect(items[0]).not.toHaveAttribute("aria-current");
-    expect(items[4]).toHaveTextContent(/self-check/i);
-    expect(items[5]).toHaveTextContent(/score/i);
+    expect(items[4]).toHaveTextContent(/double-check/i);
+    expect(items[5]).toHaveTextContent(/rank risk/i);
   });
 
   it("collapses to a one-line summary when all steps complete and expands on click", () => {
@@ -33,7 +33,7 @@ describe("AgentSteps", () => {
 
     wrap(<AgentSteps steps={doneSteps} collapsible defaultCollapsedWhenDone />);
 
-    expect(screen.getByText(/8 steps completed/i)).toBeInTheDocument();
+    expect(screen.getByText(/all 8 steps checked/i)).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: /show steps/i }));

@@ -26,8 +26,8 @@ describe("ConsentBanner and consent logic", () => {
 
     wrap(<ConsentBanner />);
 
-    const acceptBtn = screen.getByRole("button", { name: /accept analytics/i });
-    const rejectBtn = screen.getByRole("button", { name: /reject analytics/i });
+    const acceptBtn = screen.getByRole("button", { name: /allow/i });
+    const rejectBtn = screen.getByRole("button", { name: /no thanks/i });
     expect(acceptBtn).toBeInTheDocument();
     expect(rejectBtn).toBeInTheDocument();
 
@@ -40,11 +40,11 @@ describe("ConsentBanner and consent logic", () => {
     _setAnalyticsTransportForTest({ capture });
 
     wrap(<ConsentBanner />);
-    fireEvent.click(screen.getByRole("button", { name: /reject analytics/i }));
+    fireEvent.click(screen.getByRole("button", { name: /no thanks/i }));
 
     expect(getConsentStatus()).toBe("rejected");
     expect(window.localStorage.getItem(CONSENT_STORAGE_KEY)).toBe("rejected");
-    expect(screen.queryByRole("region", { name: /analytics preferences/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /site counts/i })).not.toBeInTheDocument();
 
     expect(track("landed", { page: "/" })).toBe(false);
     expect(capture).not.toHaveBeenCalled();
@@ -55,10 +55,10 @@ describe("ConsentBanner and consent logic", () => {
     _setAnalyticsTransportForTest({ capture });
 
     wrap(<ConsentBanner />);
-    fireEvent.click(screen.getByRole("button", { name: /accept analytics/i }));
+    fireEvent.click(screen.getByRole("button", { name: /allow/i }));
 
     expect(getConsentStatus()).toBe("accepted");
-    expect(screen.queryByRole("region", { name: /analytics preferences/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /site counts/i })).not.toBeInTheDocument();
 
     expect(track("landed", { page: "/", state: "CA" })).toBe(true);
     expect(capture).toHaveBeenCalledWith("landed", { page: "/", state: "CA" });

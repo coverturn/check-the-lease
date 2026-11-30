@@ -11,46 +11,67 @@ vi.mock("react-simple-maps", () => ({
   Geography: () => null,
 }));
 
-describe("Home to Results mock scan flow", () => {
+describe("Home to Check to Results flow", () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     window.history.pushState({}, "", "/");
   });
 
-  it("fills the state picker when a territory/state is clicked in the map section", () => {
+  it("opens the state portal page when a territory or state is tapped on the Home map", async () => {
     render(<App />);
     const dcButton = screen.getByRole("button", { name: /Washington D\.C\. \(DC\)/i });
     fireEvent.click(dcButton);
 
-    const select = screen.getByLabelText(/state or territory/i) as HTMLSelectElement;
-    expect(select.value).toBe("DC");
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/states/dc");
+    });
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Washington D\.?C\.?/i);
   });
 
-  it("runs a mock scan from Home to Results and renders matching counts", async () => {
+  it("runs a mock scan through /check steps 1 to 3 and lands on the report", async () => {
     render(<App />);
 
+    // Home hero CTA opens /check
+    const heroButtons = screen.getAllByRole("link", { name: /check my lease/i });
+    fireEvent.click(heroButtons[heroButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/check");
+    });
+
+    // Step 1: pick California
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/which state/i);
+    fireEvent.click(screen.getByRole("button", { name: /California/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
+
+    // Step 2: upload a lease file
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/upload your lease/i);
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(fileInput).not.toBeNull();
     const leaseFile = new File(["%PDF-1.4 lease"], "lease.pdf", { type: "application/pdf" });
     fireEvent.change(fileInput!, { target: { files: [leaseFile] } });
+    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
 
-    const select = screen.getByLabelText(/state or territory/i);
-    fireEvent.change(select, { target: { value: "CA" } });
+    // Step 3: optional details -> submit
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/anything we should know/i);
+    fireEvent.click(screen.getByRole("button", { name: /^check my lease$/i }));
 
-    const submitBtn = screen.getByRole("button", { name: /^check my lease$/i });
-    fireEvent.click(submitBtn);
-
-    // Wait for the 8 mock steps (~1.6s) to complete and navigate to /results/:id
+    // Progress screen ticks through and navigates to /results/:id
     await waitFor(
       () => {
         expect(window.location.pathname).toMatch(/^\/results\/scan-/);
       },
-      { timeout: 5000 },
+      { timeout: 6000 },
     );
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/high-severity/i);
-    expect(screen.getByText(/4 flagged clauses/i)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /flagged clauses \(4\)/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/we found 4 things to look at/i);
+    expect(screen.getByRole("heading", { name: /things to look at \(4\)/i })).toBeInTheDocument();
+  });
+
+  it("skips Step 1 when arriving from a state portal (?state=CA)", async () => {
+    window.history.pushState({}, "", "/check?state=CA");
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/upload your lease/i);
   });
 });

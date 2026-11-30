@@ -8,25 +8,26 @@ function wrap(ui: React.ReactElement) {
 }
 
 describe("FlagCard", () => {
-  it("renders severity word, title, highlighted quote, citation, and escalation note", () => {
+  it("renders severity word, title, highlighted quote, law reference, and help note when open", () => {
     wrap(
       <FlagCard
         severity="high"
-        title="Security deposit exceeds cap."
-        explanation="California limits residential deposits."
+        title="Security deposit is too high."
+        explanation="California limits deposits to one month of rent."
         quote="Tenant shall deposit $9,600.00 as a security deposit."
         matchedPhrase="$9,600.00"
         citation="Cal. Civ. Code § 1950.5"
         stateCode="CA"
         confidence="high"
         escalated={true}
+        defaultOpen={true}
       />,
     );
 
     expect(screen.getByText("High")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Security deposit exceeds cap.");
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Security deposit is too high.");
     expect(screen.getByText("$9,600.00").tagName).toBe("MARK");
-    expect(screen.getByText(/get this checked by a qualified attorney/i)).toBeInTheDocument();
+    expect(screen.getByText(/talk to a lawyer or free legal aid/i)).toBeInTheDocument();
 
     // CitationChip toggles rule text from single state dataset and never duplicates §
     const chip = screen.getByRole("button", { name: /Cal\. Civ\. Code § 1950\.5/i });
@@ -36,17 +37,46 @@ describe("FlagCard", () => {
     expect(chip).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("does not show escalation notice when escalated is false", () => {
+  it("keeps quote and law tucked behind Show why by default and explains How sure we are on tap", () => {
+    wrap(
+      <FlagCard
+        severity="medium"
+        title="Notice time is too short."
+        explanation="California requires 24 hours notice."
+        quote="Landlord may enter with 12 hours notice."
+        matchedPhrase="12 hours"
+        citation="Cal. Civ. Code § 1954"
+        stateCode="CA"
+        confidence="high"
+      />,
+    );
+
+    expect(screen.queryByText("12 hours")).not.toBeInTheDocument();
+    const showWhy = screen.getByRole("button", { name: /show why/i });
+    expect(showWhy).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(showWhy);
+    expect(showWhy).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("12 hours").tagName).toBe("MARK");
+
+    const sureBtn = screen.getByRole("button", { name: /how sure we are/i });
+    expect(sureBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(sureBtn);
+    expect(sureBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/matched exact words/i)).toBeInTheDocument();
+  });
+
+  it("does not show help notice when escalated is false", () => {
     wrap(
       <FlagCard
         severity="low"
-        title="Late fee is open-ended."
-        explanation="Specify a clear flat amount."
+        title="Late fee is unclear."
+        explanation="Ask for a clear flat dollar amount."
         escalated={false}
+        defaultOpen={true}
       />,
     );
 
     expect(screen.getByText("Low")).toBeInTheDocument();
-    expect(screen.queryByText(/get this checked by a qualified attorney/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/talk to a lawyer or free legal aid/i)).not.toBeInTheDocument();
   });
 });
