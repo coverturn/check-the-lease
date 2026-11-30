@@ -1,49 +1,62 @@
-import React from "react";
 import { SkipLink } from "@/components/SkipLink";
-import { Button, Footer, Nav } from "@/components/ds";
+import { Button, Footer, Nav, Notice } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
-const LAST_UPDATED = "May 2026";
-
-function PolicySection({
-  n,
-  title,
-  children,
-}: {
-  n: string;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="border-b border-[var(--border-quiet)] pb-8 last:border-b-0">
-      <div className="ctl-label mb-1.5 text-[var(--action)]">Section {n}</div>
-      <h2 className="ctl-h3 m-0 mb-4 text-[var(--ink)]">{title}</h2>
-      <div className="ctl-body flex flex-col gap-4 text-[var(--ink)]">{children}</div>
-    </section>
-  );
-}
-
-function Ul({ items }: { items: string[] }) {
-  return (
-    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-      {items.map((item, i) => (
-        <li key={i} className="flex items-start gap-2.5 text-[var(--ink)]">
-          <span aria-hidden="true" className="font-mono font-bold text-[var(--action)]">
-            →
-          </span>
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const PRIVACY_SECTIONS = [
+  {
+    n: "01",
+    title: { en: "Your lease file is not stored", es: "Tu archivo no se guarda" },
+    body: {
+      en: "We read your PDF, Word (.docx), or text file in memory to run your check. We do not save your file to a disk or database.",
+      es: "Leemos tu archivo PDF, Word (.docx) o de texto en memoria para hacer la revisión. No guardamos tu archivo en disco ni en base de datos.",
+    },
+  },
+  {
+    n: "02",
+    title: { en: "No lease text in logs or counts", es: "Sin texto del contrato en registros" },
+    body: {
+      en: "Server logs keep only basic technical checks, like rate limits and error codes. They never keep your lease text, quotes, or file names.",
+      es: "Los registros del servidor solo guardan datos técnicos básicos, como límites de uso y códigos de error. Nunca guardan tu contrato, citas ni nombres de archivo.",
+    },
+  },
+  {
+    n: "03",
+    title: { en: "Your report stays in your browser", es: "Tu reporte queda en tu navegador" },
+    body: {
+      en: "Your scan results live only in your browser session (sessionStorage). When you close the tab, they go away.",
+      es: "Tus resultados viven solo en la sesión de tu navegador (sessionStorage). Cuando cierras la pestaña, desaparecen.",
+    },
+  },
+  {
+    n: "04",
+    title: { en: "Site counts only after you tap Allow", es: "Conteo de visitas solo si das permiso" },
+    body: {
+      en: "Site counts (PostHog) stay off until you tap Allow. Even then, we only count basic page visits and totals from a short safe list. We never send lease text, file names, questions, or personal details. Fonts load from our own site, with no ad trackers.",
+      es: "El conteo de visitas (PostHog) está apagado hasta que tocas Permitir. Aun así, solo contamos visitas básicas de una lista segura. Nunca enviamos tu contrato, nombres de archivo, preguntas ni datos personales.",
+    },
+  },
+  {
+    n: "05",
+    title: { en: "Optional mistake reports", es: "Reportes de error opcionales" },
+    body: {
+      en: "If you tap Report a mistake and choose to include your check, we use it only to fix errors and delete it within 30 days.",
+      es: "Si tocas Reportar error y eliges enviar tu revisión, la usamos solo para corregir fallas y se borra en 30 días.",
+    },
+  },
+] as const;
 
 export default function Privacy() {
   const { lang } = useLanguage();
+  const isEs = lang === "es";
+
   usePageMeta(
-    lang === "es" ? "Política de privacidad · Check the Lease" : "Privacy Policy · Check the Lease",
-    "Check the Lease privacy policy: how your lease document and session data are handled.",
+    isEs
+      ? "Política de privacidad (Borrador v2) · Check the Lease"
+      : "Privacy Policy (Version 2 Draft) · Check the Lease",
+    isEs
+      ? "Borrador de la política de privacidad v2 de Check the Lease: lectura en memoria, sin guardar archivos, conteo solo con permiso."
+      : "Version 2 draft privacy policy for Check the Lease: read in memory, not stored, no lease text in logs, analytics only after consent.",
   );
 
   return (
@@ -51,128 +64,81 @@ export default function Privacy() {
       <SkipLink />
       <Nav />
 
-      <main id="main" className="ctl-container flex-1 py-12 sm:py-16" role="main">
-        <article className="ctl-reading flex flex-col gap-8">
-          <header className="border-b border-[var(--border-quiet)] pb-8">
-            <div className="ctl-label mb-2 text-[var(--action)]">Privacy Policy</div>
-            <h1 className="ctl-display m-0 mb-4 text-[var(--ink)]">
-              We built privacy in <em className="italic text-[var(--navy)]">from the start.</em>
-            </h1>
-            <p className="ctl-lead m-0 mb-4 text-[var(--ink-2)]">
-              Your lease document is personal. We treat it that way. That's why we designed a system that processes everything in memory and stores nothing.
-            </p>
-            <div className="ctl-label text-[var(--ink-2)]">Last updated: {LAST_UPDATED}</div>
-          </header>
-
-          <div
-            role="note"
-            className="rounded-[var(--radius-md)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] p-5"
-          >
-            <div className="ctl-label mb-1 text-[var(--burgundy)]">
-              {lang === "es" ? "Aviso de política versión 1" : "Version 1 policy notice"}
+      <main id="main" className="flex-1" role="main">
+        {/* Bold full-bleed Navy header */}
+        <section
+          data-surface="dark"
+          aria-labelledby="privacy-heading"
+          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
+        >
+          <div className="ctl-container">
+            <div className="ctl-reading">
+              <div className="ctl-label mb-2 text-[var(--sun)]">
+                {isEs ? "Privacidad · Borrador versión 2" : "Privacy · Version 2 Draft"}
+              </div>
+              <h1 id="privacy-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
+                {isEs ? (
+                  <>
+                    Tu contrato queda <em className="italic text-[var(--sun)]">contigo.</em>
+                  </>
+                ) : (
+                  <>
+                    Your lease stays <em className="italic text-[var(--sun)]">private.</em>
+                  </>
+                )}
+              </h1>
+              <p className="ctl-lead m-0 text-[var(--on-dark-2)]">
+                {isEs
+                  ? "Leemos tu archivo en memoria y no lo guardamos. Sin cuenta."
+                  : "We read your file in memory and do not store it. No account needed."}
+              </p>
             </div>
-            <p className="ctl-small m-0 text-[var(--ink)]">
-              {lang === "es"
-                ? "Esta política se actualizó en mayo de 2026 y describe la versión 1 de Check the Lease. Todavía no se ha actualizado para la versión 2. El texto legal oficial se muestra en inglés."
-                : "This policy was last updated in May 2026 and describes version 1 of Check the Lease. It has not yet been updated for version 2 and should not be read as the final version 2 privacy policy."}
-            </p>
           </div>
+        </section>
 
-          <PolicySection n="01" title="What we collect">
-            <p className="m-0">
-              Check the Lease is designed to collect as little as possible. When you use this service, the only data we receive is:
-            </p>
-            <Ul
-              items={[
-                "The text content extracted from your lease PDF (sent to our analysis endpoint for AI processing, then discarded).",
-                "The intake form data you provide: your state, your role (renter or landlord), your stage (pre- or post-signing), and the optional context flags you select (parent, housing aid, student, reviewing for someone else).",
-                "Standard server request logs (IP address, timestamp, HTTP method) that are retained for up to 30 days for security and error monitoring only.",
-              ]}
-            />
-            <p className="m-0">
-              We do not collect your name, email address, physical address, financial information, or any other personally identifiable information.
-            </p>
-          </PolicySection>
+        <article className="ctl-container py-12 sm:py-16">
+          <div className="ctl-reading flex flex-col gap-8">
+            {/* Prominent DRAFT banner for owner approval */}
+            <div
+              role="note"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] p-5 shadow-[var(--shadow-card)]"
+            >
+              <div className="ctl-label mb-1.5 text-[var(--burgundy)]">
+                {isEs
+                  ? "BORRADOR · NO FINAL · PENDIENTE DE APROBACIÓN DEL DUEÑO"
+                  : "DRAFT · NOT FINAL · FOR OWNER APPROVAL"}
+              </div>
+              <p className="ctl-body m-0 text-[var(--ink)]">
+                {isEs
+                  ? "Este es un borrador en palabras claras para la versión 2 de Check the Lease. Todavía no es final ni reemplaza el texto anterior hasta que el dueño lo apruebe."
+                  : "This is a plain-word draft for version 2 of Check the Lease. It is not final and must be reviewed and approved by the owner before launch."}
+              </p>
+            </div>
 
-          <PolicySection n="02" title="Your lease document">
-            <p className="m-0">Your PDF lease document is handled as follows:</p>
-            <Ul
-              items={[
-                "It is parsed in your browser using JavaScript's File API. The raw bytes never leave your device in their original form.",
-                "The extracted text content is sent over HTTPS to our server for AI analysis.",
-                "The server passes this text to an AI provider (Anthropic's Claude) for analysis. This transmission is governed by Anthropic's data processing agreements.",
-                "Neither our server nor the AI provider retains your lease text after the analysis request completes.",
-                "The analysis results are returned to your browser and stored in session storage only. This is a browser-level, temporary, per-tab store that is deleted when you close or refresh the tab.",
-              ]}
-            />
-          </PolicySection>
+            <ol className="m-0 flex list-none flex-col gap-7 p-0">
+              {PRIVACY_SECTIONS.map((sec) => (
+                <li
+                  key={sec.n}
+                  className="border-b border-[var(--border-quiet)] pb-7 last:border-b-0 last:pb-0"
+                >
+                  <div className="ctl-label mb-1.5 text-[var(--action)]">{sec.n}</div>
+                  <h2 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{sec.title[lang]}</h2>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">{sec.body[lang]}</p>
+                </li>
+              ))}
+            </ol>
 
-          <PolicySection n="03" title="Cookies and tracking">
-            <p className="m-0">
-              We do not use advertising cookies, analytics pixels, or third-party tracking scripts. We do not track your behavior across sessions, sites, or devices.
-            </p>
-            <p className="m-0">
-              If your browser issues a session cookie for technical reasons (such as CSRF protection), it is a first-party, functional cookie only. It contains no personal information and expires at the end of your session.
-            </p>
-          </PolicySection>
+            <Notice />
 
-          <PolicySection n="04" title="Third-party services">
-            <p className="m-0">Check the Lease uses the following third-party services:</p>
-            <Ul
-              items={[
-                "Anthropic (Claude API) for AI analysis of lease text. Anthropic's privacy policy governs their handling of API requests. We have configured our usage to disable training on API inputs where this option is available.",
-                "Replit for infrastructure and hosting. Replit's privacy policy governs their handling of server infrastructure.",
-              ]}
-            />
-            <p className="m-0">We do not sell, rent, or share your data with any other third party.</p>
-          </PolicySection>
-
-          <PolicySection n="05" title="Data retention">
-            <p className="m-0">We retain essentially nothing about individual users. Specifically:</p>
-            <Ul
-              items={[
-                "Lease text: not retained after analysis request completion.",
-                "Analysis results: stored in your browser's session storage only, not on our servers.",
-                "Server request logs (IP, timestamp, response code): retained for up to 30 days for security monitoring, then deleted.",
-                "We have no user accounts, so there is no user profile data to retain or delete.",
-              ]}
-            />
-          </PolicySection>
-
-          <PolicySection n="06" title="Your rights">
-            <p className="m-0">
-              Because we store no personal data about you, most data subject rights (access, correction, deletion, portability) are satisfied by default. There is nothing we hold about you to provide, correct, or delete.
-            </p>
-            <p className="m-0">
-              If you have a question about data that may have been captured in server request logs, or any other privacy concern, contact us at the address below.
-            </p>
-          </PolicySection>
-
-          <PolicySection n="07" title="Children">
-            <p className="m-0">
-              Check the Lease is not directed to children under 13. We do not knowingly collect personal information from anyone under 13. If you believe a child has provided personal information to us, please contact us.
-            </p>
-          </PolicySection>
-
-          <PolicySection n="08" title="Changes to this policy">
-            <p className="m-0">
-              We may update this Privacy Policy from time to time. When we do, we will update the "Last updated" date at the top of this page. We encourage you to review this policy periodically. Continued use of Check the Lease after any changes constitutes your acceptance of the updated policy.
-            </p>
-          </PolicySection>
-
-          <PolicySection n="09" title="Contact">
-            <p className="m-0">
-              If you have questions, concerns, or requests related to this Privacy Policy or our data practices, please reach out. Because we built this for the Replit Buildathon, contact is through the Replit platform for the time being.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Button href="/about" variant="secondary">
-                About this project
+            <div className="flex flex-wrap gap-3">
+              <Button href="/check" variant="primary">
+                {isEs ? "Revisar mi contrato" : "Check my lease"}
               </Button>
-              <Button href="/terms" variant="link">
-                Terms of Service →
+              <Button href="/terms" variant="secondary">
+                {isEs ? "Ver borrador de términos" : "Read draft terms"}
               </Button>
             </div>
-          </PolicySection>
+          </div>
         </article>
       </main>
 

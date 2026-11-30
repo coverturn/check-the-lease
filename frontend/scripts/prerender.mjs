@@ -238,13 +238,13 @@ const appShellRoutes = [
   },
   {
     route: "/privacy",
-    title: "Privacy Policy · Check the Lease",
-    description: "Privacy Policy for Check the Lease.",
+    title: "Privacy Policy (Version 2 Draft) · Check the Lease",
+    description: "Version 2 draft privacy policy for Check the Lease (for owner review).",
   },
   {
     route: "/terms",
-    title: "Terms of Use · Check the Lease",
-    description: "Terms of Use for Check the Lease.",
+    title: "Terms of Use (Version 2 Draft) · Check the Lease",
+    description: "Version 2 draft terms of use for Check the Lease (for owner review).",
   },
 ];
 

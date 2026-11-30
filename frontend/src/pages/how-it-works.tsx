@@ -131,7 +131,7 @@ export default function HowItWorks() {
       <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* Intro screen (one idea, no competing primary button — the single CTA sits at the end) */}
+        {/* Intro screen: one idea, single primary CTA sits at the end */}
         <section
           data-surface="dark"
           aria-labelledby="hiw-heading"
