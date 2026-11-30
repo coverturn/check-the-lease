@@ -47,6 +47,7 @@ class Rule(BaseModel):
     statute_refs: list[str] = Field(default_factory=list)
     applies_to: list[str] = Field(default_factory=lambda: ["renter", "landlord"])
     retired: bool = False
+    severity_weight: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class Program(BaseModel):

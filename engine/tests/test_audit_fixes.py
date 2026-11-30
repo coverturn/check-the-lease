@@ -660,3 +660,21 @@ class TestFinding5RetireSupersededRule:
         retrieved_ids = {item.rule.id for item in retriever.retrieve(clause, "CA")}
         assert "us-lease.CA.001" not in retrieved_ids
         assert "us-lease.CA.006" in retrieved_ids
+
+
+class TestFinding7RuleDrivenSeverity:
+    def test_model_cannot_downgrade_verified_statutory_rule_severity(self) -> None:
+        # Even if an adversarial model reports severity_signal=0.05 on a verified
+        # statutory deposit cap violation, severity comes from rule metadata.
+        downgraded = _finding(rule_id="us-lease.CA.003", verified=True, retrieval=1.0).model_copy(
+            update={"severity_signal": 0.05}
+        )
+        scored = score_findings([downgraded], SAMPLE_PACK)[0]
+        assert scored.severity == "high"
+
+    def test_unverified_or_unmatched_finding_cannot_be_inflated_to_high(self) -> None:
+        unmatched = _finding(rule_id=None, verified=False, retrieval=0.0).model_copy(
+            update={"severity_signal": 1.0}
+        )
+        scored = score_findings([unmatched], SAMPLE_PACK)[0]
+        assert scored.severity != "high"
