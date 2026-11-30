@@ -202,6 +202,7 @@ def create_app(
             with cache_lock:
                 if cached_pack[0] is None:
                     cached_pack[0] = load_pack()
+        assert cached_pack[0] is not None
         return cached_pack[0]
 
     def get_llm() -> LLMClient:
@@ -209,6 +210,7 @@ def create_app(
             with cache_lock:
                 if cached_llm[0] is None:
                     cached_llm[0] = GroqLLM()
+        assert cached_llm[0] is not None
         return cached_llm[0]
 
     def get_retriever(active_pack: Pack) -> RuleRetriever:
@@ -216,6 +218,7 @@ def create_app(
             with cache_lock:
                 if cached_retriever[0] is None:
                     cached_retriever[0] = create_retriever(active_pack)
+        assert cached_retriever[0] is not None
         return cached_retriever[0]
 
     def get_spend_tracker() -> SpendTracker | None:

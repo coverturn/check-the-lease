@@ -124,7 +124,7 @@ class PgVectorRuleRetriever(RuleRetriever):
                     """,
                     (query_vec, code, clause_type, query_vec, self._top_k_rules),
                 )
-                rule_rows = cur.fetchall()
+                rule_rows: list[Any] = cur.fetchall()
 
                 for row in rule_rows:
                     rule = Rule(
@@ -185,7 +185,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                     """,
                     (query_vec, code, query_vec, top_k_rules),
                 )
-                for row in cur.fetchall():
+                query_rule_rows: list[Any] = cur.fetchall()
+                for row in query_rule_rows:
                     rule = Rule(
                         id=row[0],
                         text=row[1],
@@ -218,7 +219,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                     """,
                     (query_vec, code, query_vec, top_k_passages),
                 )
-                for row in cur.fetchall():
+                passage_rows: list[Any] = cur.fetchall()
+                for row in passage_rows:
                     retrieved_passages.append(
                         StatutePassage(
                             statute_ref=row[0],

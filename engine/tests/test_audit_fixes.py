@@ -966,3 +966,25 @@ class TestFinding21RealPdfAndDocxFixtures:
         assert docx_doc.method == "docx"
         assert "$7,200.00" in docx_doc.text
         assert "without prior written notice" in docx_doc.text
+
+
+class TestFinding22WorkflowHardening:
+    def test_workflows_declare_permissions_and_pin_actions_by_sha(self) -> None:
+        import re
+
+        import yaml
+
+        sha_pin = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+        for name in ("ci.yml", "deploy.yml"):
+            path = REPO_ROOT / ".github" / "workflows" / name
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            assert "permissions" in data, f"{name} missing top-level permissions"
+            for job_name, job in data.get("jobs", {}).items():
+                for step in job.get("steps", []):
+                    uses = step.get("uses")
+                    if uses:
+                        assert sha_pin.match(uses), f"{name}:{job_name} unpinned action: {uses}"
+
+        ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        assert "ruff check engine evals scripts" in ci_text
+        assert "mypy engine evals scripts" in ci_text
