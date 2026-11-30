@@ -311,10 +311,10 @@ export default function Results() {
                   key={tile.label}
                   className={`rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-5 shadow-[var(--shadow-card)] ${tile.accent}`}
                 >
-                  <div className="font-display text-[length:var(--text-display)] leading-none tabular-nums">
+                  <div className="font-display text-[length:var(--text-display)] font-medium leading-none tracking-[-0.04em] tabular-nums">
                     {tile.n}
                   </div>
-                  <div className={`ctl-small mt-2 font-medium ${tile.subClass}`}>{tile.label}</div>
+                  <div className={`ctl-small mt-3 font-semibold ${tile.subClass}`}>{tile.label}</div>
                 </div>
               ))}
             </div>
