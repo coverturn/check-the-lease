@@ -169,6 +169,8 @@ class ScanResult(BaseModel):
     stats: ScanStats
     confidence: float = Field(ge=0.0, le=1.0)
     escalated: bool = False
+    refused: bool = False
+    refusal_reason: str | None = None
     rule_ids: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     disclaimer: str = ""

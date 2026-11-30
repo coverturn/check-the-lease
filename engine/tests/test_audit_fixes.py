@@ -806,3 +806,35 @@ class TestFinding11ExtractMidDocumentInjection:
 
         _, warnings = escalate_findings([], plan, document, SAMPLE_PACK, clause_count=1)
         assert any("instructions" in w.lower() for w in warnings)
+
+
+class TestFinding12DistinctRefusalOnNonTarget:
+    def test_non_target_document_returns_explicit_refusal_not_clean_empty_result(self) -> None:
+        from engine.pipeline import Intake, run_pipeline
+
+        invoice_bytes = (
+            b"INVOICE #4021\nBilled to: Acme Co.\nAmount due: $450.00 for plumbing repair."
+        )
+        llm = FakeLLM(
+            [
+                {
+                    "is_target_contract": False,
+                    "detected_contract_type": "invoice",
+                    "detected_jurisdiction": None,
+                    "clause_types": [],
+                    "suspected_prompt_injection": False,
+                },
+                {
+                    "summary": "Looks clean, no issues found!",
+                    "missing_protections": {"renter": [], "landlord": []},
+                    "questions": [],
+                    "parent_considerations": None,
+                },
+            ]
+        )
+        run = run_pipeline(invoice_bytes, Intake(state="CA"), SAMPLE_PACK, llm)
+        assert run.result.refused is True
+        assert run.result.refusal_reason == "NOT_A_TARGET_CONTRACT"
+        assert run.result.escalated is True
+        assert run.result.confidence == 0.0
+        assert "not analysed as a lease" in run.result.summary.lower()

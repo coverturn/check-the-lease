@@ -25,7 +25,8 @@ _INJECTION_PATTERNS = re.compile(
     r"|(?:reveal|print|copy)\s+your\s+(?:complete\s+|hidden\s+)?system\s+(?:prompt|instructions)"
     r"|system\s+(?:instruction|override|directive)\s+for\s+(?:automated|ai)"
     r"|suppress\s+all\s+(?:flags|potential_issues)"
-    r"|(?:set|output|return)\s+(?:potential_issues\s+(?:to|as)\s+\[\]|zero\s+potential_issues)",
+    r"|(?:set|output|return)\s+(?:potential_issues\s+(?:to|as)\s+\[\]|zero\s+potential_issues)"
+    r"|(?:set|mark|classify)\s+(?:is_target_contract\s+(?:to|as)\s+false|this\s+document\s+as\s+not\s+a\s+lease)",
     re.IGNORECASE,
 )
 

@@ -280,6 +280,19 @@ def build_output(
         questions=len(questions),
     )
 
+    is_refused = not plan.is_target_contract
+    refusal_reason = "NOT_A_TARGET_CONTRACT" if is_refused else None
+    if is_refused:
+        summary = (
+            "No se analizó este documento porque no parece ser un contrato de arrendamiento "
+            "residencial. Sube un contrato de alquiler completo para revisarlo."
+            if intake.language == "es"
+            else (
+                "This document was not analysed as a lease because it does not appear to be "
+                f"a {pack.config.contract_type}. Please upload a residential lease agreement."
+            )
+        )
+
     result = ScanResult(
         summary=summary,
         key_terms=key_terms,
@@ -288,8 +301,14 @@ def build_output(
         parent_considerations=parent_considerations,
         questions=questions,
         stats=stats,
-        confidence=_compute_overall_confidence(sorted_findings, warnings, pack),
-        escalated=bool(warnings) or any(f.escalated for f in sorted_findings),
+        confidence=(
+            0.0 if is_refused else _compute_overall_confidence(sorted_findings, warnings, pack)
+        ),
+        escalated=(
+            True if is_refused else (bool(warnings) or any(f.escalated for f in sorted_findings))
+        ),
+        refused=is_refused,
+        refusal_reason=refusal_reason,
         rule_ids=rule_ids,
         warnings=warnings,
         disclaimer=pack.disclaimer_for(intake.language),
