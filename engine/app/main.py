@@ -3,13 +3,33 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Annotated, Any
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
+from engine.app.security import (
+    DEFAULT_RATE_LIMIT_MAX_REQUESTS,
+    DEFAULT_RATE_LIMIT_WINDOW_SECONDS,
+    MAX_ASK_REQUEST_BYTES,
+    MAX_SCAN_REQUEST_BYTES,
+    IPRateLimiter,
+    content_length_exceeds,
+    extract_client_ip,
+    get_allowed_origins,
+    get_engine_shared_key,
+    is_cloud_run,
+    verify_engine_key,
+)
+from engine.db.spend import (
+    SpendTracker,
+    create_spend_tracker,
+    get_daily_spend_cap_usd,
+)
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import Pack, PackLoadError, load_pack
 from engine.pipeline import (
@@ -74,19 +94,45 @@ def _parse_intake(
     )
 
 
+def _build_default_rate_limiter() -> IPRateLimiter:
+    max_req = int(os.environ.get("RATE_LIMIT_MAX_REQUESTS", str(DEFAULT_RATE_LIMIT_MAX_REQUESTS)))
+    window = float(
+        os.environ.get("RATE_LIMIT_WINDOW_SECONDS", str(DEFAULT_RATE_LIMIT_WINDOW_SECONDS))
+    )
+    return IPRateLimiter(max_requests=max_req, window_seconds=window)
+
+
 def create_app(
     *,
     pack: Pack | None = None,
     llm: LLMClient | None = None,
     retriever: RuleRetriever | None = None,
+    rate_limiter: IPRateLimiter | None = None,
+    spend_tracker: SpendTracker | None = None,
+    engine_key: str | None = None,
+    daily_spend_cap_usd: float | None = None,
+    fail_closed_auth: bool | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
-    ``pack``, ``llm``, and ``retriever`` can be injected directly in tests;
-    otherwise they are loaded lazily from environment configuration on request.
+    CORS is closed by default unless ``ALLOWED_ORIGINS`` is explicitly set.
+    ``/healthz`` remains open; all ``/v1/*`` endpoints enforce ``X-Engine-Key``
+    when configured (or always on Cloud Run), per-IP rate limits, request size
+    limits, and the database-backed daily spending cap.
     """
     application = FastAPI(title="Check the Lease Engine", version="2.0.0")
+
+    allowed_origins = get_allowed_origins()
+    if allowed_origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=allowed_origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type", "X-Engine-Key"],
+        )
+
     cached_pack: list[Pack | None] = [pack]
+    active_limiter = rate_limiter if rate_limiter is not None else _build_default_rate_limiter()
 
     def get_pack() -> Pack:
         if cached_pack[0] is None:
@@ -102,6 +148,51 @@ def create_app(
         if retriever is not None:
             return retriever
         return create_retriever(active_pack)
+
+    def get_spend_tracker() -> SpendTracker | None:
+        if spend_tracker is not None:
+            return spend_tracker
+        return create_spend_tracker()
+
+    def _check_access_and_limits(
+        request: Request,
+        *,
+        max_bytes: int,
+    ) -> JSONResponse | None:
+        expected_key = engine_key if engine_key is not None else get_engine_shared_key()
+        require_key = fail_closed_auth if fail_closed_auth is not None else is_cloud_run()
+        provided_key = request.headers.get("x-engine-key")
+        if not verify_engine_key(provided_key, expected_key, fail_closed=require_key):
+            return _error_response(401, "Unauthorized.", "UNAUTHORIZED")
+
+        if content_length_exceeds(request, max_bytes):
+            return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
+
+        client_ip = extract_client_ip(request)
+        if not active_limiter.allow(client_ip):
+            logger.warning("Per-IP rate limit exceeded on %s", request.url.path)
+            return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
+
+        cap = (
+            daily_spend_cap_usd
+            if daily_spend_cap_usd is not None
+            else get_daily_spend_cap_usd()
+        )
+        tracker = get_spend_tracker()
+        if cap is not None and tracker is not None:
+            try:
+                if tracker.is_cap_reached(cap):
+                    logger.warning("Daily spending cap reached on %s", request.url.path)
+                    return _error_response(
+                        429,
+                        BUSY_MESSAGE,
+                        "DAILY_SPEND_CAP_REACHED",
+                        headers={"Retry-After": "3600"},
+                    )
+            except Exception:
+                logger.exception("Failed to read daily spend cap from database")
+
+        return None
 
     @application.exception_handler(RequestValidationError)
     async def handle_validation_error(
@@ -120,11 +211,12 @@ def create_app(
 
     @application.get("/healthz")
     def healthz() -> dict[str, bool]:
-        """Return a simple liveness indicator."""
+        """Return a simple liveness indicator (intentionally open)."""
         return {"ok": True}
 
     @application.post("/v1/scans")
     async def create_scan(
+        request: Request,
         file: Annotated[UploadFile | None, File()] = None,
         intake: Annotated[str | None, Form()] = None,
         state: Annotated[str | None, Form()] = None,
@@ -137,6 +229,10 @@ def create_app(
         language: Annotated[str, Form()] = "en",
     ) -> JSONResponse:
         """Accept a contract file plus intake fields and return the scan result JSON."""
+        blocked = _check_access_and_limits(request, max_bytes=MAX_SCAN_REQUEST_BYTES)
+        if blocked is not None:
+            return blocked
+
         if file is None:
             return _error_response(400, "No file was uploaded.", "MISSING_FILE")
 
@@ -156,6 +252,8 @@ def create_app(
             return _error_response(400, "Invalid intake fields.", "INVALID_INTAKE")
 
         file_bytes = await file.read()
+        if len(file_bytes) > MAX_SCAN_REQUEST_BYTES:
+            return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
 
         try:
             active_pack = get_pack()
@@ -176,21 +274,51 @@ def create_app(
             return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
         except LLMProviderError as exc:
             logger.error(
-                "Model provider failed during scan (status=%s): %s",
+                "Model provider failed during scan (status=%s)",
                 exc.status_code,
-                exc.detail or str(exc),
             )
             return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+
+        tracker = get_spend_tracker()
+        if tracker is not None:
+            prompt_tokens = sum(t.prompt_tokens for t in run_result.traces)
+            completion_tokens = sum(t.completion_tokens for t in run_result.traces)
+            costs = [t.cost_usd for t in run_result.traces if t.cost_usd is not None]
+            total_cost = round(sum(costs), 8) if costs else 0.0
+            model_name = next((t.model for t in run_result.traces if t.model), None)
+            try:
+                tracker.record_usage(
+                    route="/v1/scans",
+                    model=model_name,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    cost_usd=total_cost,
+                )
+            except Exception:
+                logger.exception("Failed to record scan spend in database")
 
         payload: dict[str, Any] = run_result.result.model_dump(mode="json")
         return JSONResponse(status_code=200, content=payload)
 
     @application.post("/v1/ask")
-    def ask_question(body: AskRequest) -> JSONResponse:
+    async def ask_question(request: Request) -> JSONResponse:
         """Answer a state-law question strictly from retrieved rules and statute passages.
 
         The question text is never logged and never stored.
         """
+        blocked = _check_access_and_limits(request, max_bytes=MAX_ASK_REQUEST_BYTES)
+        if blocked is not None:
+            return blocked
+
+        raw_body = await request.body()
+        if len(raw_body) > MAX_ASK_REQUEST_BYTES:
+            return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
+
+        try:
+            body = AskRequest.model_validate_json(raw_body)
+        except (ValueError, ValidationError):
+            return _error_response(400, "Invalid question payload.", "INVALID_REQUEST")
+
         try:
             active_pack = get_pack()
             active_llm = get_llm()
@@ -208,9 +336,8 @@ def create_app(
             return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
         except LLMProviderError as exc:
             logger.error(
-                "Model provider failed during ask (status=%s): %s",
+                "Model provider failed during ask (status=%s)",
                 exc.status_code,
-                exc.detail or str(exc),
             )
             return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
 
