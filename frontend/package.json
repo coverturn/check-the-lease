@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
-    "build": "vite build --config vite.config.ts",
+    "build": "tsc -p tsconfig.json --noEmit && vite build --config vite.config.ts && node scripts/prerender.mjs",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "overrides": {
@@ -72,10 +73,19 @@
     "tw-animate-css": "^1.4.0",
     "vaul": "^1.1.2",
     "vite": "^6.0.0",
+    "vitest": "^2.1.9",
+    "jsdom": "^25.0.1",
+    "@testing-library/react": "^16.0.1",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/user-event": "^14.5.2",
     "wouter": "^3.3.5",
     "zod": "^3.23.8"
   },
   "dependencies": {
+    "@fontsource/fraunces": "^5.1.1",
+    "@fontsource/inter": "^5.1.1",
+    "@fontsource/jetbrains-mono": "^5.1.1",
+    "posthog-js": "^1.213.0",
     "react-simple-maps": "^3.0.0",
     "us-atlas": "^3.0.1"
   }

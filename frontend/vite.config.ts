@@ -10,10 +10,16 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
       "@assets": path.resolve(import.meta.dirname, "attached_assets"),
+      "@state-data": path.resolve(import.meta.dirname, "../worker/data/state-previews.json"),
     },
     dedupe: ["react", "react-dom"],
   },
   root: path.resolve(import.meta.dirname),
+  server: {
+    fs: {
+      allow: [path.resolve(import.meta.dirname, "..")],
+    },
+  },
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,

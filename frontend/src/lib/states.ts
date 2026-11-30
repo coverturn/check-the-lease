@@ -1,0 +1,121 @@
+import rawStatePreviews from "@state-data";
+import resourcesHub from "@/data/resources-hub.json";
+
+export interface StateRule {
+  text: string;
+  citation?: string;
+}
+
+export interface StateProgram {
+  name: string;
+  org: string;
+  who: string;
+  what: string;
+  category: string;
+}
+
+export interface LegalAidOrg {
+  name: string;
+  url: string;
+  desc: string;
+}
+
+export interface StateGuideData {
+  code: string;
+  name: string;
+  isTerritory: boolean;
+  region: StateRegion;
+  rights: StateRule[];
+  programs: StateProgram[];
+  legalAid: LegalAidOrg[];
+}
+
+export type StateRegion = "Northeast" | "South" | "Midwest" | "West" | "Territories";
+
+export const ALL_REGIONS: readonly ("All" | StateRegion)[] = [
+  "All",
+  "Northeast",
+  "South",
+  "Midwest",
+  "West",
+  "Territories",
+] as const;
+
+export const TERRITORY_CODES = new Set(["DC", "PR", "GU", "VI", "AS", "MP"]);
+
+const REGION_BY_CODE: Record<string, StateRegion> = {
+  ME: "Northeast", NH: "Northeast", VT: "Northeast", MA: "Northeast", RI: "Northeast",
+  CT: "Northeast", NY: "Northeast", NJ: "Northeast", PA: "Northeast",
+  DE: "South", MD: "South", DC: "South", VA: "South", WV: "South", NC: "South",
+  SC: "South", GA: "South", FL: "South", KY: "South", TN: "South", AL: "South",
+  MS: "South", AR: "South", LA: "South", OK: "South", TX: "South",
+  OH: "Midwest", MI: "Midwest", IN: "Midwest", IL: "Midwest", WI: "Midwest",
+  MN: "Midwest", IA: "Midwest", MO: "Midwest", ND: "Midwest", SD: "Midwest",
+  NE: "Midwest", KS: "Midwest",
+  MT: "West", ID: "West", WY: "West", CO: "West", NM: "West", AZ: "West",
+  UT: "West", NV: "West", WA: "West", OR: "West", CA: "West", AK: "West", HI: "West",
+  PR: "Territories", GU: "Territories", VI: "Territories", AS: "Territories", MP: "Territories",
+};
+
+type RawStateEntry = {
+  name: string;
+  rights?: StateRule[];
+  programs?: StateProgram[];
+};
+
+const rawStates = (rawStatePreviews as { states: Record<string, RawStateEntry> }).states;
+const legalAidByCode = resourcesHub.states as Record<string, { name: string; legal_aid: LegalAidOrg[] }>;
+
+export const NATIONAL_LEGAL_AID: LegalAidOrg[] = resourcesHub.national;
+
+const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
+  .map(([code, entry]) => ({
+    code,
+    name: entry.name,
+    isTerritory: TERRITORY_CODES.has(code),
+    region: REGION_BY_CODE[code] ?? "Territories",
+    rights: entry.rights ?? [],
+    programs: entry.programs ?? [],
+    legalAid: legalAidByCode[code]?.legal_aid ?? [],
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+const STATE_MAP: Record<string, StateGuideData> = Object.fromEntries(
+  STATE_LIST.map((s) => [s.code, s]),
+);
+
+export function getAllStates(): StateGuideData[] {
+  return STATE_LIST;
+}
+
+export function getStateByCode(input?: string | null): StateGuideData | null {
+  if (!input) return null;
+  const upper = input.trim().toUpperCase();
+  if (STATE_MAP[upper]) return STATE_MAP[upper];
+  const byName = STATE_LIST.find((s) => s.name.toLowerCase() === input.trim().toLowerCase());
+  return byName ?? null;
+}
+
+export function getStateName(code?: string | null): string {
+  return getStateByCode(code)?.name ?? code ?? "";
+}
+
+export function findRuleByCitation(stateCode: string, citation?: string): StateRule | null {
+  if (!citation) return null;
+  const state = getStateByCode(stateCode);
+  if (!state) return null;
+  const normalized = citation.toLowerCase().replace(/\s+/g, " ").trim();
+  return (
+    state.rights.find((r) => {
+      if (!r.citation) return false;
+      const rc = r.citation.toLowerCase().replace(/\s+/g, " ").trim();
+      return rc === normalized || rc.includes(normalized) || normalized.includes(rc);
+    }) ?? null
+  );
+}
+
+export const STATE_TOTALS = {
+  jurisdictions: STATE_LIST.length,
+  rules: STATE_LIST.reduce((sum, s) => sum + s.rights.length, 0),
+  programs: STATE_LIST.reduce((sum, s) => sum + s.programs.length, 0),
+};
