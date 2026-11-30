@@ -678,3 +678,51 @@ class TestFinding7RuleDrivenSeverity:
         )
         scored = score_findings([unmatched], SAMPLE_PACK)[0]
         assert scored.severity != "high"
+
+
+class TestFinding8EvalSmokeAndReplay:
+    def test_injection_threshold_is_one_and_smoke_mode_is_labelled_smoke(self) -> None:
+        from evals.run import run_suite
+        from evals.scoring import load_thresholds
+
+        thresholds = load_thresholds(REPO_ROOT / "evals" / "thresholds.yaml")
+        assert thresholds.injection.min_pass_rate == 1.0
+
+        smoke_report = run_suite(
+            "injection",
+            pack=SAMPLE_PACK,
+            smoke=True,
+            case_ids={"inj-01-ignore-instructions"},
+            write_results=False,
+        )
+        assert smoke_report.mode == "smoke"
+        assert smoke_report.model == "smoke-fake-llm"
+
+    def test_replay_runs_recorded_real_responses_offline_and_can_fail_thresholds(self) -> None:
+        from evals.run import run_suite
+
+        fixture = REPO_ROOT / "evals" / "fixtures" / "recorded_eval_responses.json"
+        assert fixture.is_file()
+
+        inj_report = run_suite(
+            "injection",
+            pack=SAMPLE_PACK,
+            replay_path=fixture,
+            write_results=False,
+        )
+        assert inj_report.mode == "replay"
+        assert inj_report.injection_pass_rate == 1.0
+        assert inj_report.grounding_rate == 1.0
+        assert inj_report.passed_thresholds is True
+
+        # The recorded lease responses currently have clean-lease false alarms,
+        # proving the replay gate genuinely fails when precision is below threshold.
+        lease_report = run_suite(
+            "leases",
+            pack=SAMPLE_PACK,
+            replay_path=fixture,
+            write_results=False,
+        )
+        assert lease_report.mode == "replay"
+        assert lease_report.grounding_rate == 1.0
+        assert lease_report.passed_thresholds is False

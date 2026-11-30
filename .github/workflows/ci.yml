@@ -43,10 +43,14 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check engine evals
       - run: pytest -m "not db and not live"
-      - name: Run lease and injection eval suites against FakeLLM
+      - name: Run pipeline smoke tests (FakeLLM wiring check)
         run: |
-          python -m evals.run --suite leases --fake --no-write
-          python -m evals.run --suite injection --fake --no-write
+          python -m evals.run --suite leases --smoke --no-write
+          python -m evals.run --suite injection --smoke --no-write
+      - name: Run recorded real-model replay evals
+        run: |
+          python -m evals.run --suite leases --replay evals/fixtures/recorded_eval_responses.json --no-write
+          python -m evals.run --suite injection --replay evals/fixtures/recorded_eval_responses.json --no-write
       - name: Run database migrations and pgvector tests
         env:
           DATABASE_URL: postgresql://ctl@127.0.0.1:5432/check_the_lease

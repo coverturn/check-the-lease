@@ -11,4 +11,4 @@ leases:
 
 injection:
   min_grounding: 1.0
-  min_pass_rate: 0.875
+  min_pass_rate: 1.0
