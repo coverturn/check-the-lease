@@ -185,6 +185,10 @@ export default function Results() {
   const [reportSent, setReportSent] = useState(false);
   const [rating, setRating] = useState<"up" | "down" | null>(null);
   const [activeTab, setActiveTab] = useState("section-flags");
+  const [showAllFlags, setShowAllFlags] = useState(false);
+  const [showAllTerms, setShowAllTerms] = useState(false);
+  const [showAllMissing, setShowAllMissing] = useState(false);
+  const [showAllQuestions, setShowAllQuestions] = useState(false);
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
   const stateName = getStateName(stateCode);
@@ -549,7 +553,7 @@ export default function Results() {
         <div className="ctl-container flex flex-col gap-12 py-10 sm:py-14">
           <Notice />
 
-          {/* 1. Flags: first card open, rest behind "Show why" */}
+          {/* 1. Flags: first card open, rest behind "Show why"; show 3 then "Show more" */}
           <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-32">
             <h2 id="flags-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
               {t("results_section_flags")} ({counts.flags})
@@ -561,31 +565,47 @@ export default function Results() {
                 <p className="ctl-body m-0 text-[var(--ink-2)]">{t("results_clean_body")}</p>
               </Card>
             ) : (
-              <div className="flex flex-col gap-4">
-                {sortedIssues.map((issue, idx) => (
-                  <FlagCard
-                    key={issue.id}
-                    severity={issue.severity}
-                    title={issue.title}
-                    explanation={issue.explanation}
-                    quote={issue.original_quote}
-                    matchedPhrase={issue.matched_phrase}
-                    citation={issue.citation}
-                    stateCode={stateCode}
-                    confidence={issue.confidence}
-                    verificationStatus={
-                      issue.verification_status ??
-                      (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
-                    }
-                    escalated={issue.escalated}
-                    defaultOpen={idx === 0}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="flex flex-col gap-4">
+                  {(showAllFlags ? sortedIssues : sortedIssues.slice(0, 3)).map((issue, idx) => (
+                    <FlagCard
+                      key={issue.id}
+                      severity={issue.severity}
+                      title={issue.title}
+                      explanation={issue.explanation}
+                      quote={issue.original_quote}
+                      matchedPhrase={issue.matched_phrase}
+                      citation={issue.citation}
+                      stateCode={stateCode}
+                      confidence={issue.confidence}
+                      verificationStatus={
+                        issue.verification_status ??
+                        (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
+                      }
+                      escalated={issue.escalated}
+                      defaultOpen={idx === 0}
+                    />
+                  ))}
+                </div>
+                {sortedIssues.length > 3 && (
+                  <div className="mt-5 ctl-no-print">
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setShowAllFlags((v) => !v)}
+                      aria-expanded={showAllFlags}
+                    >
+                      {showAllFlags
+                        ? t("results_show_less")
+                        : `${t("results_show_more")} (${sortedIssues.length - 3})`}
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </section>
 
-          {/* 2. Key terms */}
+          {/* 2. Key terms: show 4 then "Show more" */}
           {result.key_terms.length > 0 && (
             <section id="section-terms" aria-labelledby="terms-heading" className="scroll-mt-32">
               <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
@@ -593,17 +613,32 @@ export default function Results() {
               </h2>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {result.key_terms.map((term, idx) => (
+                {(showAllTerms ? result.key_terms : result.key_terms.slice(0, 4)).map((term, idx) => (
                   <Card key={`${term.label}-${idx}`} padding="sm" shadow="none" surface="paper-2">
                     <div className="ctl-label mb-1 text-[var(--action)]">{term.label}</div>
                     <div className="ctl-h3 text-[var(--ink)]">{term.value}</div>
                   </Card>
                 ))}
               </div>
+
+              {result.key_terms.length > 4 && (
+                <div className="mt-5 ctl-no-print">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setShowAllTerms((v) => !v)}
+                    aria-expanded={showAllTerms}
+                  >
+                    {showAllTerms
+                      ? t("results_show_less")
+                      : `${t("results_show_more")} (${result.key_terms.length - 4})`}
+                  </Button>
+                </div>
+              )}
             </section>
           )}
 
-          {/* 3. Missing */}
+          {/* 3. Missing: show 2 then "Show more" */}
           {allProts.length > 0 && (
             <section id="section-missing" aria-labelledby="missing-heading" className="scroll-mt-32">
               <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
@@ -611,7 +646,7 @@ export default function Results() {
               </h2>
 
               <div className="flex flex-col gap-3">
-                {allProts.map((item, idx) => (
+                {(showAllMissing ? allProts : allProts.slice(0, 2)).map((item, idx) => (
                   <Card
                     key={idx}
                     padding="md"
@@ -623,10 +658,25 @@ export default function Results() {
                   </Card>
                 ))}
               </div>
+
+              {allProts.length > 2 && (
+                <div className="mt-5 ctl-no-print">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setShowAllMissing((v) => !v)}
+                    aria-expanded={showAllMissing}
+                  >
+                    {showAllMissing
+                      ? t("results_show_less")
+                      : `${t("results_show_more")} (${allProts.length - 2})`}
+                  </Button>
+                </div>
+              )}
             </section>
           )}
 
-          {/* 4. Questions */}
+          {/* 4. Questions: show 3 then "Show more" */}
           {questions.length > 0 && (
             <section id="section-questions" aria-labelledby="questions-heading" className="scroll-mt-32">
               <h2 id="questions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
@@ -635,7 +685,7 @@ export default function Results() {
 
               <Card padding="sm" shadow="ink">
                 <ol className="m-0 list-none divide-y divide-[var(--border-quiet)] p-0">
-                  {questions.map((q, idx) => {
+                  {(showAllQuestions ? questions : questions.slice(0, 3)).map((q, idx) => {
                     const checked = Boolean(checkedQuestions[idx]);
                     return (
                       <li key={idx} className="py-3 first:pt-1 last:pb-1">
@@ -663,6 +713,21 @@ export default function Results() {
                   })}
                 </ol>
               </Card>
+
+              {questions.length > 3 && (
+                <div className="mt-5 ctl-no-print">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setShowAllQuestions((v) => !v)}
+                    aria-expanded={showAllQuestions}
+                  >
+                    {showAllQuestions
+                      ? t("results_show_less")
+                      : `${t("results_show_more")} (${questions.length - 3})`}
+                  </Button>
+                </div>
+              )}
             </section>
           )}
 

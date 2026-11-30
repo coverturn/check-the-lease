@@ -215,6 +215,8 @@ export const T = {
   results_print: { en: "Save PDF", es: "Guardar PDF" },
   results_report_wrong: { en: "Report a mistake", es: "Reportar error" },
   results_check_another: { en: "Check another lease", es: "Revisar otro contrato" },
+  results_show_more: { en: "Show more", es: "Ver más" },
+  results_show_less: { en: "Show less", es: "Ver menos" },
   results_section_flags: { en: "Things to look at", es: "Cosas para revisar" },
   results_section_terms: { en: "Key terms", es: "Datos clave" },
   results_section_missing: { en: "What is missing", es: "Lo que falta" },
