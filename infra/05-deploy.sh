@@ -52,7 +52,7 @@ echo "Deploying Cloud Run service ${SERVICE_NAME} in ${REGION}..."
   --min-instances=0 \
   --max-instances=2 \
   --allow-unauthenticated \
-  --set-env-vars="PACK_PATH=/app/packs/sample,DAILY_SPEND_CAP_USD=5.00,GCP_PROJECT_ID=${PROJECT_ID}" \
+  --set-env-vars="PACK_PATH=/app/packs/sample,DAILY_SPEND_CAP_USD=5.00,GCP_PROJECT_ID=${PROJECT_ID},TRUSTED_CLIENT_IP_HEADER=X-Client-IP" \
   --set-secrets="GROQ_API_KEY=groq-api-key:latest,ENGINE_SHARED_KEY=engine-shared-key:latest,DATABASE_URL=database-url:latest" \
   --project="${PROJECT_ID}" \
   --quiet

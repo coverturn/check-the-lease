@@ -354,6 +354,27 @@ def create_app(
         except (ValueError, ValidationError):
             return _error_response(400, "Invalid intake fields.", "INVALID_INTAKE")
 
+        try:
+            active_pack_for_check = get_pack()
+        except PackLoadError:
+            logger.error(
+                "Pack configuration error during scan",
+                extra={
+                    "event": "scan_error",
+                    "route": "/v1/scans",
+                    "error_code": "PACK_LOAD_ERROR",
+                },
+            )
+            return _error_response(
+                500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
+            )
+        if active_pack_for_check.resolve_jurisdiction(parsed_intake.state) is None:
+            return _error_response(
+                400,
+                "This state or territory is not supported by the loaded rule pack.",
+                "UNKNOWN_JURISDICTION",
+            )
+
         file_bytes = await file.read()
         if len(file_bytes) > MAX_SCAN_REQUEST_BYTES:
             return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
@@ -493,6 +514,27 @@ def create_app(
             body = AskRequest.model_validate_json(raw_body)
         except (ValueError, ValidationError):
             return _error_response(400, "Invalid question payload.", "INVALID_REQUEST")
+
+        try:
+            active_pack_for_check = get_pack()
+        except PackLoadError:
+            logger.error(
+                "Pack configuration error during ask",
+                extra={
+                    "event": "ask_error",
+                    "route": "/v1/ask",
+                    "error_code": "PACK_LOAD_ERROR",
+                },
+            )
+            return _error_response(
+                500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
+            )
+        if active_pack_for_check.resolve_jurisdiction(body.state) is None:
+            return _error_response(
+                400,
+                "This state or territory is not supported by the loaded rule pack.",
+                "UNKNOWN_JURISDICTION",
+            )
 
         t0 = time.perf_counter()
         tracer = get_tracer()

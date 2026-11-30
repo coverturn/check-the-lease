@@ -21,7 +21,7 @@ class Intake(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    state: str = Field(min_length=1)
+    state: str = Field(min_length=1, max_length=64)
     stage: Stage = "before"
     perspective: Perspective = "renter"
     is_parent: bool = Field(default=False, alias="isParent")

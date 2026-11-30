@@ -5,9 +5,10 @@ Privacy rule: question text is never logged and never stored.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from engine.llm.base import LLMClient, Message
 from engine.packs.schema import Pack
@@ -21,14 +22,27 @@ from engine.pipeline.models import Language, RetrievedRule, StatutePassage
 from engine.pipeline.text_guard import clean_free_text
 from engine.retrieval.base import RuleRetriever
 
+MAX_ASK_SCAN_RESULT_BYTES = 64_000
+
 
 class AskRequest(BaseModel):
     """Input payload for POST /v1/ask."""
 
     question: str = Field(min_length=1, max_length=4000)
-    state: str = Field(min_length=1)
+    state: str = Field(min_length=1, max_length=64)
     scan_result: dict[str, Any] | None = None
     language: Language = "en"
+
+    @field_validator("scan_result")
+    @classmethod
+    def _cap_scan_result_size(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Bound optional scan_result JSON size so callers cannot pad Ask prompts."""
+        if value is None:
+            return None
+        encoded = json.dumps(value, separators=(",", ":"), default=str).encode("utf-8")
+        if len(encoded) > MAX_ASK_SCAN_RESULT_BYTES:
+            raise ValueError("scan_result exceeds maximum allowed size")
+        return value
 
 
 class AskCitation(BaseModel):

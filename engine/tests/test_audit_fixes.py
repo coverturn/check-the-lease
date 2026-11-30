@@ -503,3 +503,48 @@ class TestFinding1SubprocessAndClauseCaps:
         with pytest.raises(IngestError) as exc_info:
             ingest(b"%PDF-1.4 dummy content")
         assert exc_info.value.code == "PARSE_TIMEOUT"
+
+
+class TestFinding3InputBoundsAndStateValidation:
+    def test_oversized_state_and_scan_result_are_rejected(self) -> None:
+        from pydantic import ValidationError
+
+        from engine.pipeline.ask import MAX_ASK_SCAN_RESULT_BYTES, AskRequest
+        from engine.pipeline.models import Intake
+
+        with pytest.raises(ValidationError):
+            Intake(state="X" * 65)
+
+        with pytest.raises(ValidationError):
+            AskRequest(question="Deposit cap?", state="X" * 65)
+
+        with pytest.raises(ValidationError):
+            AskRequest(
+                question="Deposit cap?",
+                state="CA",
+                scan_result={"summary": "A" * (MAX_ASK_SCAN_RESULT_BYTES + 100)},
+            )
+
+    def test_unknown_state_rejected_before_any_model_call(self) -> None:
+        from fastapi.testclient import TestClient
+
+        from engine.app import create_app
+
+        llm = FakeLLM([])  # Would fail if any model call occurred.
+        client = TestClient(create_app(pack=SAMPLE_PACK, llm=llm))
+
+        scan_res = client.post(
+            "/v1/scans",
+            files={"file": ("lease.txt", b"Residential lease text for testing.", "text/plain")},
+            data={"state": "Atlantis"},
+        )
+        assert scan_res.status_code == 400
+        assert scan_res.json()["code"] == "UNKNOWN_JURISDICTION"
+
+        ask_res = client.post(
+            "/v1/ask",
+            json={"question": "Deposit limit?", "state": "Atlantis"},
+        )
+        assert ask_res.status_code == 400
+        assert ask_res.json()["code"] == "UNKNOWN_JURISDICTION"
+        assert len(llm.calls) == 0
