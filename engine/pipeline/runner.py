@@ -136,25 +136,36 @@ def run_pipeline(
     # 2. Plan
     plan = _run_llm_step("plan", lambda: plan_scan(document, intake, pack, llm), traces)
 
-    # 3. Extract
-    clauses = _run_llm_step("extract", lambda: extract_clauses(document, plan, pack, llm), traces)
+    if not plan.is_target_contract:
+        # Non-target documents (e.g. invoices or offer letters) are flagged at Plan
+        # and escalated without running contract-clause extraction or rule checks.
+        now = utc_now()
+        for skipped_step in ("extract", "analyse", "score", "self_check"):
+            traces.append(_build_trace(skipped_step, now, 0.0, [], status="skipped"))
+        clauses = []
+        checked = []
+    else:
+        # 3. Extract
+        clauses = _run_llm_step(
+            "extract", lambda: extract_clauses(document, plan, pack, llm), traces
+        )
 
-    # 4. Analyse
-    findings = _run_llm_step(
-        "analyse",
-        lambda: analyse_clauses(clauses, plan, intake, pack, active_retriever, llm),
-        traces,
-    )
+        # 4. Analyse
+        findings = _run_llm_step(
+            "analyse",
+            lambda: analyse_clauses(clauses, plan, intake, pack, active_retriever, llm),
+            traces,
+        )
 
-    # 5. Score
-    scored = _run_code_step("score", lambda: score_findings(findings, pack), traces)
+        # 5. Score
+        scored = _run_code_step("score", lambda: score_findings(findings, pack), traces)
 
-    # 6. Self-check
-    checked = _run_llm_step(
-        "self_check",
-        lambda: self_check_findings(scored, document, plan, pack, llm, clauses=clauses),
-        traces,
-    )
+        # 6. Self-check
+        checked = _run_llm_step(
+            "self_check",
+            lambda: self_check_findings(scored, document, plan, pack, llm, clauses=clauses),
+            traces,
+        )
 
     # 7. Escalate
     escalated, warnings = _run_code_step(
