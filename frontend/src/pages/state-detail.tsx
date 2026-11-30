@@ -193,9 +193,15 @@ export default function StateDetailPage() {
         {/* Rules: show 5, then "Show all rules", law behind "See the law" */}
         <section aria-labelledby="rules-heading" className="bg-[var(--paper)] py-12 sm:py-16">
           <div className="ctl-container">
-            <h2 id="rules-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+            <h2 id="rules-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
               {t("state_rules_heading")} ({state.rights.length})
             </h2>
+            {lang === "es" && (
+              <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">
+                Las citas y resúmenes oficiales de cada estado se muestran en inglés.
+              </p>
+            )}
+            {lang !== "es" && <div className="mb-4" />}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {visibleRules.map((rule, idx) => (

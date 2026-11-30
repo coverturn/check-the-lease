@@ -68,7 +68,7 @@ export function Nav() {
           <button
             type="button"
             onClick={toggleLang}
-            aria-label={t("nav_lang_label")}
+            aria-label={lang === "en" ? "ES · Switch language to Spanish" : "EN · Cambiar idioma a inglés"}
             className="min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)] hover:bg-[var(--paper)] cursor-pointer"
           >
             {lang === "en" ? "ES" : "EN"}
@@ -84,7 +84,7 @@ export function Nav() {
           <button
             type="button"
             onClick={toggleLang}
-            aria-label={t("nav_lang_label")}
+            aria-label={lang === "en" ? "ES · Switch language to Spanish" : "EN · Cambiar idioma a inglés"}
             className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold uppercase text-[var(--ink)] cursor-pointer"
           >
             {lang === "en" ? "ES" : "EN"}
