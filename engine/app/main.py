@@ -12,7 +12,14 @@ from pydantic import ValidationError
 
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import Pack, PackLoadError, load_pack
-from engine.pipeline import Intake, PipelineError, run_pipeline
+from engine.pipeline import (
+    AskRequest,
+    Intake,
+    PipelineError,
+    answer_question,
+    run_pipeline,
+)
+from engine.retrieval import RuleRetriever, create_retriever
 
 logger = logging.getLogger(__name__)
 
@@ -71,11 +78,12 @@ def create_app(
     *,
     pack: Pack | None = None,
     llm: LLMClient | None = None,
+    retriever: RuleRetriever | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
-    ``pack`` and ``llm`` can be injected directly in tests; otherwise they are
-    loaded lazily from ``PACK_PATH`` and ``GROQ_API_KEY`` on request.
+    ``pack``, ``llm``, and ``retriever`` can be injected directly in tests;
+    otherwise they are loaded lazily from environment configuration on request.
     """
     application = FastAPI(title="Check the Lease Engine", version="2.0.0")
     cached_pack: list[Pack | None] = [pack]
@@ -89,6 +97,11 @@ def create_app(
         if llm is not None:
             return llm
         return GroqLLM()
+
+    def get_retriever(active_pack: Pack) -> RuleRetriever:
+        if retriever is not None:
+            return retriever
+        return create_retriever(active_pack)
 
     @application.exception_handler(RequestValidationError)
     async def handle_validation_error(
@@ -147,7 +160,10 @@ def create_app(
         try:
             active_pack = get_pack()
             active_llm = get_llm()
-            run_result = run_pipeline(file_bytes, parsed_intake, active_pack, active_llm)
+            active_retriever = get_retriever(active_pack)
+            run_result = run_pipeline(
+                file_bytes, parsed_intake, active_pack, active_llm, retriever=active_retriever
+            )
         except PackLoadError:
             logger.exception("Pack configuration error during scan")
             return _error_response(
@@ -168,6 +184,37 @@ def create_app(
 
         payload: dict[str, Any] = run_result.result.model_dump(mode="json")
         return JSONResponse(status_code=200, content=payload)
+
+    @application.post("/v1/ask")
+    def ask_question(body: AskRequest) -> JSONResponse:
+        """Answer a state-law question strictly from retrieved rules and statute passages.
+
+        The question text is never logged and never stored.
+        """
+        try:
+            active_pack = get_pack()
+            active_llm = get_llm()
+            active_retriever = get_retriever(active_pack)
+            response = answer_question(body, active_pack, active_retriever, active_llm)
+        except PackLoadError:
+            logger.exception("Pack configuration error during ask")
+            return _error_response(
+                500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
+            )
+        except PipelineError as exc:
+            return _error_response(exc.http_status, exc.user_message, exc.code)
+        except LLMRateLimitError:
+            logger.warning("Ask request rate limited by model provider")
+            return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
+        except LLMProviderError as exc:
+            logger.error(
+                "Model provider failed during ask (status=%s): %s",
+                exc.status_code,
+                exc.detail or str(exc),
+            )
+            return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+
+        return JSONResponse(status_code=200, content=response.model_dump(mode="json"))
 
     return application
 
