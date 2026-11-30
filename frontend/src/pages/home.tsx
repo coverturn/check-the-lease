@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { USStateMap } from "@/components/USStateMap";
+import { HeroLeaseMark } from "@/components/illustrations/HeroLeaseMark";
 import { IconMapPin, IconUpload, IconWarning } from "@/components/icons/Icon";
 import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -55,11 +56,13 @@ export default function Home() {
           data-surface={isNavyHero ? "dark" : "light"}
           className={
             isNavyHero
-              ? "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)]"
-              : "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--sun)] py-12 text-[var(--ink)]"
+              ? "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--navy)] py-8 sm:py-12 text-[var(--on-dark)]"
+              : "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--sun)] py-8 sm:py-12 text-[var(--ink)]"
           }
         >
           <div className="ctl-container flex flex-col items-center text-center">
+            <HeroLeaseMark className="mb-5 h-[126px] w-[152px] sm:mb-6 sm:h-[156px] sm:w-[188px]" />
+
             <h1
               id="hero-heading"
               className={
