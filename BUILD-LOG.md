@@ -85,3 +85,12 @@
 
 **Next**
 - Stage 3: eval harness, prompt-injection suite, concurrency. Prompt: `prompts/day-3-evals.md`.
+
+**Decisions (30 November, 10:17)**
+- Ishmael approved the database cost: the smallest Cloud SQL instance with 10 GB, about 9 to 10 dollars a month at list price. Nothing larger is approved.
+- The wrong California citation is fixed in version 2 only. Version 1 is left alone because it comes down at switch-over.
+- Front end direction from Ishmael: restructure, do not redesign. Reuse what looks good on version 1, including the real USA map, the illustrations and the icons. The brand family work is parked until the build is done.
+- Lesson for the reviewer: the brand boards were generated from code and never viewed rendered. Every front-end page must be looked at, on desktop and phone, before it is reported as ready.
+
+**Next after stage 3**
+- Stage 4: citation corrections layer, Docker, Google Cloud, tracing, CI/CD. Prompt: `prompts/day-4-cloud.md`.
