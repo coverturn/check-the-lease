@@ -1,6 +1,6 @@
 # Front-end restructure (30 Nov, after owner review of the first preview)
 
-Status: DRAFT. Do not start until the owner has approved it.
+Status: approved by the owner, 30 Nov 16:34.
 
 ## Why
 
