@@ -125,6 +125,8 @@ def run_pipeline(
     pack: Pack,
     llm: LLMClient,
     retriever: RuleRetriever | None = None,
+    *,
+    max_concurrency: int = 4,
 ) -> PipelineRunResult:
     """Execute all eight pipeline steps in order and return the result and trace entries."""
     active_retriever = retriever if retriever is not None else create_retriever(pack)
@@ -153,7 +155,15 @@ def run_pipeline(
         # 4. Analyse
         findings = _run_llm_step(
             "analyse",
-            lambda: analyse_clauses(clauses, plan, intake, pack, active_retriever, llm),
+            lambda: analyse_clauses(
+                clauses,
+                plan,
+                intake,
+                pack,
+                active_retriever,
+                llm,
+                max_concurrency=max_concurrency,
+            ),
             traces,
         )
 
@@ -163,7 +173,15 @@ def run_pipeline(
         # 6. Self-check
         checked = _run_llm_step(
             "self_check",
-            lambda: self_check_findings(scored, document, plan, pack, llm, clauses=clauses),
+            lambda: self_check_findings(
+                scored,
+                document,
+                plan,
+                pack,
+                llm,
+                clauses=clauses,
+                max_concurrency=max_concurrency,
+            ),
             traces,
         )
 

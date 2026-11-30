@@ -1,6 +1,8 @@
-"""Step 4 (Analyse): retrieve rules per clause and compare with one model call per clause."""
+"""Step 4 (Analyse): retrieve rules per clause and compare with bounded concurrency."""
 
 from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +16,8 @@ from engine.pipeline.llm_helpers import (
 )
 from engine.pipeline.models import Clause, Finding, Intake, Plan, RetrievedRule
 from engine.retrieval.base import RuleRetriever
+
+DEFAULT_MAX_CONCURRENCY = 4
 
 
 class _ClauseFindingItem(BaseModel):
@@ -50,6 +54,71 @@ def _format_retrieved_rules(retrieved: list[RetrievedRule]) -> str:
     return "\n".join(lines)
 
 
+def _analyse_one_clause(
+    clause: Clause,
+    *,
+    system_prompt: str,
+    jurisdiction_display: str,
+    all_terms_summary: str,
+    plan: Plan,
+    intake: Intake,
+    retriever: RuleRetriever,
+    llm: LLMClient,
+) -> tuple[list[Finding], list[LLMResponse]]:
+    """Retrieve rules for one clause and run its comparison model call."""
+    retrieved = retriever.retrieve(clause, plan.jurisdiction)
+    allowed_rule_ids = {item.rule.id for item in retrieved}
+    allowed_citations = known_citations_from_rules([item.rule for item in retrieved])
+
+    user_content = (
+        f"Jurisdiction: {jurisdiction_display}\n"
+        f"Perspective: {intake.perspective}\n"
+        f"Stage: {intake.stage}\n"
+        f"Clause type: {clause.clause_type}\n"
+        f"Clause label: {clause.label}\n"
+        f"Extracted value: {clause.value}\n\n"
+        f"OTHER EXTRACTED TERMS IN THIS DOCUMENT (for cross-clause context such as "
+        f"comparing a deposit amount against monthly rent):\n"
+        f"{fence_document(all_terms_summary)}\n\n"
+        f"RETRIEVED RULES (cite ONLY from this list):\n"
+        f"{_format_retrieved_rules(retrieved)}\n\n"
+        f"Clause quote:\n{fence_document(clause.original_quote)}"
+    )
+
+    messages = [
+        Message(role="system", content=system_prompt),
+        Message(role="user", content=user_content),
+    ]
+    parsed, responses = call_structured_llm(
+        llm, messages, _AnalyseClauseOutput, step_name="analyse"
+    )
+
+    clause_findings: list[Finding] = []
+    for item in parsed.findings:
+        rule_id = item.rule_id.strip() if item.rule_id and item.rule_id.strip() else None
+        if rule_id is not None and rule_id not in allowed_rule_ids:
+            rule_id = None
+
+        citation = item.citation.strip() if item.citation and item.citation.strip() else None
+        if citation is not None and not is_known_citation(citation, allowed_citations):
+            citation = None
+
+        clause_findings.append(
+            Finding(
+                clause=clause,
+                retrieved_rules=retrieved,
+                rule_id=rule_id,
+                title=item.title.strip(),
+                explanation=item.explanation.strip(),
+                citation=citation,
+                original_quote=clause.original_quote,
+                severity_signal=item.severity_signal,
+            )
+        )
+
+    return clause_findings, responses
+
+
 def analyse_clauses(
     clauses: list[Clause],
     plan: Plan,
@@ -57,12 +126,14 @@ def analyse_clauses(
     pack: Pack,
     retriever: RuleRetriever,
     llm: LLMClient,
+    *,
+    max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
 ) -> tuple[list[Finding], list[LLMResponse]]:
-    """Compare each extracted clause against ONLY the rules returned by the retriever."""
-    system_prompt = with_data_fence_instruction(pack.prompt_for("analyse"))
-    findings: list[Finding] = []
-    all_responses: list[LLMResponse] = []
+    """Compare each clause against retrieved rules, preserving exact input clause order."""
+    if not clauses:
+        return [], []
 
+    system_prompt = with_data_fence_instruction(pack.prompt_for("analyse"))
     jurisdiction_display = (
         pack.jurisdiction_name(plan.jurisdiction)
         if plan.jurisdiction
@@ -72,55 +143,30 @@ def analyse_clauses(
         f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses
     )
 
-    for clause in clauses:
-        retrieved = retriever.retrieve(clause, plan.jurisdiction)
-        allowed_rule_ids = {item.rule.id for item in retrieved}
-        allowed_citations = known_citations_from_rules([item.rule for item in retrieved])
-
-        user_content = (
-            f"Jurisdiction: {jurisdiction_display}\n"
-            f"Perspective: {intake.perspective}\n"
-            f"Stage: {intake.stage}\n"
-            f"Clause type: {clause.clause_type}\n"
-            f"Clause label: {clause.label}\n"
-            f"Extracted value: {clause.value}\n\n"
-            f"OTHER EXTRACTED TERMS IN THIS DOCUMENT (for cross-clause context such as "
-            f"comparing a deposit amount against monthly rent):\n"
-            f"{fence_document(all_terms_summary)}\n\n"
-            f"RETRIEVED RULES (cite ONLY from this list):\n"
-            f"{_format_retrieved_rules(retrieved)}\n\n"
-            f"Clause quote:\n{fence_document(clause.original_quote)}"
+    def run_for(clause: Clause) -> tuple[list[Finding], list[LLMResponse]]:
+        return _analyse_one_clause(
+            clause,
+            system_prompt=system_prompt,
+            jurisdiction_display=jurisdiction_display,
+            all_terms_summary=all_terms_summary,
+            plan=plan,
+            intake=intake,
+            retriever=retriever,
+            llm=llm,
         )
 
-        messages = [
-            Message(role="system", content=system_prompt),
-            Message(role="user", content=user_content),
-        ]
-        parsed, responses = call_structured_llm(
-            llm, messages, _AnalyseClauseOutput, step_name="analyse"
-        )
+    if max_concurrency <= 1 or len(clauses) <= 1:
+        ordered_outputs = [run_for(clause) for clause in clauses]
+    else:
+        workers = min(max_concurrency, len(clauses))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(run_for, clause) for clause in clauses]
+            ordered_outputs = [future.result() for future in futures]
+
+    findings: list[Finding] = []
+    all_responses: list[LLMResponse] = []
+    for clause_findings, responses in ordered_outputs:
+        findings.extend(clause_findings)
         all_responses.extend(responses)
-
-        for item in parsed.findings:
-            rule_id = item.rule_id.strip() if item.rule_id and item.rule_id.strip() else None
-            if rule_id is not None and rule_id not in allowed_rule_ids:
-                rule_id = None
-
-            citation = item.citation.strip() if item.citation and item.citation.strip() else None
-            if citation is not None and not is_known_citation(citation, allowed_citations):
-                citation = None
-
-            findings.append(
-                Finding(
-                    clause=clause,
-                    retrieved_rules=retrieved,
-                    rule_id=rule_id,
-                    title=item.title.strip(),
-                    explanation=item.explanation.strip(),
-                    citation=citation,
-                    original_quote=clause.original_quote,
-                    severity_signal=item.severity_signal,
-                )
-            )
 
     return findings, all_responses
