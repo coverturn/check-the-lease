@@ -55,6 +55,50 @@
     "en": "If your landlord will not fix big problems, state law may let you hold back rent or pay for repairs and take it off rent.",
     "es": "Si tu dueño no arregla fallas graves, la ley puede dejarte retener renta o pagar el arreglo y descontarlo."
   },
+  "us-lease.CT.001": {
+    "en": "Your landlord must return your deposit within 30 days. If nothing is taken out, they must return it within 15 days.",
+    "es": "Su arrendador debe devolver su depósito dentro de 30 días. Si no descuenta nada, debe devolverlo dentro de 15 días."
+  },
+  "us-lease.CT.002": {
+    "en": "Your deposit cannot be more than 2 months' rent. If you are 62 or older, the limit is 1 month's rent.",
+    "es": "Su depósito no puede pasar de 2 meses de renta. Si tiene 62 años o más, el límite es 1 mes de renta."
+  },
+  "us-lease.CT.003": {
+    "en": "Your landlord must give you fair notice before coming in. This usually means 24 hours.",
+    "es": "Su arrendador debe darle un aviso razonable antes de entrar. Por lo general, esto significa 24 horas."
+  },
+  "us-lease.CT.004": {
+    "en": "Your landlord must keep your home safe and livable. You may hold back rent for serious problems.",
+    "es": "Su arrendador debe mantener su vivienda segura y habitable. Usted puede retener la renta por problemas graves."
+  },
+  "us-lease.CT.005": {
+    "en": "Your landlord must give you 3 days' notice to end a month-by-month lease.",
+    "es": "Su arrendador debe darle un aviso de 3 días para terminar un contrato mes a mes."
+  },
+  "us-lease.CT.006": {
+    "en": "Your landlord cannot charge more than 2 months' rent for a deposit. If you are 62 or older, the limit is 1 month.",
+    "es": "Su arrendador no puede cobrar más de 2 meses de renta como depósito. Si usted tiene 62 años o más, el límite es 1 mes."
+  },
+  "us-lease.CT.007": {
+    "en": "A late fee cannot start until rent is 9 days late, or 4 days late if you pay weekly. The cap is $5 a day up to $50, or 5%, whichever is higher.",
+    "es": "No se puede cobrar un cargo por mora hasta que la renta tenga 9 días de atraso, o 4 días si paga por semana. El límite es $5 al día hasta $50, o 5%, lo que sea mayor."
+  },
+  "us-lease.CT.008": {
+    "en": "State law says your landlord must give you key facts in writing. Examples are who owns or runs the place, how your deposit is held, shared utility setups, and known hazards.",
+    "es": "La ley estatal exige que su arrendador le dé datos clave por escrito. Por ejemplo, quién es el dueño o administrador, cómo se guarda su depósito, cómo se comparten los servicios públicos y los riesgos conocidos."
+  },
+  "us-lease.CT.009": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you. If they act against you within 6 months, the law assumes they are punishing you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo. Si toma una medida en su contra dentro de 6 meses, la ley supone que es un castigo."
+  },
+  "us-lease.CT.010": {
+    "en": "If you face eviction for unpaid rent, you have 9 days to pay or move out.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, usted tiene 9 días para pagar o mudarse."
+  },
+  "us-lease.CT.011": {
+    "en": "If your landlord does not make major repairs, state law gives you two choices. You may hold back rent, or fix the issue and take the cost off your rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le da dos opciones. Puede retener la renta, o hacer la reparación y descontar el costo de la renta."
+  },
   "us-lease.GU.001": {
     "en": "Your landlord must return your deposit within 30 days after you move out. They must list any costs kept.",
     "es": "Tu dueño debe devolver tu depósito en 30 días tras salir y dar una lista de cobros."
@@ -70,6 +114,94 @@
   "us-lease.GU.004": {
     "en": "You can end your lease if your landlord does not fix unsafe problems after you tell them in writing.",
     "es": "Puedes terminar el contrato si tu dueño no arregla fallas inseguras tras tu aviso por escrito."
+  },
+  "us-lease.MA.001": {
+    "en": "Your landlord must return your deposit within 30 days after you move out. They must also give you a written list of costs taken out.",
+    "es": "Su arrendador debe devolver su depósito dentro de 30 días después de que usted se mude. También debe darle una lista escrita de los costos descontados."
+  },
+  "us-lease.MA.002": {
+    "en": "Your deposit cannot be more than 1 month's rent. Your landlord must pay you yearly interest on it.",
+    "es": "Su depósito no puede pasar de 1 mes de renta. Su arrendador debe pagarle intereses cada año sobre el depósito."
+  },
+  "us-lease.MA.003": {
+    "en": "Your landlord must keep your home safe and livable. You may hold back rent for serious problems.",
+    "es": "Su arrendador debe mantener su vivienda segura y habitable. Usted puede retener la renta por problemas graves."
+  },
+  "us-lease.MA.004": {
+    "en": "Your landlord must give fair notice before coming in when it is not an emergency. This is usually 24 hours.",
+    "es": "Su arrendador debe darle un aviso razonable antes de entrar si no es una emergencia. Por lo general, son 24 horas."
+  },
+  "us-lease.MA.005": {
+    "en": "To end a month-by-month lease, notice must be at least 30 days. If the time between rent payments is longer, notice must match that time.",
+    "es": "Para terminar un contrato mes a mes, el aviso debe ser de al menos 30 días. Si el tiempo entre pagos de renta es más largo, el aviso debe igualar ese tiempo."
+  },
+  "us-lease.MA.006": {
+    "en": "Your landlord cannot charge more than 1 month's rent for a deposit.",
+    "es": "Su arrendador no puede cobrar más de 1 mes de renta como depósito."
+  },
+  "us-lease.MA.007": {
+    "en": "Your landlord cannot charge a late fee or interest on late rent until it is 30 days late.",
+    "es": "Su arrendador no puede cobrar un cargo por mora ni intereses hasta que la renta tenga 30 días de atraso."
+  },
+  "us-lease.MA.008": {
+    "en": "State law says your landlord must give you key facts in writing. Examples are who owns or runs the place, how your deposit is held, shared utility setups, and known hazards.",
+    "es": "La ley estatal exige que su arrendador le dé datos clave por escrito. Por ejemplo, quién es el dueño o administrador, cómo se guarda su depósito, cómo se comparten los servicios públicos y los riesgos conocidos."
+  },
+  "us-lease.MA.009": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you. If they act against you within 6 months, the law assumes they are punishing you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo. Si toma una medida en su contra dentro de 6 meses, la ley supone que es un castigo."
+  },
+  "us-lease.MA.010": {
+    "en": "If you face eviction for unpaid rent, your landlord must give 14 days' written notice to pay or move out. This applies if your lease does not set a rule.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, su arrendador debe darle un aviso escrito de 14 días para pagar o mudarse. Esto aplica si su contrato no fija otra regla."
+  },
+  "us-lease.MA.011": {
+    "en": "If your landlord does not make major repairs, state law gives you two choices. You may hold back rent, or fix the issue and take the cost off your rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le da dos opciones. Puede retener la renta, o hacer la reparación y descontar el costo de la renta."
+  },
+  "us-lease.ME.001": {
+    "en": "Your landlord must return your deposit within 21 days after you move out. For a month-by-month lease, they have 30 days.",
+    "es": "Su arrendador debe devolver su depósito dentro de 21 días después de que usted se mude. En un contrato mes a mes, tiene 30 días."
+  },
+  "us-lease.ME.002": {
+    "en": "Your landlord must give 24 hours' notice before coming in when it is not an emergency.",
+    "es": "Su arrendador debe darle 24 horas de aviso antes de entrar si no es una emergencia."
+  },
+  "us-lease.ME.003": {
+    "en": "Your landlord must keep your home safe and livable.",
+    "es": "Su arrendador debe mantener su vivienda segura y habitable."
+  },
+  "us-lease.ME.004": {
+    "en": "If you tell your landlord about an urgent safety or living issue and they do not fix it, you may fix it yourself. You can then take the cost off your rent.",
+    "es": "Si le avisa a su arrendador sobre un problema urgente de seguridad o habitabilidad y no lo arregla, usted puede repararlo. Luego puede descontar el costo de su renta."
+  },
+  "us-lease.ME.005": {
+    "en": "To end a month-by-month lease, you or your landlord must give 30 days' notice.",
+    "es": "Para terminar un contrato mes a mes, usted o su arrendador debe dar un aviso de 30 días."
+  },
+  "us-lease.ME.006": {
+    "en": "Your landlord cannot charge more than 2 months' rent for a deposit.",
+    "es": "Su arrendador no puede cobrar más de 2 meses de renta como depósito."
+  },
+  "us-lease.ME.007": {
+    "en": "A late fee cannot start until rent is 15 days late. It cannot be more than 4% of the amount due for 30 days.",
+    "es": "No se puede cobrar un cargo por mora hasta que la renta tenga 15 días de atraso. El cargo no puede pasar del 4% del monto debido por 30 días."
+  },
+  "us-lease.ME.008": {
+    "en": "State law says your landlord must give you key facts in writing. Examples are who owns or runs the place, how your deposit is held, shared utility setups, and known hazards.",
+    "es": "La ley estatal exige que su arrendador le dé datos clave por escrito. Por ejemplo, quién es el dueño o administrador, cómo se guarda su depósito, cómo se comparten los servicios públicos y los riesgos conocidos."
+  },
+  "us-lease.ME.009": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you. If they act against you within 6 months, the law assumes they are punishing you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo. Si toma una medida en su contra dentro de 6 meses, la ley supone que es un castigo."
+  },
+  "us-lease.ME.010": {
+    "en": "If you face eviction for unpaid rent, you have 7 days to pay or move out. Your landlord cannot give this notice until rent is 7 days late.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, usted tiene 7 días para pagar o mudarse. Su arrendador no puede dar este aviso hasta que la renta tenga 7 días de atraso."
+  },
+  "us-lease.ME.011": {
+    "en": "If your landlord does not make major repairs, state law gives you two choices. You may hold back rent, or fix the issue and take the cost off your rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le da dos opciones. Puede retener la renta, o hacer la reparación y descontar el costo de la renta."
   },
   "us-lease.MP.001": {
     "en": "Your landlord must return your deposit in a fair time after you move out. They must list any costs kept.",
@@ -87,6 +219,174 @@
     "en": "To make you leave, your landlord must go to court and follow CNMI court rules.",
     "es": "Para sacarte, tu dueño debe ir a la corte y seguir las reglas de la corte de CNMI."
   },
+  "us-lease.NH.001": {
+    "en": "Your landlord must return your deposit within 30 days after your lease ends. They must also give you a written list of costs taken out.",
+    "es": "Su arrendador debe devolver su depósito dentro de 30 días después de que termine su contrato. También debe darle una lista escrita de los costos descontados."
+  },
+  "us-lease.NH.002": {
+    "en": "Your landlord must keep your home safe and healthy. It must meet the codes that apply.",
+    "es": "Su arrendador debe mantener su vivienda segura y saludable. También debe cumplir con los códigos que correspondan."
+  },
+  "us-lease.NH.003": {
+    "en": "Your landlord must give fair notice before coming in when it is not an emergency. This is usually 24 hours.",
+    "es": "Su arrendador debe darle un aviso razonable antes de entrar si no es una emergencia. Por lo general, son 24 horas."
+  },
+  "us-lease.NH.004": {
+    "en": "If your landlord does not keep your home safe and livable, tell them in writing. After that, you may hold back rent.",
+    "es": "Si su arrendador no mantiene su vivienda segura y habitable, avísele por escrito. Después de eso, usted puede retener la renta."
+  },
+  "us-lease.NH.005": {
+    "en": "Your landlord can end a month-by-month lease only for a legal reason. They must also give you 30 days' notice.",
+    "es": "Su arrendador solo puede terminar un contrato mes a mes por una razón legal. También debe darle un aviso de 30 días."
+  },
+  "us-lease.NH.006": {
+    "en": "Your landlord cannot charge more than 1 month's rent or $100 for a deposit, whichever is higher.",
+    "es": "Su arrendador no puede cobrar más de 1 mes de renta o $100 como depósito, lo que sea mayor."
+  },
+  "us-lease.NH.007": {
+    "en": "When rent is late, your landlord cannot demand more than the full rent you owe.",
+    "es": "Cuando la renta está atrasada, su arrendador no puede exigir más del total de la renta que usted debe."
+  },
+  "us-lease.NH.008": {
+    "en": "State law says your landlord must give you key facts in writing. Examples are who owns or runs the place, how your deposit is held, shared utility setups, and known hazards.",
+    "es": "La ley estatal exige que su arrendador le dé datos clave por escrito. Por ejemplo, quién es el dueño o administrador, cómo se guarda su depósito, cómo se comparten los servicios públicos y los riesgos conocidos."
+  },
+  "us-lease.NH.009": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you. If they act against you within 6 months, the law assumes they are punishing you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo. Si toma una medida en su contra dentro de 6 meses, la ley supone que es un castigo."
+  },
+  "us-lease.NH.010": {
+    "en": "If you face eviction for unpaid rent, you have 7 days to pay or move out.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, usted tiene 7 días para pagar o mudarse."
+  },
+  "us-lease.NH.011": {
+    "en": "If your landlord does not make major repairs, state law lets you hold back rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le permite retener la renta."
+  },
+  "us-lease.NJ.001": {
+    "en": "Your deposit cannot be more than 1.5 months' rent. Your landlord must return it within 30 days after you move out.",
+    "es": "Su depósito no puede pasar de 1.5 meses de renta. Su arrendador debe devolverlo dentro de 30 días después de que usted se mude."
+  },
+  "us-lease.NJ.002": {
+    "en": "Your landlord must give at least 12 hours' notice before coming in to check your home, unless it is an emergency.",
+    "es": "Su arrendador debe darle al menos 12 horas de aviso antes de entrar a revisar la vivienda, salvo en una emergencia."
+  },
+  "us-lease.NJ.003": {
+    "en": "Your landlord must keep your home safe and livable. The law makes this promise part of your lease.",
+    "es": "Su arrendador debe mantener su vivienda segura y habitable. La ley incluye esta garantía en su contrato."
+  },
+  "us-lease.NJ.004": {
+    "en": "Your landlord cannot evict you for complaining to code officials. The law protects you from being punished for it.",
+    "es": "Su arrendador no puede desalojarlo por quejarse ante los inspectores de código. La ley lo protege contra castigos por hacerlo."
+  },
+  "us-lease.NJ.005": {
+    "en": "Your landlord can end a month-by-month lease only for a legal reason. They must give you 1 month's notice.",
+    "es": "Su arrendador solo puede terminar un contrato mes a mes por una razón legal. Debe darle un aviso de 1 mes."
+  },
+  "us-lease.NJ.006": {
+    "en": "Your landlord cannot charge more than 1.5 months' rent for a deposit.",
+    "es": "Su arrendador no puede cobrar más de 1.5 meses de renta como depósito."
+  },
+  "us-lease.NJ.007": {
+    "en": "For seniors and some people who get benefits, a late fee cannot start until rent is 5 days late.",
+    "es": "Para personas mayores y algunas personas que reciben beneficios, no se puede cobrar un cargo por mora hasta que la renta tenga 5 días de atraso."
+  },
+  "us-lease.NJ.008": {
+    "en": "State law says your landlord must give you key facts in writing. Examples are who owns or runs the place, how your deposit is held, shared utility setups, and known hazards.",
+    "es": "La ley estatal exige que su arrendador le dé datos clave por escrito. Por ejemplo, quién es el dueño o administrador, cómo se guarda su depósito, cómo se comparten los servicios públicos y los riesgos conocidos."
+  },
+  "us-lease.NJ.009": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo."
+  },
+  "us-lease.NJ.010": {
+    "en": "If you do not pay rent, your landlord can file for eviction right away. You can pay to end the case at several points.",
+    "es": "Si no paga la renta, su arrendador puede pedir el desalojo de inmediato. Usted puede pagar para cerrar el caso en varias etapas."
+  },
+  "us-lease.NJ.011": {
+    "en": "New Jersey courts allow you to hold back rent if your landlord will not make major repairs. You may also fix the issue and take the cost off your rent.",
+    "es": "Los tribunales de Nueva Jersey le permiten retener la renta si su arrendador no hace reparaciones mayores. También puede hacer la reparación y descontar el costo de la renta."
+  },
+  "us-lease.NY.001": {
+    "en": "For most rental homes, your deposit cannot be more than 1 month's rent.",
+    "es": "En la mayoría de las viviendas de alquiler, su depósito no puede pasar de 1 mes de renta."
+  },
+  "us-lease.NY.002": {
+    "en": "Your landlord must return your deposit within 14 days after you move out. They must include a written list of costs taken out.",
+    "es": "Su arrendador debe devolver su depósito dentro de 14 días después de que usted se mude. Debe incluir una lista escrita de los costos descontados."
+  },
+  "us-lease.NY.003": {
+    "en": "By law, every home lease comes with a promise that the home is safe and livable.",
+    "es": "Por ley, todo contrato de vivienda incluye la garantía de que la vivienda es segura y habitable."
+  },
+  "us-lease.NY.004": {
+    "en": "Your landlord must give 24 hours' notice before coming in when it is not an emergency.",
+    "es": "Su arrendador debe darle 24 horas de aviso antes de entrar si no es una emergencia."
+  },
+  "us-lease.NY.005": {
+    "en": "Your landlord must give 30, 60, or 90 days' notice to end a month-by-month lease, or to raise rent by 5% or more. The exact time depends on how long you have lived there.",
+    "es": "Su arrendador debe darle 30, 60 o 90 días de aviso para terminar un contrato mes a mes o subir la renta un 5% o más. El tiempo depende de cuánto tiempo haya vivido ahí."
+  },
+  "us-lease.NY.006": {
+    "en": "Your landlord cannot charge more than 1 month's rent for a deposit.",
+    "es": "Su arrendador no puede cobrar más de 1 mes de renta como depósito."
+  },
+  "us-lease.NY.007": {
+    "en": "A late fee cannot start until rent is 5 days late. The fee cannot be more than $50 or 5% of the rent, whichever is less.",
+    "es": "No se puede cobrar un cargo por mora hasta que la renta tenga 5 días de atraso. El cargo no puede pasar de $50 o el 5% de la renta, lo que sea menor."
+  },
+  "us-lease.NY.008": {
+    "en": "State law says your landlord must give you key facts in writing. Examples are who owns or runs the place, how your deposit is held, shared utility setups, and known hazards.",
+    "es": "La ley estatal exige que su arrendador le dé datos clave por escrito. Por ejemplo, quién es el dueño o administrador, cómo se guarda su depósito, cómo se comparten los servicios públicos y los riesgos conocidos."
+  },
+  "us-lease.NY.009": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you. If they act against you within 1 year, the law assumes they are punishing you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo. Si toma una medida en su contra dentro de 1 año, la ley supone que es un castigo."
+  },
+  "us-lease.NY.010": {
+    "en": "If you face eviction for unpaid rent, you have 14 days to pay or move out. Once rent is 5 days late, your landlord must also send a notice by certified mail.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, usted tiene 14 días para pagar o mudarse. Cuando la renta tenga 5 días de atraso, su arrendador también debe enviar un aviso por correo certificado."
+  },
+  "us-lease.NY.011": {
+    "en": "If your landlord does not make major repairs, state law lets you hold back rent. For emergency repairs, you may also fix it and take the cost off your rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le permite retener la renta. Para reparaciones de emergencia, también puede arreglarlo y descontar el costo de la renta."
+  },
+  "us-lease.PA.001": {
+    "en": "Your deposit cannot be more than 2 months' rent in your first year. After that, the limit is 1 month's rent.",
+    "es": "Su depósito no puede pasar de 2 meses de renta en el primer año. Después de eso, el límite es 1 mes de renta."
+  },
+  "us-lease.PA.002": {
+    "en": "Your landlord must return your deposit within 30 days after your lease ends. They must also give you a written list of costs taken out.",
+    "es": "Su arrendador debe devolver su depósito dentro de 30 días después de que termine su contrato. También debe darle una lista escrita de los costos descontados."
+  },
+  "us-lease.PA.003": {
+    "en": "Your landlord must keep your home safe and livable. The law makes this promise part of your lease.",
+    "es": "Su arrendador debe mantener su vivienda segura y habitable. La ley incluye esta garantía en su contrato."
+  },
+  "us-lease.PA.004": {
+    "en": "Your landlord must give fair notice before coming in when it is not an emergency. This is usually 24 hours.",
+    "es": "Su arrendador debe darle un aviso razonable antes de entrar si no es una emergencia. Por lo general, son 24 horas."
+  },
+  "us-lease.PA.005": {
+    "en": "Your landlord must give 15 days' notice to end a month-by-month lease at the end of the term.",
+    "es": "Su arrendador debe darle un aviso de 15 días para terminar un contrato mes a mes al final del período."
+  },
+  "us-lease.PA.006": {
+    "en": "Your landlord cannot charge more than 2 months' rent in the first year. After that, the limit is 1 month's rent.",
+    "es": "Su arrendador no puede cobrar más de 2 meses de renta en el primer año. Después de eso, el límite es 1 mes de renta."
+  },
+  "us-lease.PA.007": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo."
+  },
+  "us-lease.PA.008": {
+    "en": "If you face eviction for unpaid rent, you have 10 days to pay or move out.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, usted tiene 10 días para pagar o mudarse."
+  },
+  "us-lease.PA.009": {
+    "en": "If your landlord does not make major repairs, state law gives you two choices. You may hold back rent, or fix the issue and take the cost off your rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le da dos opciones. Puede retener la renta, o hacer la reparación y descontar el costo de la renta."
+  },
   "us-lease.PR.001": {
     "en": "Your landlord must return your deposit within 30 days after you move out. They must list any costs kept.",
     "es": "Tu dueño debe devolver tu depósito en 30 días tras salir y dar una lista de cobros."
@@ -103,6 +403,46 @@
     "en": "You have strong rights to stay in your home. In most cases, your landlord cannot make you leave without a good legal cause.",
     "es": "Tienes fuertes derechos para quedarte en casa. Por lo general, tu dueño no puede sacarte sin causa legal."
   },
+  "us-lease.RI.001": {
+    "en": "Your landlord must return your deposit within 20 days after you move out. They must also give you a written list of costs taken out.",
+    "es": "Su arrendador debe devolver su depósito dentro de 20 días después de que usted se mude. También debe darle una lista escrita de los costos descontados."
+  },
+  "us-lease.RI.002": {
+    "en": "Your landlord must give at least 2 days' notice before coming in when it is not an emergency.",
+    "es": "Su arrendador debe darle al menos 2 días de aviso antes de entrar si no es una emergencia."
+  },
+  "us-lease.RI.003": {
+    "en": "Your landlord must keep your home safe, clean, and livable. It must also meet the required codes.",
+    "es": "Su arrendador debe mantener su vivienda segura, limpia y habitable. También debe cumplir con los códigos exigidos."
+  },
+  "us-lease.RI.004": {
+    "en": "If you give your landlord 20 days' written notice and they do not make repairs, you have two choices. You may hold back rent, or fix it and take the cost off your rent.",
+    "es": "Si le da a su arrendador un aviso escrito de 20 días y no hace las reparaciones, usted tiene dos opciones. Puede retener la renta, o repararlo y descontar el costo de la renta."
+  },
+  "us-lease.RI.005": {
+    "en": "To end a month-by-month lease, you or your landlord must give 30 days' notice.",
+    "es": "Para terminar un contrato mes a mes, usted o su arrendador debe dar un aviso de 30 días."
+  },
+  "us-lease.RI.006": {
+    "en": "Your landlord cannot charge more than 1 month's rent for a deposit.",
+    "es": "Su arrendador no puede cobrar más de 1 mes de renta como depósito."
+  },
+  "us-lease.RI.007": {
+    "en": "State law says your landlord must give you key facts in writing. Examples are who owns or runs the place, how your deposit is held, shared utility setups, and known hazards.",
+    "es": "La ley estatal exige que su arrendador le dé datos clave por escrito. Por ejemplo, quién es el dueño o administrador, cómo se guarda su depósito, cómo se comparten los servicios públicos y los riesgos conocidos."
+  },
+  "us-lease.RI.008": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you. If they act against you within 6 months, the law assumes they are punishing you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo. Si toma una medida en su contra dentro de 6 meses, la ley supone que es un castigo."
+  },
+  "us-lease.RI.009": {
+    "en": "If you face eviction for unpaid rent, you have 5 days to pay or move out. Your landlord cannot give this notice until rent is 15 days late.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, usted tiene 5 días para pagar o mudarse. Su arrendador no puede dar este aviso hasta que la renta tenga 15 días de atraso."
+  },
+  "us-lease.RI.010": {
+    "en": "If your landlord does not make major repairs, state law gives you two choices. You may hold back rent, or fix the issue and take the cost off your rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le da dos opciones. Puede retener la renta, o hacer la reparación y descontar el costo de la renta."
+  },
   "us-lease.VI.001": {
     "en": "Your landlord must return your deposit within 30 days after you move out. They must list any costs kept.",
     "es": "Tu dueño debe devolver tu depósito en 30 días tras salir y dar una lista de cobros."
@@ -118,5 +458,37 @@
   "us-lease.VI.004": {
     "en": "Your landlord must go to court to make you leave. They cannot force you out without a court order.",
     "es": "Tu dueño debe ir a la corte para sacarte. No puede echarte sin una orden judicial."
+  },
+  "us-lease.VT.001": {
+    "en": "Your landlord must return your deposit within 14 days after you move out. They must include a written list of costs taken out.",
+    "es": "Su arrendador debe devolver su depósito dentro de 14 días después de que usted se mude. Debe incluir una lista escrita de los costos descontados."
+  },
+  "us-lease.VT.002": {
+    "en": "Your landlord must give 48 hours' notice before coming in when it is not an emergency.",
+    "es": "Su arrendador debe darle 48 horas de aviso antes de entrar si no es una emergencia."
+  },
+  "us-lease.VT.003": {
+    "en": "Your landlord must keep your home safe and livable for your whole lease.",
+    "es": "Su arrendador debe mantener su vivienda segura y habitable durante todo el contrato."
+  },
+  "us-lease.VT.004": {
+    "en": "You may hold back rent if your home is not safe and livable. First, you must tell your landlord and give them a fair time to fix it.",
+    "es": "Usted puede retener la renta si su vivienda no es segura y habitable. Primero, debe avisarle a su arrendador y darle un tiempo razonable para arreglarlo."
+  },
+  "us-lease.VT.005": {
+    "en": "To end a written month-by-month lease, notice is 30 days, or 60 days if you lived there over 2 years. Without a written lease, more notice is needed.",
+    "es": "Para terminar un contrato escrito mes a mes, el aviso es de 30 días, o de 60 días si vivió ahí más de 2 años. Sin contrato escrito, se necesita más tiempo de aviso."
+  },
+  "us-lease.VT.006": {
+    "en": "Your landlord cannot punish you for speaking up about bad conditions or using a legal right. For example, they cannot raise rent, cut services, or evict you. If they act against you within 90 days, the law assumes they are punishing you.",
+    "es": "Su arrendador no puede castigarlo por quejarse de las condiciones o usar un derecho legal. Por ejemplo, no puede subir la renta, cortar servicios ni desalojarlo. Si toma una medida en su contra dentro de 90 días, la ley supone que es un castigo."
+  },
+  "us-lease.VT.007": {
+    "en": "If you face eviction for unpaid rent, your landlord must give you 14 days' notice to pay or move out.",
+    "es": "Si enfrenta un desalojo por falta de pago de renta, su arrendador debe darle un aviso de 14 días para pagar o mudarse."
+  },
+  "us-lease.VT.008": {
+    "en": "If your landlord does not make major repairs, state law gives you two choices. You may hold back rent, or fix the issue and take the cost off your rent.",
+    "es": "Si su arrendador no hace reparaciones mayores, la ley estatal le da dos opciones. Puede retener la renta, o hacer la reparación y descontar el costo de la renta."
   }
 }
