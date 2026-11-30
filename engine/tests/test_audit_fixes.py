@@ -946,3 +946,23 @@ class TestFinding24JurisdictionMismatchDoesNotApplyWrongState:
         assert plan.detected_jurisdiction == "TX"
         # Must NOT fall back to user's CA rules on a Texas lease.
         assert plan.jurisdiction is None
+
+
+class TestFinding21RealPdfAndDocxFixtures:
+    def test_real_pdf_and_docx_fixtures_ingest_as_pdf_and_docx(self) -> None:
+        fixtures_dir = REPO_ROOT / "engine" / "tests" / "fixtures"
+        pdf_bytes = (fixtures_dir / "synthetic-ca-lease.pdf").read_bytes()
+        docx_bytes = (fixtures_dir / "synthetic-ca-lease.docx").read_bytes()
+
+        assert pdf_bytes.startswith(b"%PDF")
+        assert docx_bytes.startswith(b"PK\x03\x04")
+
+        pdf_doc = ingest(pdf_bytes)
+        assert pdf_doc.method == "pdf_text"
+        assert "$7,200.00" in pdf_doc.text
+        assert "without prior written notice" in pdf_doc.text
+
+        docx_doc = ingest(docx_bytes)
+        assert docx_doc.method == "docx"
+        assert "$7,200.00" in docx_doc.text
+        assert "without prior written notice" in docx_doc.text
