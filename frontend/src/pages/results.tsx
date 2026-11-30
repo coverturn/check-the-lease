@@ -394,46 +394,14 @@ export default function Results() {
               ))}
             </div>
 
-            {/* Quiet action bar */}
-            <div className="mt-7 flex flex-wrap items-center gap-2.5 ctl-no-print">
+            {/* Quiet action bar: Copy and Save PDF only */}
+            <div className="mt-7 flex flex-wrap items-center gap-3 ctl-no-print">
               <Button variant="onDark" size="md" onClick={() => void handleCopy()}>
                 {copied ? t("results_copied") : t("results_copy")}
               </Button>
               <Button variant="onDarkOutline" size="md" onClick={handlePrint}>
                 {t("results_print")}
               </Button>
-              <Button
-                variant="onDarkOutline"
-                size="md"
-                onClick={() => {
-                  setReportOpen((v) => !v);
-                  setReportSent(false);
-                }}
-                aria-expanded={reportOpen}
-              >
-                {t("results_report_wrong")}
-              </Button>
-
-              <div className="ml-auto flex items-center gap-2">
-                <span className="ctl-label text-[var(--on-dark-muted)]">
-                  {lang === "es" ? "¿Útil?" : "Helpful?"}
-                </span>
-                {(["up", "down"] as const).map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    aria-pressed={rating === val}
-                    onClick={() => void handleRating(val)}
-                    className={
-                      rating === val
-                        ? "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--sun)] bg-[var(--sun)] px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
-                        : "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--on-dark-border)] bg-transparent px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] cursor-pointer"
-                    }
-                  >
-                    {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
         </section>
@@ -466,51 +434,6 @@ export default function Results() {
 
         <div className="ctl-container flex flex-col gap-12 py-10 sm:py-14">
           <Notice />
-
-          {reportOpen && (
-            <Card padding="lg" shadow="ink" className="ctl-no-print">
-              <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{t("results_report_heading")}</h2>
-              {reportSent ? (
-                <p role="status" className="ctl-body m-0 font-semibold text-[var(--action)]">
-                  {t("results_report_sent")}
-                </p>
-              ) : (
-                <form onSubmit={handleWrongResultSubmit} className="flex flex-col gap-4">
-                  <Field
-                    id="wrong-result-note"
-                    label={t("results_report_note_label")}
-                    multiline
-                    rows={3}
-                    textareaProps={{
-                      value: reportNote,
-                      onChange: (e) => setReportNote(e.target.value),
-                    }}
-                  />
-                  <label
-                    htmlFor="include-scan-check"
-                    className="flex min-h-[44px] cursor-pointer items-center gap-3 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
-                  >
-                    <input
-                      id="include-scan-check"
-                      type="checkbox"
-                      checked={includeScan}
-                      onChange={(e) => setIncludeScan(e.target.checked)}
-                      className="h-5 w-5 accent-[var(--action)]"
-                    />
-                    <span>{t("results_report_include")}</span>
-                  </label>
-                  <div className="flex gap-3">
-                    <Button type="submit" variant="primary" loading={reportSending}>
-                      {t("results_report_submit")}
-                    </Button>
-                    <Button variant="secondary" onClick={() => setReportOpen(false)}>
-                      {lang === "es" ? "Cancelar" : "Cancel"}
-                    </Button>
-                  </div>
-                </form>
-              )}
-            </Card>
-          )}
 
           {/* 1. Flags: first card open, rest behind "Show why" */}
           <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-32">
@@ -670,6 +593,89 @@ export default function Results() {
           </ColorBlock>
 
           <Notice />
+
+          {/* Feedback & Report a mistake (moved from hero to bottom of report) */}
+          <Card padding="md" shadow="ink" surface="paper-2" className="ctl-no-print">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="ctl-label text-[var(--ink)]">
+                  {lang === "es" ? "¿Te sirvió?" : "Helpful?"}
+                </span>
+                {(["up", "down"] as const).map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={rating === val}
+                    onClick={() => void handleRating(val)}
+                    className={
+                      rating === val
+                        ? "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
+                        : "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                    }
+                  >
+                    {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
+                  </button>
+                ))}
+              </div>
+
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  setReportOpen((v) => !v);
+                  setReportSent(false);
+                }}
+                aria-expanded={reportOpen}
+              >
+                {t("results_report_wrong")}
+              </Button>
+            </div>
+
+            {reportOpen && (
+              <div className="mt-5 border-t border-[var(--border-quiet)] pt-5">
+                <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{t("results_report_heading")}</h2>
+                {reportSent ? (
+                  <p role="status" className="ctl-body m-0 font-semibold text-[var(--action)]">
+                    {t("results_report_sent")}
+                  </p>
+                ) : (
+                  <form onSubmit={handleWrongResultSubmit} className="flex flex-col gap-4">
+                    <Field
+                      id="wrong-result-note"
+                      label={t("results_report_note_label")}
+                      multiline
+                      rows={3}
+                      textareaProps={{
+                        value: reportNote,
+                        onChange: (e) => setReportNote(e.target.value),
+                      }}
+                    />
+                    <label
+                      htmlFor="include-scan-check"
+                      className="flex min-h-[44px] cursor-pointer items-center gap-3 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
+                    >
+                      <input
+                        id="include-scan-check"
+                        type="checkbox"
+                        checked={includeScan}
+                        onChange={(e) => setIncludeScan(e.target.checked)}
+                        className="h-5 w-5 accent-[var(--action)]"
+                      />
+                      <span>{t("results_report_include")}</span>
+                    </label>
+                    <div className="flex gap-3">
+                      <Button type="submit" variant="primary" loading={reportSending}>
+                        {t("results_report_submit")}
+                      </Button>
+                      <Button variant="secondary" onClick={() => setReportOpen(false)}>
+                        {lang === "es" ? "Cancelar" : "Cancel"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+          </Card>
 
           <div className="flex flex-col items-center gap-4 border-t border-[var(--border-quiet)] pt-8 text-center ctl-no-print">
             <HomeFinal size={100} />
