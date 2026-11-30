@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import logging
+
 from pydantic import BaseModel, Field
 
 from engine.llm.base import LLMClient, LLMResponse, Message
 from engine.packs.schema import Pack
-from engine.pipeline.citations import quote_appears_in_lease
+from engine.pipeline.citations import known_citations, quote_appears_in_lease
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
@@ -25,8 +27,46 @@ from engine.pipeline.models import (
     ScanResult,
     ScanStats,
 )
+from engine.pipeline.text_guard import clean_free_text
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
+
+logger = logging.getLogger(__name__)
+
+_FALLBACK_TITLE = {"en": "Clause to review", "es": "Cláusula para revisar"}
+_FALLBACK_EXPLANATION = {
+    "en": "This clause may conflict with this state rule: {rule}",
+    "es": "Esta cláusula puede entrar en conflicto con esta norma estatal: {rule}",
+}
+_FALLBACK_SUMMARY = {
+    "en": "{count} potential issue(s) were flagged in this document. See each one below.",
+    "es": "Se señalaron {count} posible(s) problema(s) en este documento. Vea cada uno abajo.",
+}
+
+
+def _guard_findings(
+    findings: list[Finding], known: set[str], language: str
+) -> tuple[list[Finding], int]:
+    """Clean each finding's title and explanation. Drop a finding left with nothing to say."""
+    lang = language if language in _FALLBACK_TITLE else "en"
+    cleaned: list[Finding] = []
+    removed_total = 0
+    for finding in findings:
+        title, removed_title = clean_free_text(finding.title, known)
+        explanation, removed_explanation = clean_free_text(finding.explanation, known)
+        removed_total += removed_title + removed_explanation
+        if not explanation:
+            matched = [h.rule.text for h in finding.retrieved_rules if h.rule.id == finding.rule_id]
+            rule_text = matched[0] if matched else None
+            if rule_text is None:
+                continue
+            explanation = _FALLBACK_EXPLANATION[lang].format(rule=rule_text)
+        cleaned.append(
+            finding.model_copy(
+                update={"title": title or _FALLBACK_TITLE[lang], "explanation": explanation}
+            )
+        )
+    return cleaned, removed_total
 
 
 class _OutputLLMResult(BaseModel):
@@ -62,6 +102,8 @@ def _compute_overall_confidence(
     if findings:
         avg = sum(f.confidence for f in findings) / len(findings)
     else:
+        # No findings on a document that was read cleanly. Warnings below lower this
+        # when the document could not be read, was not the right type, or had no clauses.
         avg = thresholds.confidence_high_min
 
     if warnings:
@@ -96,6 +138,10 @@ def build_output(
             continue
         seen_issue_keys.add(dedup_key)
         sorted_findings.append(finding)
+
+    # Free text from Analyse is checked in code before it is shown or passed on.
+    known = known_citations(plan.jurisdiction, pack)
+    sorted_findings, removed_sentences = _guard_findings(sorted_findings, known, intake.language)
 
     clause_lines = "\n".join(
         f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses
@@ -186,23 +232,58 @@ def build_output(
             )
         )
 
-    parent_considerations = parsed.parent_considerations if intake.is_parent else None
-    missing_count = len(parsed.missing_protections.renter) + len(
-        parsed.missing_protections.landlord
+    # Free text from the Output call gets the same check.
+    lang = intake.language if intake.language in _FALLBACK_SUMMARY else "en"
+    summary, removed = clean_free_text(parsed.summary, known)
+    removed_sentences += removed
+    if not summary:
+        summary = _FALLBACK_SUMMARY[lang].format(count=len(potential_issues))
+
+    def _guard_items(items: list) -> list:
+        nonlocal removed_sentences
+        kept = []
+        for item in items:
+            title, removed_a = clean_free_text(item.title, known)
+            explanation, removed_b = clean_free_text(item.explanation, known)
+            removed_sentences += removed_a + removed_b
+            if title and explanation:
+                kept.append(item.model_copy(update={"title": title, "explanation": explanation}))
+        return kept
+
+    missing_protections = MissingProtections(
+        renter=_guard_items(parsed.missing_protections.renter),
+        landlord=_guard_items(parsed.missing_protections.landlord),
     )
+    questions: list[str] = []
+    for question in parsed.questions:
+        cleaned_question, removed = clean_free_text(question, known)
+        removed_sentences += removed
+        if cleaned_question:
+            questions.append(cleaned_question)
+
+    parent_considerations = (
+        _guard_items(parsed.parent_considerations or []) if intake.is_parent else None
+    )
+    if removed_sentences:
+        # Count only. The removed text is never logged.
+        logger.warning(
+            "Output guard removed model sentences",
+            extra={"event": "output_guard", "removed_sentences": removed_sentences},
+        )
+    missing_count = len(missing_protections.renter) + len(missing_protections.landlord)
     stats = ScanStats(
         potential_issues=len(potential_issues),
         missing_protections=missing_count,
-        questions=len(parsed.questions),
+        questions=len(questions),
     )
 
     result = ScanResult(
-        summary=parsed.summary.strip(),
+        summary=summary,
         key_terms=key_terms,
         potential_issues=potential_issues,
-        missing_protections=parsed.missing_protections,
+        missing_protections=missing_protections,
         parent_considerations=parent_considerations,
-        questions=parsed.questions,
+        questions=questions,
         stats=stats,
         confidence=_compute_overall_confidence(sorted_findings, warnings, pack),
         escalated=bool(warnings) or any(f.escalated for f in sorted_findings),

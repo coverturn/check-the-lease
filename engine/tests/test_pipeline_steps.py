@@ -414,12 +414,18 @@ class TestStep5Score:
             citation=rule.citation,
             original_quote=clause.original_quote,
             severity_signal=0.85,
+            verified=True,
         )
 
         scored = score_findings([finding], SAMPLE_PACK)
         assert scored[0].severity == "high"
         assert scored[0].confidence == 1.0
         assert scored[0].confidence_label == "high"
+
+        # The same finding without verification cannot reach "high" (audit finding 7).
+        unverified = score_findings([finding.model_copy(update={"verified": False})], SAMPLE_PACK)
+        assert unverified[0].confidence == 0.6
+        assert unverified[0].confidence_label == "medium"
 
         # Raising severity_high_min in pack config must change severity without editing code.
         stricter_pack = SAMPLE_PACK.model_copy(deep=True)
@@ -561,6 +567,7 @@ class TestStep7Escalate:
                 severity="medium",
                 confidence=0.85,
                 confidence_label="high",
+                verified=True,
             ),
         ]
         plan = Plan(
@@ -699,8 +706,8 @@ class TestStep8OutputAndRunner:
             "plan",
             "extract",
             "analyse",
-            "score",
             "self_check",
+            "score",
             "escalate",
             "output",
         ]
