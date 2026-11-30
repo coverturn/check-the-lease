@@ -54,14 +54,14 @@ const T = {
     es: "Arrastra tu contrato aquí o haz clic para elegir un archivo",
   },
   filedrop_hint: {
-    en: "PDF, Word (.docx), text, or image · up to 25 MB · stays in memory only",
-    es: "PDF, Word (.docx), texto o imagen · máx. 25 MB · solo se procesa en memoria",
+    en: "PDF, Word (.docx) or text, up to 25 MB, not stored.",
+    es: "PDF, Word (.docx) o texto, hasta 25 MB, no se guarda.",
   },
   filedrop_drop_now: { en: "Drop file to attach", es: "Suelta el archivo aquí" },
   filedrop_remove: { en: "Remove file", es: "Quitar archivo" },
   filedrop_err_type: {
-    en: "Unsupported file type. Upload a PDF, Word (.docx), text file, or photo (PNG/JPG).",
-    es: "Tipo de archivo no compatible. Sube un PDF, Word (.docx), archivo de texto o foto (PNG/JPG).",
+    en: "Unsupported file type. Upload a PDF, Word (.docx) or text file.",
+    es: "Tipo de archivo no compatible. Sube un archivo PDF, Word (.docx) o de texto.",
   },
   filedrop_err_size: {
     en: "This file is larger than 25 MB. Compress it or upload a smaller copy.",

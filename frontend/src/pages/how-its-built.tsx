@@ -8,9 +8,9 @@ const PIPELINE_STEPS = [
     n: "01",
     name: "Ingest",
     kind: "Code",
-    input: "PDF, DOCX, image, or text bytes",
+    input: "PDF, DOCX, or text bytes",
     output: "Document (text, pages, method, quality score)",
-    detail: "Checks file type by content, enforces size and page caps, runs isolated parsing and local Tesseract OCR.",
+    detail: "Checks file type by content, enforces size and page caps, and runs isolated text extraction in memory.",
   },
   {
     n: "02",

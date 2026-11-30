@@ -7,7 +7,7 @@ const STEPS = [
   {
     n: "01",
     title: "Upload your lease and pick your state",
-    body: "Drop your PDF, Word document, text file, or photo on the home page and choose the state or territory where the property is located. Optional details like renter or landlord perspective default to renter, before signing.",
+    body: "Drop your PDF, Word (.docx) or text file on the home page and choose the state or territory where the property is located. Optional details like renter or landlord perspective default to renter, before signing.",
   },
   {
     n: "02",

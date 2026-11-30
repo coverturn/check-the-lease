@@ -4,7 +4,7 @@ import { useT } from "@/lib/translations";
 import { cn } from "@/lib/utils";
 
 export const MAX_LEASE_FILE_BYTES = 25 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg"];
+const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt"];
 
 export function formatFileSize(bytes: number): string {
   if (bytes <= 0) return "0 B";
@@ -23,9 +23,7 @@ export function validateLeaseFile(
   const hasAllowedMime =
     file.type.includes("pdf") ||
     file.type.includes("wordprocessingml") ||
-    file.type.startsWith("text/") ||
-    file.type === "image/png" ||
-    file.type === "image/jpeg";
+    file.type.startsWith("text/");
 
   if (!hasAllowedExt && !hasAllowedMime) {
     return messages.typeError;
@@ -132,7 +130,7 @@ export function FileDrop({
         ref={inputRef}
         id={id}
         type="file"
-        accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,application/pdf"
+        accept=".pdf,.docx,.txt,application/pdf"
         disabled={disabled}
         onChange={(e) => handleCandidate(e.target.files?.[0])}
         aria-describedby={[hintId, errorId].filter(Boolean).join(" ")}
