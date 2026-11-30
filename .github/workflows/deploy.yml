@@ -1,0 +1,115 @@
+name: Deploy Engine to Cloud Run
+
+on:
+  push:
+    branches: [v2]
+
+concurrency:
+  group: deploy-ctl-engine
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Build, push, deploy ctl-engine, migrate, and smoke test
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPO_NAME: ctl-engine
+      SERVICE_NAME: ctl-engine
+      JOB_NAME: ctl-migrate
+      SQL_INSTANCE: ctl-db
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required repository variables
+        run: |
+          test -n "${{ vars.GCP_PROJECT_ID }}" || { echo "Missing vars.GCP_PROJECT_ID" >&2; exit 1; }
+          test -n "${{ vars.GCP_REGION }}" || { echo "Missing vars.GCP_REGION" >&2; exit 1; }
+          test -n "${{ vars.WIF_PROVIDER }}" || { echo "Missing vars.WIF_PROVIDER" >&2; exit 1; }
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push linux/amd64 image
+        run: |
+          IMAGE_BASE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}/engine"
+          IMAGE_TAG="${GITHUB_SHA::7}"
+          docker build \
+            --platform linux/amd64 \
+            -f engine/Dockerfile \
+            -t "${IMAGE_BASE}:${IMAGE_TAG}" \
+            -t "${IMAGE_BASE}:latest" \
+            .
+          docker push "${IMAGE_BASE}:${IMAGE_TAG}"
+          docker push "${IMAGE_BASE}:latest"
+          echo "IMAGE_URI=${IMAGE_BASE}:${IMAGE_TAG}" >> "${GITHUB_ENV}"
+
+      - name: Deploy Cloud Run service ctl-engine
+        run: |
+          gcloud run deploy "${SERVICE_NAME}" \
+            --image="${IMAGE_URI}" \
+            --region="${REGION}" \
+            --platform=managed \
+            --service-account="ctl-engine@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --add-cloudsql-instances="${PROJECT_ID}:${REGION}:${SQL_INSTANCE}" \
+            --cpu=1 \
+            --memory=2Gi \
+            --timeout=120 \
+            --min-instances=0 \
+            --max-instances=2 \
+            --allow-unauthenticated \
+            --set-env-vars="PACK_PATH=/app/packs/sample,DAILY_SPEND_CAP_USD=5.00,GCP_PROJECT_ID=${PROJECT_ID}" \
+            --set-secrets="GROQ_API_KEY=groq-api-key:latest,ENGINE_SHARED_KEY=engine-shared-key:latest,DATABASE_URL=database-url:latest" \
+            --project="${PROJECT_ID}" \
+            --quiet
+
+      - name: Update and execute Cloud Run job ctl-migrate
+        run: |
+          gcloud run jobs deploy "${JOB_NAME}" \
+            --image="${IMAGE_URI}" \
+            --region="${REGION}" \
+            --service-account="ctl-engine@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --set-cloudsql-instances="${PROJECT_ID}:${REGION}:${SQL_INSTANCE}" \
+            --cpu=1 \
+            --memory=2Gi \
+            --task-timeout=600 \
+            --max-retries=1 \
+            --set-env-vars="PACK_PATH=/app/packs/sample,GCP_PROJECT_ID=${PROJECT_ID},OTEL_TRACES_EXPORTER=none" \
+            --set-secrets="DATABASE_URL=database-url:latest" \
+            --command="sh" \
+            --args="-c,python -m engine db migrate && python -m engine db load-pack" \
+            --project="${PROJECT_ID}" \
+            --quiet
+          gcloud run jobs execute "${JOB_NAME}" \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --wait
+
+      - name: Smoke test deployed Cloud Run service
+        run: |
+          SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" \
+            --region="${REGION}" \
+            --project="${PROJECT_ID}" \
+            --format='value(status.url)')"
+          echo "Testing ${SERVICE_URL}/health ..."
+          HEALTH_BODY="$(curl -fsS "${SERVICE_URL}/health")"
+          echo "${HEALTH_BODY}" | grep -q '"ok":true'
+          echo "Testing unauthenticated refusal on ${SERVICE_URL}/v1/scans ..."
+          HTTP_CODE="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "${SERVICE_URL}/v1/scans")"
+          test "${HTTP_CODE}" -eq 401
+          echo "Smoke test passed (health=200, unauthenticated scan=401)."
