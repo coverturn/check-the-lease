@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+import yaml
+
 from engine.llm import FakeLLM
 from engine.packs import Pack, PackConfig, Rule, ScoringThresholds, load_pack
 from engine.pipeline import Clause
 from engine.retrieval import InMemoryRuleRetriever
-from scripts.migrate_rules import migrate
+from scripts.migrate_rules import apply_corrections, load_corrections, migrate
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,6 +50,38 @@ def test_migrate_preserves_counts_and_caches_clause_types(tmp_path: Path) -> Non
     assert sample_pack.rules["CA"][0].id == "us-lease.CA.001"
     assert sample_pack.rules["CA"][0].clause_types == ["deposit"]
     assert sample_pack.rules["CA"][0].statute_refs == []
+    # Correction for CA.006 must be applied automatically.
+    ca006 = next(r for r in sample_pack.rules["CA"] if r.id == "us-lease.CA.006")
+    assert ca006.citation == "Cal. Civ. Code § 1950.5"
+
+
+def test_corrections_fail_loudly_when_old_value_does_not_match(tmp_path: Path) -> None:
+    bad_corrections = tmp_path / "corrections.yaml"
+    bad_corrections.write_text(
+        yaml.safe_dump(
+            {
+                "corrections": {
+                    "us-lease.CA.006": [
+                        {
+                            "field": "citation",
+                            "old_value": "Cal. Civ. Code § WRONG",
+                            "new_value": "Cal. Civ. Code § 1950.5",
+                            "reason": "Test mismatch",
+                            "evidence": "test",
+                            "date": "2026-11-30",
+                        }
+                    ]
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = load_corrections(bad_corrections)
+    rules_by_code = {
+        "CA": [{"id": "us-lease.CA.006", "citation": "Cal. Civ. Code § 1940.5(g)"}]
+    }
+    with pytest.raises(ValueError, match="Correction mismatch"):
+        apply_corrections(rules_by_code, loaded)
 
 
 def test_in_memory_retriever_filters_by_jurisdiction_and_clause_type() -> None:

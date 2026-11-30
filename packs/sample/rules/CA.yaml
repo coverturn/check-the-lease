@@ -53,11 +53,11 @@
 - id: us-lease.CA.006
   text: Since July 2024, most landlords may charge no more than 1 month's rent as a deposit; small landlords
     (individuals owning up to two properties / four units) may charge up to 2 months.
-  citation: Cal. Civ. Code § 1940.5(g)
+  citation: Cal. Civ. Code § 1950.5
   clause_types:
   - deposit
   statute_refs:
-  - CA/civ-1940.5
+  - CA/civ-1950.5
   applies_to:
   - renter
   - landlord

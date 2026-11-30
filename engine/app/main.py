@@ -3,13 +3,36 @@
 from __future__ import annotations
 
 import logging
+import os
+import sys
+import time
 from typing import Annotated, Any
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from opentelemetry.trace import Status, StatusCode
 from pydantic import ValidationError
 
+from engine.app.security import (
+    DEFAULT_RATE_LIMIT_MAX_REQUESTS,
+    DEFAULT_RATE_LIMIT_WINDOW_SECONDS,
+    MAX_ASK_REQUEST_BYTES,
+    MAX_SCAN_REQUEST_BYTES,
+    IPRateLimiter,
+    content_length_exceeds,
+    extract_client_ip,
+    get_allowed_origins,
+    get_engine_shared_key,
+    is_cloud_run,
+    verify_engine_key,
+)
+from engine.db.spend import (
+    SpendTracker,
+    create_spend_tracker,
+    get_daily_spend_cap_usd,
+)
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import Pack, PackLoadError, load_pack
 from engine.pipeline import (
@@ -20,6 +43,12 @@ from engine.pipeline import (
     run_pipeline,
 )
 from engine.retrieval import RuleRetriever, create_retriever
+from engine.tracing import (
+    configure_logging,
+    configure_tracing,
+    flush_tracing,
+    get_tracer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,19 +103,45 @@ def _parse_intake(
     )
 
 
+def _build_default_rate_limiter() -> IPRateLimiter:
+    max_req = int(os.environ.get("RATE_LIMIT_MAX_REQUESTS", str(DEFAULT_RATE_LIMIT_MAX_REQUESTS)))
+    window = float(
+        os.environ.get("RATE_LIMIT_WINDOW_SECONDS", str(DEFAULT_RATE_LIMIT_WINDOW_SECONDS))
+    )
+    return IPRateLimiter(max_requests=max_req, window_seconds=window)
+
+
 def create_app(
     *,
     pack: Pack | None = None,
     llm: LLMClient | None = None,
     retriever: RuleRetriever | None = None,
+    rate_limiter: IPRateLimiter | None = None,
+    spend_tracker: SpendTracker | None = None,
+    engine_key: str | None = None,
+    daily_spend_cap_usd: float | None = None,
+    fail_closed_auth: bool | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
-    ``pack``, ``llm``, and ``retriever`` can be injected directly in tests;
-    otherwise they are loaded lazily from environment configuration on request.
+    CORS is closed by default unless ``ALLOWED_ORIGINS`` is explicitly set.
+    ``/healthz`` remains open; all ``/v1/*`` endpoints enforce ``X-Engine-Key``
+    when configured (or always on Cloud Run), per-IP rate limits, request size
+    limits, and the database-backed daily spending cap.
     """
     application = FastAPI(title="Check the Lease Engine", version="2.0.0")
+
+    allowed_origins = get_allowed_origins()
+    if allowed_origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=allowed_origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type", "X-Engine-Key"],
+        )
+
     cached_pack: list[Pack | None] = [pack]
+    active_limiter = rate_limiter if rate_limiter is not None else _build_default_rate_limiter()
 
     def get_pack() -> Pack:
         if cached_pack[0] is None:
@@ -103,6 +158,51 @@ def create_app(
             return retriever
         return create_retriever(active_pack)
 
+    def get_spend_tracker() -> SpendTracker | None:
+        if spend_tracker is not None:
+            return spend_tracker
+        return create_spend_tracker()
+
+    def _check_access_and_limits(
+        request: Request,
+        *,
+        max_bytes: int,
+    ) -> JSONResponse | None:
+        expected_key = engine_key if engine_key is not None else get_engine_shared_key()
+        require_key = fail_closed_auth if fail_closed_auth is not None else is_cloud_run()
+        provided_key = request.headers.get("x-engine-key")
+        if not verify_engine_key(provided_key, expected_key, fail_closed=require_key):
+            return _error_response(401, "Unauthorized.", "UNAUTHORIZED")
+
+        if content_length_exceeds(request, max_bytes):
+            return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
+
+        client_ip = extract_client_ip(request)
+        if not active_limiter.allow(client_ip):
+            logger.warning("Per-IP rate limit exceeded on %s", request.url.path)
+            return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
+
+        cap = (
+            daily_spend_cap_usd
+            if daily_spend_cap_usd is not None
+            else get_daily_spend_cap_usd()
+        )
+        tracker = get_spend_tracker()
+        if cap is not None and tracker is not None:
+            try:
+                if tracker.is_cap_reached(cap):
+                    logger.warning("Daily spending cap reached on %s", request.url.path)
+                    return _error_response(
+                        429,
+                        BUSY_MESSAGE,
+                        "DAILY_SPEND_CAP_REACHED",
+                        headers={"Retry-After": "3600"},
+                    )
+            except Exception:
+                logger.exception("Failed to read daily spend cap from database")
+
+        return None
+
     @application.exception_handler(RequestValidationError)
     async def handle_validation_error(
         _request: Request, _exc: RequestValidationError
@@ -115,16 +215,25 @@ def create_app(
 
     @application.exception_handler(Exception)
     async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error in engine API: %s", type(exc).__name__)
+        logger.error(
+            "Unhandled error in engine API",
+            extra={"event": "unhandled_error", "error_code": type(exc).__name__},
+        )
         return _error_response(500, UNAVAILABLE_MESSAGE, "INTERNAL_ERROR")
 
     @application.get("/healthz")
+    @application.get("/health")
     def healthz() -> dict[str, bool]:
-        """Return a simple liveness indicator."""
+        """Return a simple liveness indicator (intentionally open).
+
+        Exposes both ``/healthz`` (for local/Docker checks per SPEC.md §9) and
+        ``/health`` because Google Front End intercepts ``/healthz`` on ``*.run.app``.
+        """
         return {"ok": True}
 
     @application.post("/v1/scans")
     async def create_scan(
+        request: Request,
         file: Annotated[UploadFile | None, File()] = None,
         intake: Annotated[str | None, Form()] = None,
         state: Annotated[str | None, Form()] = None,
@@ -137,6 +246,10 @@ def create_app(
         language: Annotated[str, Form()] = "en",
     ) -> JSONResponse:
         """Accept a contract file plus intake fields and return the scan result JSON."""
+        blocked = _check_access_and_limits(request, max_bytes=MAX_SCAN_REQUEST_BYTES)
+        if blocked is not None:
+            return blocked
+
         if file is None:
             return _error_response(400, "No file was uploaded.", "MISSING_FILE")
 
@@ -156,7 +269,10 @@ def create_app(
             return _error_response(400, "Invalid intake fields.", "INVALID_INTAKE")
 
         file_bytes = await file.read()
+        if len(file_bytes) > MAX_SCAN_REQUEST_BYTES:
+            return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
 
+        t0 = time.perf_counter()
         try:
             active_pack = get_pack()
             active_llm = get_llm()
@@ -165,58 +281,199 @@ def create_app(
                 file_bytes, parsed_intake, active_pack, active_llm, retriever=active_retriever
             )
         except PackLoadError:
-            logger.exception("Pack configuration error during scan")
+            logger.error(
+                "Pack configuration error during scan",
+                extra={
+                    "event": "scan_error",
+                    "route": "/v1/scans",
+                    "error_code": "PACK_LOAD_ERROR",
+                },
+            )
             return _error_response(
                 500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
             )
         except PipelineError as exc:
+            logger.warning(
+                "Scan failed with pipeline error",
+                extra={
+                    "event": "scan_error",
+                    "route": "/v1/scans",
+                    "status_code": exc.http_status,
+                    "error_code": exc.code,
+                },
+            )
             return _error_response(exc.http_status, exc.user_message, exc.code)
         except LLMRateLimitError:
-            logger.warning("Scan rate limited by model provider")
+            logger.warning(
+                "Scan rate limited by model provider",
+                extra={"event": "scan_error", "route": "/v1/scans", "error_code": "RATE_LIMITED"},
+            )
             return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
         except LLMProviderError as exc:
             logger.error(
-                "Model provider failed during scan (status=%s): %s",
-                exc.status_code,
-                exc.detail or str(exc),
+                "Model provider failed during scan",
+                extra={
+                    "event": "scan_error",
+                    "route": "/v1/scans",
+                    "status_code": exc.status_code,
+                    "error_code": "PROVIDER_UNAVAILABLE",
+                },
             )
             return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+
+        duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        prompt_tokens = sum(t.prompt_tokens for t in run_result.traces)
+        completion_tokens = sum(t.completion_tokens for t in run_result.traces)
+        total_tokens = sum(t.total_tokens for t in run_result.traces)
+        model_calls = sum(t.model_calls for t in run_result.traces)
+        costs = [t.cost_usd for t in run_result.traces if t.cost_usd is not None]
+        total_cost = round(sum(costs), 8) if costs else 0.0
+        model_name = next((t.model for t in run_result.traces if t.model), None)
+
+        tracker = get_spend_tracker()
+        if tracker is not None:
+            try:
+                tracker.record_usage(
+                    route="/v1/scans",
+                    model=model_name,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    cost_usd=total_cost,
+                )
+            except Exception:
+                logger.error(
+                    "Failed to record scan spend in database",
+                    extra={"event": "spend_record_error", "route": "/v1/scans"},
+                )
+
+        logger.info(
+            "Scan completed",
+            extra={
+                "event": "scan_completed",
+                "route": "/v1/scans",
+                "status_code": 200,
+                "jurisdiction": parsed_intake.state,
+                "duration_ms": duration_ms,
+                "model": model_name or "none",
+                "model_calls": model_calls,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": total_tokens,
+                "cost_usd": total_cost,
+                "issue_count": len(run_result.result.potential_issues),
+                "outcome": "ok",
+            },
+        )
+        if is_cloud_run():
+            flush_tracing()
 
         payload: dict[str, Any] = run_result.result.model_dump(mode="json")
         return JSONResponse(status_code=200, content=payload)
 
     @application.post("/v1/ask")
-    def ask_question(body: AskRequest) -> JSONResponse:
+    async def ask_question(request: Request) -> JSONResponse:
         """Answer a state-law question strictly from retrieved rules and statute passages.
 
         The question text is never logged and never stored.
         """
+        blocked = _check_access_and_limits(request, max_bytes=MAX_ASK_REQUEST_BYTES)
+        if blocked is not None:
+            return blocked
+
+        raw_body = await request.body()
+        if len(raw_body) > MAX_ASK_REQUEST_BYTES:
+            return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
+
         try:
-            active_pack = get_pack()
-            active_llm = get_llm()
-            active_retriever = get_retriever(active_pack)
-            response = answer_question(body, active_pack, active_retriever, active_llm)
-        except PackLoadError:
-            logger.exception("Pack configuration error during ask")
-            return _error_response(
-                500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
-            )
-        except PipelineError as exc:
-            return _error_response(exc.http_status, exc.user_message, exc.code)
-        except LLMRateLimitError:
-            logger.warning("Ask request rate limited by model provider")
-            return _error_response(429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"})
-        except LLMProviderError as exc:
-            logger.error(
-                "Model provider failed during ask (status=%s): %s",
-                exc.status_code,
-                exc.detail or str(exc),
-            )
-            return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+            body = AskRequest.model_validate_json(raw_body)
+        except (ValueError, ValidationError):
+            return _error_response(400, "Invalid question payload.", "INVALID_REQUEST")
+
+        t0 = time.perf_counter()
+        tracer = get_tracer()
+        with tracer.start_as_current_span("pipeline.ask") as ask_span:
+            ask_span.set_attribute("jurisdiction", body.state)
+            ask_span.set_attribute("language", body.language)
+            try:
+                active_pack = get_pack()
+                active_llm = get_llm()
+                active_retriever = get_retriever(active_pack)
+                response = answer_question(body, active_pack, active_retriever, active_llm)
+            except PackLoadError:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", "PACK_LOAD_ERROR")
+                ask_span.set_status(Status(StatusCode.ERROR, "PACK_LOAD_ERROR"))
+                logger.error(
+                    "Pack configuration error during ask",
+                    extra={
+                        "event": "ask_error",
+                        "route": "/v1/ask",
+                        "error_code": "PACK_LOAD_ERROR",
+                    },
+                )
+                return _error_response(
+                    500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
+                )
+            except PipelineError as exc:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", exc.code)
+                ask_span.set_status(Status(StatusCode.ERROR, exc.code))
+                return _error_response(exc.http_status, exc.user_message, exc.code)
+            except LLMRateLimitError:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", "RATE_LIMITED")
+                ask_span.set_status(Status(StatusCode.ERROR, "RATE_LIMITED"))
+                logger.warning(
+                    "Ask request rate limited by model provider",
+                    extra={"event": "ask_error", "route": "/v1/ask", "error_code": "RATE_LIMITED"},
+                )
+                return _error_response(
+                    429, BUSY_MESSAGE, "RATE_LIMITED", headers={"Retry-After": "60"}
+                )
+            except LLMProviderError as exc:
+                ask_span.set_attribute("outcome", "error")
+                ask_span.set_attribute("error_code", "PROVIDER_UNAVAILABLE")
+                ask_span.set_status(Status(StatusCode.ERROR, "PROVIDER_UNAVAILABLE"))
+                logger.error(
+                    "Model provider failed during ask",
+                    extra={
+                        "event": "ask_error",
+                        "route": "/v1/ask",
+                        "status_code": exc.status_code,
+                        "error_code": "PROVIDER_UNAVAILABLE",
+                    },
+                )
+                return _error_response(502, UNAVAILABLE_MESSAGE, "PROVIDER_UNAVAILABLE")
+
+            duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            ask_span.set_attribute("duration_ms", duration_ms)
+            ask_span.set_attribute("outcome", "ok")
+            ask_span.set_attribute("answered", response.answered)
+            ask_span.set_attribute("citation_count", len(response.citations))
+
+        logger.info(
+            "Ask completed",
+            extra={
+                "event": "ask_completed",
+                "route": "/v1/ask",
+                "status_code": 200,
+                "jurisdiction": body.state,
+                "duration_ms": duration_ms,
+                "answered": response.answered,
+                "citation_count": len(response.citations),
+                "outcome": "ok",
+            },
+        )
+        if is_cloud_run():
+            flush_tracing()
 
         return JSONResponse(status_code=200, content=response.model_dump(mode="json"))
 
     return application
 
+
+configure_logging()
+if "pytest" not in sys.modules and "PYTEST_CURRENT_TEST" not in os.environ:
+    configure_tracing()
 
 app = create_app()

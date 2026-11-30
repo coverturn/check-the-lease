@@ -15,10 +15,15 @@ class ScoringThresholds(BaseModel):
     confidence_high_min: float = Field(ge=0.0, le=1.0)
     confidence_medium_min: float = Field(ge=0.0, le=1.0)
     low_confidence_escalate_below: float = Field(ge=0.0, le=1.0)
-    base_confidence: float = Field(ge=0.0, le=1.0)
-    retrieval_weight: float = Field(ge=0.0, le=1.0)
-    citation_bonus: float = Field(ge=0.0, le=1.0)
-    quote_bonus: float = Field(ge=0.0, le=1.0)
+    # Confidence is the sum of three pieces of evidence, each weighted here. With no
+    # matched rule and no verification it is zero, so "low" is reachable.
+    rule_match_weight: float = Field(default=0.3, ge=0.0, le=1.0)
+    retrieval_weight: float = Field(default=0.3, ge=0.0, le=1.0)
+    verified_weight: float = Field(default=0.4, ge=0.0, le=1.0)
+    # Kept so packs written for the first scoring formula still load. No longer used.
+    base_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    citation_bonus: float | None = Field(default=None, ge=0.0, le=1.0)
+    quote_bonus: float | None = Field(default=None, ge=0.0, le=1.0)
     severity_high_min: float = Field(ge=0.0, le=1.0)
     severity_medium_min: float = Field(ge=0.0, le=1.0)
     min_document_chars: int = Field(ge=1)

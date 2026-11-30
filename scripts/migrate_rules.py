@@ -65,10 +65,9 @@ DEFAULT_SCORING: dict[str, float | int] = {
     "confidence_high_min": 0.8,
     "confidence_medium_min": 0.5,
     "low_confidence_escalate_below": 0.5,
-    "base_confidence": 0.5,
-    "retrieval_weight": 0.2,
-    "citation_bonus": 0.15,
-    "quote_bonus": 0.15,
+    "rule_match_weight": 0.3,
+    "retrieval_weight": 0.3,
+    "verified_weight": 0.4,
     "severity_high_min": 0.75,
     "severity_medium_min": 0.4,
     "min_document_chars": 200,
@@ -249,6 +248,66 @@ def _sync_prompts(sample_dir: Path, full_dir: Path) -> None:
         shutil.copy2(md_file, dst_prompts / md_file.name)
 
 
+REQUIRED_CORRECTION_FIELDS = ("field", "old_value", "new_value", "reason", "evidence", "date")
+
+
+def load_corrections(corrections_path: Path) -> dict[str, list[dict[str, Any]]]:
+    """Load and validate packs/corrections.yaml keyed by rule ID."""
+    if not corrections_path.is_file():
+        return {}
+    raw = yaml.safe_load(corrections_path.read_text(encoding="utf-8"))
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict) or not isinstance(raw.get("corrections"), dict):
+        raise ValueError(f"Invalid corrections file format in {corrections_path}")
+
+    corrections: dict[str, list[dict[str, Any]]] = {}
+    for rule_id, entries in raw["corrections"].items():
+        if not isinstance(entries, list) or not entries:
+            raise ValueError(f"Corrections for '{rule_id}' must be a non-empty list")
+        for idx, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                raise ValueError(f"Correction {rule_id}[{idx}] must be a mapping")
+            missing = [k for k in REQUIRED_CORRECTION_FIELDS if not entry.get(k)]
+            if missing:
+                raise ValueError(
+                    f"Correction {rule_id}[{idx}] missing required fields: {missing}"
+                )
+        corrections[str(rule_id)] = entries
+    return corrections
+
+
+def apply_corrections(
+    rules_by_code: dict[str, list[dict[str, Any]]],
+    corrections: dict[str, list[dict[str, Any]]],
+) -> int:
+    """Apply corrections in place, failing loudly if a rule ID or old_value does not match."""
+    rules_by_id: dict[str, dict[str, Any]] = {
+        str(rule["id"]): rule
+        for rules in rules_by_code.values()
+        for rule in rules
+    }
+    applied = 0
+    for rule_id, entries in corrections.items():
+        if rule_id not in rules_by_id:
+            raise ValueError(f"Correction references unknown rule ID '{rule_id}'")
+        rule = rules_by_id[rule_id]
+        for entry in entries:
+            field = str(entry["field"])
+            if field not in rule:
+                raise ValueError(f"Correction for '{rule_id}' references unknown field '{field}'")
+            actual = rule[field]
+            expected_old = entry["old_value"]
+            if actual != expected_old:
+                raise ValueError(
+                    f"Correction mismatch for {rule_id}.{field}: "
+                    f"expected old_value={expected_old!r}, found {actual!r}"
+                )
+            rule[field] = entry["new_value"]
+            applied += 1
+    return applied
+
+
 def _load_existing_statute_refs(sample_dir: Path) -> dict[str, list[str]]:
     """Preserve any statute_refs already collected on sample rules."""
     rules_dir = sample_dir / "rules"
@@ -271,6 +330,7 @@ def migrate(
     full_dir: Path = REPO_ROOT / "packs" / "full",
     sample_dir: Path = REPO_ROOT / "packs" / "sample",
     review_csv: Path = REPO_ROOT / "review" / "clause-types.csv",
+    corrections_path: Path = REPO_ROOT / "packs" / "corrections.yaml",
     llm: LLMClient | None = None,
     batch_size: int = 1,
 ) -> tuple[int, int, int]:
@@ -349,6 +409,10 @@ def migrate(
 
         rules_by_code[code] = migrated_rules
         programs_by_code[code] = list(entry.get("programs", []))
+
+    corrections = load_corrections(corrections_path)
+    if corrections:
+        apply_corrections(rules_by_code, corrections)
 
     # Write full pack (all jurisdictions).
     write_yaml(full_dir / "pack.yaml", build_manifest(jurisdictions))

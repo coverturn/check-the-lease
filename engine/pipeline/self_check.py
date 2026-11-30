@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+from opentelemetry import context as otel_context
 from pydantic import BaseModel
 
 from engine.llm.base import LLMClient, LLMResponse, Message
@@ -14,12 +15,14 @@ from engine.pipeline.citations import (
     known_citations_from_rules,
     quote_appears_in_lease,
 )
+from engine.pipeline.errors import StepValidationError
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Clause, Document, Finding, Plan
+from engine.tracing.otel import run_in_otel_context
 
 DEFAULT_MAX_CONCURRENCY = 4
 
@@ -38,13 +41,9 @@ def _matched_rule_summary(finding: Finding) -> str:
             if item.rule.id == finding.rule_id:
                 cite = f" ({item.rule.citation})" if item.rule.citation else ""
                 return f"[{item.rule.id}] {item.rule.text}{cite}"
-    if finding.citation:
-        return f"Cited rule: {finding.citation}"
-    if finding.retrieved_rules:
-        first = finding.retrieved_rules[0].rule
-        cite = f" ({first.citation})" if first.citation else ""
-        return f"[{first.id}] {first.text}{cite}"
-    return "No specific statutory rule cited."
+    # No arbitrary fallback: an unmatched finding is checked against no rule, not
+    # against whichever rule happened to be retrieved first.
+    return "No specific rule was matched to this flag."
 
 
 def _verify_one_candidate(
@@ -68,9 +67,16 @@ def _verify_one_candidate(
         Message(role="system", content=system_prompt),
         Message(role="user", content=user_content),
     ]
-    parsed, responses = call_structured_llm(
-        llm, messages, _SelfCheckLLMOutput, step_name="self_check"
-    )
+    try:
+        parsed, responses = call_structured_llm(
+            llm, messages, _SelfCheckLLMOutput, step_name="self_check"
+        )
+    except StepValidationError:
+        # The checker gave unusable output twice. Keep the finding, marked unverified,
+        # so it is scored lower and sent for review. Dropping it would hide a possible
+        # issue, and failing the whole scan would waste every call already paid for.
+        # Provider and rate-limit errors are not caught: those affect the whole scan.
+        return candidate.model_copy(update={"verified": False}), []
     if parsed.supported:
         return candidate.model_copy(update={"verified": True}), responses
     return None, responses
@@ -88,8 +94,9 @@ def self_check_findings(
 ) -> tuple[list[Finding], list[LLMResponse]]:
     """Verify citations and quotes in code, then run bounded-concurrent LLM verification.
 
-    Drops any finding whose quote cannot be verified in the document or that
-    fails the second model pass, preserving exact input order.
+    Drops any finding whose quote cannot be verified in the document or that the
+    second model pass rejects, preserving exact input order. A finding the checker
+    could not judge is kept and marked unverified.
     """
     system_prompt = with_data_fence_instruction(pack.prompt_for("self_check"))
     jurisdiction_known = known_citations(plan.jurisdiction, pack)
@@ -147,8 +154,12 @@ def self_check_findings(
         ordered_outputs = [verify(candidate) for candidate in candidates]
     else:
         workers = min(max_concurrency, len(candidates))
+        parent_ctx = otel_context.get_current()
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(verify, candidate) for candidate in candidates]
+            futures = [
+                pool.submit(run_in_otel_context, parent_ctx, verify, candidate)
+                for candidate in candidates
+            ]
             ordered_outputs = [future.result() for future in futures]
 
     verified_findings: list[Finding] = []

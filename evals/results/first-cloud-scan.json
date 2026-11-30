@@ -1,0 +1,56 @@
+{
+  "recorded_at": "2026-11-30T17:43:23.541044+00:00",
+  "environment": "gcp-cloud-run",
+  "region": "us-central1",
+  "service": "ctl-engine",
+  "revision": "ctl-engine-00004-lpg",
+  "service_url": "https://ctl-engine-du47bvyxna-uc.a.run.app",
+  "input_file": "frontend/public/sample-lease.pdf",
+  "jurisdiction": "CA",
+  "smoke_checks": {
+    "health_endpoint": "/health",
+    "health_status": 200,
+    "healthz_note": "Google Front End intercepts /healthz on *.run.app; /health returns 200 ok.",
+    "unauthenticated_status": 401,
+    "unauthenticated_code": "UNAUTHORIZED",
+    "authenticated_scan_status": 200
+  },
+  "timing": {
+    "client_wall_ms": 24051.92,
+    "engine_duration_ms": 23280.96
+  },
+  "usage": {
+    "model": "openai/gpt-oss-120b",
+    "model_calls": 20,
+    "prompt_tokens": 28095,
+    "completion_tokens": 9624,
+    "total_tokens": 37719,
+    "cost_usd": 0.00998865
+  },
+  "result_counts": {
+    "potential_issues": 5,
+    "outcome": "ok"
+  },
+  "cloud_trace": {
+    "trace_id": "032a2966cc57fe3b30bb08d860731db3",
+    "span_count": 32,
+    "llm_call_span_count": 20,
+    "span_names": [
+      "POST /v1/scans",
+      "fastapi.dependencies",
+      "fastapi.endpoint",
+      "llm.call",
+      "pipeline.scan",
+      "pipeline.step.analyse",
+      "pipeline.step.escalate",
+      "pipeline.step.extract",
+      "pipeline.step.ingest",
+      "pipeline.step.output",
+      "pipeline.step.plan",
+      "pipeline.step.score",
+      "pipeline.step.self_check"
+    ],
+    "document_text_found_in_trace": false,
+    "document_text_found_in_logs": false
+  }
+}

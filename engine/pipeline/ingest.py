@@ -2,7 +2,8 @@
 
 Detects file format strictly from content magic bytes rather than filename.
 Rejects files over 25 MB, scanned/image PDFs without extractable text, and
-unsupported binary formats. Never silently truncates long documents.
+unsupported binary formats. Never silently truncates long documents: a document
+over the page or length limit is refused with a clear message.
 """
 
 from __future__ import annotations
@@ -18,6 +19,15 @@ from engine.pipeline.errors import IngestError
 from engine.pipeline.models import Document
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
+# Hard limits on how much work one upload can cause (audit finding 1).
+# A long residential lease is 30 to 60 pages. These caps leave generous headroom
+# and bound the number of Extract model calls at MAX_DOCUMENT_CHARS / section size.
+MAX_PDF_PAGES = 100
+MAX_DOCUMENT_CHARS = 300_000
+# A .docx is a zip. Its declared uncompressed size is checked before it is opened,
+# so a small file that inflates to tens of megabytes is refused without unpacking it.
+MAX_DOCX_UNCOMPRESSED_BYTES = 30 * 1024 * 1024
+MAX_DOCX_MEMBERS = 2_000
 MIN_PDF_TEXT_CHARS = 50
 MIN_DOCX_TEXT_CHARS = 20
 MIN_PLAIN_TEXT_CHARS = 20
@@ -102,11 +112,55 @@ def _is_docx_zip(file_bytes: bytes) -> bool:
         return False
 
 
+def _check_length(text: str) -> None:
+    """Refuse a document longer than the cap with a clear message. Never cut it silently."""
+    if len(text) > MAX_DOCUMENT_CHARS:
+        raise IngestError(
+            "This document is too long to check in one go. The limit is about "
+            f"{MAX_PDF_PAGES} pages. Please upload the lease on its own, without "
+            "attachments or appendices.",
+            code="DOCUMENT_TOO_LONG",
+        )
+
+
+def _check_docx_archive(file_bytes: bytes) -> None:
+    """Refuse a .docx whose declared contents are too large, before unpacking anything."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
+            members = archive.infolist()
+    except zipfile.BadZipFile as exc:
+        raise IngestError(
+            "This Word (.docx) file could not be read. Please upload a valid document.",
+            code="UNREADABLE_DOCX",
+        ) from exc
+    total = sum(member.file_size for member in members)
+    if len(members) > MAX_DOCX_MEMBERS or total > MAX_DOCX_UNCOMPRESSED_BYTES:
+        raise IngestError(
+            "This Word (.docx) file is too large to check. Please upload the lease on "
+            "its own, without embedded images or attachments.",
+            code="ARCHIVE_TOO_LARGE",
+        )
+
+
 def _ingest_pdf(file_bytes: bytes) -> Document:
     """Extract text from a PDF byte stream using pypdf."""
     try:
         reader = pypdf.PdfReader(io.BytesIO(file_bytes))
         page_count = max(len(reader.pages), 1)
+    except Exception as exc:
+        raise IngestError(
+            "This PDF file could not be read. Please check that it is not damaged or encrypted.",
+            code="UNREADABLE_PDF",
+        ) from exc
+
+    if page_count > MAX_PDF_PAGES:
+        raise IngestError(
+            f"This PDF has {page_count} pages. The limit is {MAX_PDF_PAGES}. Please upload "
+            "the lease on its own, without attachments or appendices.",
+            code="DOCUMENT_TOO_LONG",
+        )
+
+    try:
         page_texts = [(page.extract_text() or "") for page in reader.pages]
     except Exception as exc:
         raise IngestError(
@@ -115,10 +169,11 @@ def _ingest_pdf(file_bytes: bytes) -> Document:
         ) from exc
 
     text = _normalise_paragraphs("\n\n".join(page_texts))
+    _check_length(text)
     if len(text) < MIN_PDF_TEXT_CHARS:
         raise IngestError(
             "This looks like a scan: almost no readable text was found in the PDF. "
-            "Text recognition is not enabled yet — please upload a text-based PDF, "
+            "Text recognition is not enabled yet. Please upload a text-based PDF, "
             "Word (.docx), or plain text file.",
             code="SCANNED_PDF",
         )
@@ -135,6 +190,7 @@ def _ingest_pdf(file_bytes: bytes) -> Document:
 
 def _ingest_docx(file_bytes: bytes) -> Document:
     """Extract paragraph and table text from a Word .docx file."""
+    _check_docx_archive(file_bytes)
     try:
         word_doc = docx.Document(io.BytesIO(file_bytes))
     except Exception as exc:
@@ -154,6 +210,7 @@ def _ingest_docx(file_bytes: bytes) -> Document:
                 parts.append(" | ".join(cells))
 
     text = _normalise_paragraphs("\n\n".join(parts))
+    _check_length(text)
     if len(text) < MIN_DOCX_TEXT_CHARS:
         raise IngestError(
             "This Word document does not contain enough readable text to analyse.",
@@ -195,6 +252,7 @@ def _ingest_plain_text(file_bytes: bytes) -> Document:
     text = _normalise_paragraphs(decoded)
     if not text:
         raise IngestError("The uploaded file is empty.", code="EMPTY_FILE")
+    _check_length(text)
 
     printable = sum(1 for ch in text if ch.isprintable() or ch in "\n\t")
     if (printable / len(text)) < 0.9:

@@ -1,0 +1,16 @@
+# Audited rule corrections applied by scripts/migrate_rules.py after loading
+# worker/data/state-previews.json (which is never edited by hand).
+# Every correction asserts old_value before applying new_value.
+
+corrections:
+  us-lease.CA.006:
+    - field: citation
+      old_value: "Cal. Civ. Code § 1940.5(g)"
+      new_value: "Cal. Civ. Code § 1950.5"
+      reason: >-
+        Cal. Civ. Code § 1940.5 concerns waterbeds; the July 2024 residential
+        security deposit limit (AB 12) is codified in Cal. Civ. Code § 1950.5.
+      evidence: >-
+        Official statute texts in packs/sample/statutes/CA/civ-1940.5.md and
+        packs/sample/statutes/CA/civ-1950.5.md.
+      date: "2026-11-30"
