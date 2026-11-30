@@ -19,6 +19,7 @@ from engine.pipeline.errors import StepValidationError
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Clause, Document, Finding, Plan
@@ -54,17 +55,28 @@ def _verify_one_candidate(
     llm: LLMClient,
 ) -> tuple[Finding | None, list[LLMResponse]]:
     """Run the second model pass for a single code-verified candidate finding."""
+    fence = new_document_fence()
+    fenced_system = with_data_fence_instruction(system_prompt, fence=fence)
     quote = candidate.original_quote or ""
-    user_content = (
-        f"Question: Does the quoted text support this flag under this rule?\n\n"
+    flag_block = (
         f"Flag title: {candidate.title}\n"
         f"Flag explanation: {candidate.explanation}\n"
+        f"Quoted text from document:\n{quote}"
+    )
+    fenced_terms = (
+        f"\nOther extracted document terms (for cross-clause arithmetic such as deposit vs "
+        f"monthly rent):\n{fence_document(terms_block, fence=fence)}\n"
+        if terms_block
+        else ""
+    )
+    user_content = (
+        f"Question: Does the quoted text support this flag under this rule?\n\n"
         f"Rule: {_matched_rule_summary(candidate)}\n"
-        f"{terms_block}\n"
-        f"Quoted text from document:\n{fence_document(quote)}"
+        f"{fenced_terms}\n"
+        f"Derived flag and quoted text:\n{fence_document(flag_block, fence=fence)}"
     )
     messages = [
-        Message(role="system", content=system_prompt),
+        Message(role="system", content=fenced_system),
         Message(role="user", content=user_content),
     ]
     try:
@@ -98,16 +110,12 @@ def self_check_findings(
     second model pass rejects, preserving exact input order. A finding the checker
     could not judge is kept and marked unverified.
     """
-    system_prompt = with_data_fence_instruction(pack.prompt_for("self_check"))
+    system_prompt = pack.prompt_for("self_check")
     jurisdiction_known = known_citations(plan.jurisdiction, pack)
 
     terms_block = ""
     if clauses:
-        terms_lines = "\n".join(f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses)
-        terms_block = (
-            f"\nOther extracted document terms (for cross-clause arithmetic such as deposit vs "
-            f"monthly rent):\n{fence_document(terms_lines)}\n"
-        )
+        terms_block = "\n".join(f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses)
 
     # 1 & 2. Fast deterministic code checks first, preserving exact order.
     candidates: list[Finding] = []

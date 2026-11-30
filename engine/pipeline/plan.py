@@ -11,6 +11,7 @@ from engine.packs.schema import Pack
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Document, Intake, Plan
@@ -70,15 +71,16 @@ def plan_scan(
     llm: LLMClient,
 ) -> tuple[Plan, list[LLMResponse]]:
     """Run one small model call to check contract type, jurisdiction, and clause plan."""
-    system_prompt = with_data_fence_instruction(pack.prompt_for("plan"))
+    fence = new_document_fence()
+    system_prompt = with_data_fence_instruction(pack.prompt_for("plan"), fence=fence)
     allowed_types = ", ".join(pack.config.clause_types)
     preview = _build_plan_preview(document)
 
     user_content = (
         f"Expected contract type: {pack.config.contract_type}\n"
-        f"User-selected jurisdiction: {intake.state}\n"
+        f"User-selected jurisdiction:\n{fence_document(intake.state, fence=fence)}\n"
         f"Allowed clause types: {allowed_types}\n\n"
-        f"Document text:\n{fence_document(preview)}"
+        f"Document text:\n{fence_document(preview, fence=fence)}"
     )
 
     messages = [

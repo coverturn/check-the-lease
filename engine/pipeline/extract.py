@@ -11,6 +11,7 @@ from engine.pipeline.limits import get_document_limits
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Clause, Document, Plan
@@ -47,7 +48,7 @@ def extract_clauses(
     llm: LLMClient,
 ) -> tuple[list[Clause], list[LLMResponse]]:
     """Extract clauses across every section of the document with verbatim quotes."""
-    system_prompt = with_data_fence_instruction(pack.prompt_for("extract"))
+    base_system_prompt = pack.prompt_for("extract")
     allowed_types = set(pack.config.clause_types)
     fallback_type = "other" if "other" in allowed_types else pack.config.clause_types[-1]
     target_types = ", ".join(plan.clause_types or pack.config.clause_types)
@@ -66,13 +67,15 @@ def extract_clauses(
     seen_quotes: set[tuple[str, str]] = set()
 
     for idx, section in enumerate(sections, start=1):
+        fence = new_document_fence()
+        system_prompt = with_data_fence_instruction(base_system_prompt, fence=fence)
         section_header = (
             f"Section {idx} of {len(sections)}:\n" if len(sections) > 1 else ""
         )
         user_content = (
             f"Contract type: {pack.config.contract_type}\n"
             f"Target clause types: {target_types}\n"
-            f"{section_header}{fence_document(section)}"
+            f"{section_header}{fence_document(section, fence=fence)}"
         )
         messages = [
             Message(role="system", content=system_prompt),

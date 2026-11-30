@@ -12,6 +12,7 @@ from engine.packs.schema import Pack
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Clause, Finding, Intake, Plan, RetrievedRule
@@ -70,23 +71,29 @@ def _analyse_one_clause(
     retrieved = retriever.retrieve(clause, plan.jurisdiction)
     allowed_rule_ids = {item.rule.id for item in retrieved}
 
+    fence = new_document_fence()
+    fenced_system = with_data_fence_instruction(system_prompt, fence=fence)
+    clause_fields = (
+        f"Clause label: {clause.label}\n"
+        f"Extracted value: {clause.value}\n"
+        f"Clause quote:\n{clause.original_quote}"
+    )
+
     user_content = (
-        f"Jurisdiction: {jurisdiction_display}\n"
+        f"Jurisdiction:\n{fence_document(jurisdiction_display, fence=fence)}\n"
         f"Perspective: {intake.perspective}\n"
         f"Stage: {intake.stage}\n"
-        f"Clause type: {clause.clause_type}\n"
-        f"Clause label: {clause.label}\n"
-        f"Extracted value: {clause.value}\n\n"
+        f"Clause type: {clause.clause_type}\n\n"
         f"OTHER EXTRACTED TERMS IN THIS DOCUMENT (for cross-clause context such as "
         f"comparing a deposit amount against monthly rent):\n"
-        f"{fence_document(all_terms_summary)}\n\n"
+        f"{fence_document(all_terms_summary, fence=fence)}\n\n"
         f"RETRIEVED RULES (cite ONLY from this list):\n"
         f"{_format_retrieved_rules(retrieved)}\n\n"
-        f"Clause quote:\n{fence_document(clause.original_quote)}"
+        f"Clause details and quote:\n{fence_document(clause_fields, fence=fence)}"
     )
 
     messages = [
-        Message(role="system", content=system_prompt),
+        Message(role="system", content=fenced_system),
         Message(role="user", content=user_content),
     ]
     parsed, responses = call_structured_llm(
@@ -142,7 +149,7 @@ def analyse_clauses(
     if not clauses:
         return [], []
 
-    system_prompt = with_data_fence_instruction(pack.prompt_for("analyse"))
+    system_prompt = pack.prompt_for("analyse")
     jurisdiction_display = (
         pack.jurisdiction_name(plan.jurisdiction)
         if plan.jurisdiction

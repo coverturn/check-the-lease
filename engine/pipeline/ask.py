@@ -14,8 +14,10 @@ from engine.llm.base import LLMClient, Message
 from engine.packs.schema import Pack
 from engine.pipeline.citations import is_known_citation, known_citations_from_rules
 from engine.pipeline.llm_helpers import (
+    DocumentFence,
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Language, RetrievedRule, StatutePassage
@@ -123,7 +125,9 @@ def _format_retrieved_context(
     return "\n".join(lines)
 
 
-def _format_scan_summary(scan_result: dict[str, Any] | None) -> str:
+def _format_scan_summary(
+    scan_result: dict[str, Any] | None, *, fence: DocumentFence | None = None
+) -> str:
     """Summarise an optional prior scan result without raw document dumps."""
     if not scan_result:
         return ""
@@ -151,7 +155,7 @@ def _format_scan_summary(scan_result: dict[str, Any] | None) -> str:
             parts.append(f"Flagged issues:\n{issue_lines}")
     if not parts:
         return ""
-    return f"\n\nPRIOR SCAN CONTEXT:\n{fence_document('\n'.join(parts))}"
+    return f"\n\nPRIOR SCAN CONTEXT:\n{fence_document('\n'.join(parts), fence=fence)}"
 
 
 def answer_question(
@@ -173,7 +177,8 @@ def answer_question(
             disclaimer=disclaimer,
         )
 
-    system_prompt = with_data_fence_instruction(pack.prompt_for("ask"))
+    fence = new_document_fence()
+    system_prompt = with_data_fence_instruction(pack.prompt_for("ask"), fence=fence)
     jurisdiction_display = pack.jurisdiction_name(code) if code else request.state
     language_note = (
         "OUTPUT LANGUAGE: Spanish (es)."
@@ -182,11 +187,11 @@ def answer_question(
     )
 
     user_content = (
-        f"Jurisdiction: {jurisdiction_display}\n"
+        f"Jurisdiction:\n{fence_document(jurisdiction_display, fence=fence)}\n"
         f"{language_note}\n\n"
         f"{_format_retrieved_context(rules, passages)}"
-        f"{_format_scan_summary(request.scan_result)}\n\n"
-        f"User question:\n{fence_document(request.question)}"
+        f"{_format_scan_summary(request.scan_result, fence=fence)}\n\n"
+        f"User question:\n{fence_document(request.question, fence=fence)}"
     )
 
     messages = [
