@@ -92,51 +92,34 @@ fi
 
 # 6. Create or update the PostgreSQL user via Cloud SQL Admin REST API (password via stdin pipe only).
 echo "Ensuring Cloud SQL user ${DB_USER} exists with Secret Manager password..."
-"${GCLOUD}" secrets versions access latest \
+ACCESS_TOKEN="$("${GCLOUD}" auth print-access-token)"
+USERS_URL="https://sqladmin.googleapis.com/v1/projects/${PROJECT_ID}/instances/${INSTANCE_NAME}/users"
+
+if "${GCLOUD}" sql users list \
+  --instance="${INSTANCE_NAME}" \
+  --project="${PROJECT_ID}" \
+  --format="value(name)" | grep -qx "${DB_USER}"; then
+  METHOD="PUT"
+  TARGET_URL="${USERS_URL}?name=${DB_USER}"
+else
+  METHOD="POST"
+  TARGET_URL="${USERS_URL}"
+fi
+
+OP_JSON="$("${GCLOUD}" secrets versions access latest \
   --secret=db-password \
   --project="${PROJECT_ID}" \
-| python3 -c '
-import json
-import subprocess
-import sys
-import time
-import urllib.error
-import urllib.request
+  | python3 -c 'import json, sys; print(json.dumps({"name": sys.argv[1], "password": sys.stdin.read().strip()}))' "${DB_USER}" \
+  | curl -sSf -X "${METHOD}" \
+      -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+      -H "Content-Type: application/json" \
+      --data-binary @- \
+      "${TARGET_URL}")"
 
-gcloud, project, instance, db_user = sys.argv[1:5]
-password = sys.stdin.read().strip()
-token = subprocess.check_output([gcloud, "auth", "print-access-token"], text=True).strip()
-
-base = f"https://sqladmin.googleapis.com/v1/projects/{project}/instances/{instance}/users"
-headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-
-req = urllib.request.Request(base, headers={"Authorization": f"Bearer {token}"})
-with urllib.request.urlopen(req, timeout=30) as resp:
-    users = json.loads(resp.read().decode("utf-8")).get("items", [])
-
-exists = any(u.get("name") == db_user for u in users)
-payload = json.dumps({"name": db_user, "password": password}).encode("utf-8")
-
-if exists:
-    url = f"{base}?name={db_user}"
-    method = "PUT"
-else:
-    url = base
-    method = "POST"
-
-write_req = urllib.request.Request(url, data=payload, headers=headers, method=method)
-with urllib.request.urlopen(write_req, timeout=30) as resp:
-    op = json.loads(resp.read().decode("utf-8"))
-
-op_name = op.get("name")
-if op_name:
-    op_url = f"https://sqladmin.googleapis.com/v1/projects/{project}/operations/{op_name}"
-    for _ in range(60):
-        poll = urllib.request.Request(op_url, headers={"Authorization": f"Bearer {token}"})
-        with urllib.request.urlopen(poll, timeout=30) as resp:
-            status = json.loads(resp.read().decode("utf-8")).get("status")
-        if status == "DONE":
-            break
-        time.sleep(2)
-print(f"Cloud SQL user {db_user} synchronized ({method}).")
-' "${GCLOUD}" "${PROJECT_ID}" "${INSTANCE_NAME}" "${DB_USER}"
+OP_NAME="$(printf '%s' "${OP_JSON}" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("name", ""))')"
+if [[ -n "${OP_NAME}" ]]; then
+  "${GCLOUD}" sql operations wait "${OP_NAME}" \
+    --project="${PROJECT_ID}" \
+    --timeout=180 >/dev/null
+fi
+echo "Cloud SQL user ${DB_USER} synchronized (${METHOD})."
