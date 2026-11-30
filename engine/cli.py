@@ -8,6 +8,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from engine.db import run_migrations
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import Pack, PackLoadError, load_pack
 from engine.pipeline import Intake, PipelineError, run_pipeline
@@ -60,6 +61,15 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Override PACK_PATH environment variable.",
     )
+
+    db_parser = subparsers.add_parser("db", help="Manage the local PostgreSQL+pgvector database.")
+    db_subparsers = db_parser.add_subparsers(dest="db_command", required=True)
+    migrate_parser = db_subparsers.add_parser("migrate", help="Apply pending SQL migrations.")
+    migrate_parser.add_argument(
+        "--database-url",
+        default=None,
+        help="Override DATABASE_URL environment variable.",
+    )
     return parser
 
 
@@ -72,6 +82,21 @@ def run_cli(
     """Execute the CLI and return a process exit code."""
     parser = _build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if args.command == "db":
+        if args.db_command == "migrate":
+            try:
+                applied = run_migrations(args.database_url)
+            except Exception as exc:
+                print(f"Error: database migration failed ({type(exc).__name__}).", file=sys.stderr)
+                return 1
+            if applied:
+                print(f"Applied migrations: {', '.join(applied)}")
+            else:
+                print("Database is already up to date.")
+            return 0
+        parser.print_help()
+        return 2
 
     if args.command != "scan":
         parser.print_help()
