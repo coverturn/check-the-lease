@@ -20,6 +20,25 @@ full pack (527 rules, 56 jurisdictions, 526 cited) exists locally in
 - Same cost limits as stage 4. No new cloud resources. Stop on any price
   prompt. Never open, print or copy `.env`. Never push. Do not run wrangler.
 
+## Reviewer finding to act on first (30 November, 20:15)
+
+196 of the 527 rules are word-for-word identical across five or more
+jurisdictions. Sixteen template sentences account for them. Examples: "If the
+landlord fails to make major repairs, the tenant may withhold rent or repair
+and deduct the cost under state law" appears in 28 jurisdictions; a generic
+"specific written disclosures" sentence appears in 47; "either party must give
+30 days' notice" in 21. These were generated from a template, not read from
+each state's law, and some are very likely wrong for some states.
+
+So, in the verification pass (step 3):
+- Do the template rules first. They are the highest risk.
+- A template rule is `verified` only when that state's own statute text
+  supports it with a verbatim quote. The same sentence being true in another
+  state proves nothing.
+- Add `template: true` to these rules in the pack so reports can count them.
+- Report, per template sentence: jurisdictions where it was supported,
+  contradicted, or could not be checked.
+
 ## 1. Verification status on every rule
 
 Add `verification` to the rule schema: `status` (`verified`, `unverified`,

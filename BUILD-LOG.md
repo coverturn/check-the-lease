@@ -150,6 +150,12 @@
 - Owner then asked for every state, not only California. Queued as `prompts/day-9-all-states.md`: a verification status on every rule, statute text for all 56 jurisdictions, an agent pass that checks each rule against its statute with a verbatim quote, and unchecked rules labelled as unchecked.
 - Second usage limit reached at about 17:50, resetting at 19:45.
 
+**Evening (30 November, 18:00 to 20:15)**
+- With Neon paused on the usage limit, the reviewer hardened the HTTP layer on `v2-hardening`: scans run off the event loop with a slot limit, the rate-limit address cannot be faked, limiter memory is bounded, scans have their own limit, the spend cap fails closed when deployed, and bodies are counted as they arrive. 140 tests.
+- Two of the reviewer's own new tests passed on the old code, so they proved nothing. The in-process test client gives each request its own event loop and cannot show one request blocking another. The blocking test was rewritten to run a real server and then failed on the old code as it should.
+- Plain-language versions of all 527 rules written by Neon, in English and Spanish, region by region. The reviewer compared every number in every plain rule against its original by script: 527 compared, none changed.
+- That same script exposed the data: 196 of the 527 rules are identical sentences repeated across five or more jurisdictions, from sixteen templates. One repair-and-deduct sentence appears in 28. The rule set is partly generated, not read from each state's law. Every unchecked state page now says so, and the verification pass will take the template rules first.
+
 ## Case study notes (kept up to date for chat 3)
 
 **How it was built**
@@ -181,6 +187,7 @@
 
 **Numbers so far**
 - 527 rules, 56 jurisdictions. Statute text collected and checked for 1 jurisdiction. 2 wrong rules found in its 11.
+- 196 of the 527 rules are template sentences repeated across five or more jurisdictions.
 - First live scan: 22 calls, 37 seconds. After concurrency: 13 calls, about 20 seconds.
 - First eval, draft labels: recall 0.91, precision 0.54, grounding 100 percent, 6 false alarms on 2 clean leases.
 - Audit: 9 must-fix, 15 should-fix.
