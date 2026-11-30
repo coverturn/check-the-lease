@@ -19,6 +19,16 @@ During the usage-limit pause the reviewer fixed four findings on the branch `ori
 - Finding 7: confidence is a sum of evidence and runs after Self-check. The step order is now analyse, self-check, score. Update any pack you generate: the scoring keys are `rule_match_weight`, `retrieval_weight` and `verified_weight`. **Still open:** severity still comes from the model's own signal, not rule data.
 - Finding 16: a finding the checker could not judge is kept as unverified. **Still open:** failed steps record zero tokens, so cost is under-counted.
 
+## Reviewer notes on the first four cloud commits
+Read during the pause. Fix these in this task, each with a test:
+1. `engine/app/security.py` `extract_client_ip` trusts the leftmost `X-Forwarded-For` value, which the caller controls. Anyone can dodge the per-IP limit by changing that header. Only requests carrying the engine key are accepted, so trust one header set by our own proxy (for example `X-Client-IP`, which the Cloudflare Worker fills from `CF-Connecting-IP`) and ignore `X-Forwarded-For`.
+2. `IPRateLimiter._buckets` never removes an IP, so memory grows with every new address. Prune empty buckets and cap the number tracked.
+3. One limit of 20 requests a minute covers both routes. A scan costs real money and takes about 20 seconds. Give scans their own, much lower limit and keep the looser one for Ask.
+4. The spending cap fails open twice: with `DAILY_SPEND_CAP_USD` unset there is no cap, and when the database read fails the request goes ahead. On Cloud Run both must fail closed: refuse to start without a cap, and return "busy" when spend cannot be read.
+5. Spend is recorded only when a scan succeeds. Record the tokens of failed scans too.
+6. `content_length_exceeds` returns False when the header is missing, so a chunked upload is still read whole. This is the open part of finding 1.
+7. `create_scan` is still `async def` around a blocking pipeline, and `ask_question` has now become `async def` as well, so finding 2 got worse. Fix both.
+
 ## Order
 1. Re-check findings 3 and 5 against the code as it now stands, because later commits may already address them. Report what is truly still open.
 2. Fix the "Must fix" findings 2, 8 and 9, the open parts of 1, 4 and 7 listed above, and whatever remains of 3 and 5.

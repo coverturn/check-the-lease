@@ -177,3 +177,12 @@
 - Finding 16: a finding the checker could not judge is kept, marked unverified, scored lower and escalated. Before, it discarded the whole scan.
 - Not verified: none of this has been run against the real model. The guard may strip sentences from real output that it should keep. That needs a live eval run.
 - Seven of the nine must-fix findings now have a fix or a partial fix. Open: 2 (a scan blocks the server), 8 (the CI eval cannot fail), 9 (PDF library), and parts of 1, 3 and 5.
+
+**Reset came, screen was locked (30 November, 13:23 to 13:45)**
+- The usage limit reset at 13:16 but the Mac's screen had locked. macOS blocks clicks and typing in a locked session, so Neon could not be resumed. Screenshots still worked.
+- The front-end conversation had finished building and was waiting on an approval prompt to deploy its preview. None of its work was committed.
+- Lesson: "never sleep" and "never lock" are separate settings. Both matter for an unattended build.
+
+**Review of the four cloud commits during the wait**
+- Good: the engine key is compared in constant time and fails closed on Cloud Run, CORS is closed by default, trace entries hold no text.
+- Problems found, added to the fix task: the per-IP limit trusts a header the caller controls, the limiter's memory grows without bound, scans share a loose limit with Ask, the spending cap fails open when unset or when the database is down, failed scans are not counted, a chunked upload skips the size check, and both routes are now `async` around blocking work.
