@@ -74,19 +74,24 @@ def extract_clauses(
         all_responses.extend(responses)
 
         for item in parsed.clauses:
+            label = item.label.strip()
+            quote = item.original_quote.strip()
+            if not label or not quote:
+                # A blank label or quote is unusable. Skip it instead of crashing the scan.
+                continue
             normalised_type = item.clause_type.strip().lower()
             clause_type = normalised_type if normalised_type in allowed_types else fallback_type
-            dedup_key = (clause_type, item.original_quote.strip().lower())
+            dedup_key = (clause_type, quote.lower())
             if dedup_key in seen_quotes:
                 continue
             seen_quotes.add(dedup_key)
             all_clauses.append(
                 Clause(
                     clause_type=clause_type,
-                    label=item.label.strip(),
-                    value=item.value.strip(),
-                    original_quote=item.original_quote.strip(),
-                    position=_locate_quote(item.original_quote.strip(), document.text),
+                    label=label,
+                    value=item.value.strip() or "Not specified",
+                    original_quote=quote,
+                    position=_locate_quote(quote, document.text),
                 )
             )
 

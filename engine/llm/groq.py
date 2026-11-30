@@ -80,6 +80,26 @@ def parse_retry_after_seconds(response: httpx.Response, attempt: int) -> float:
     return float(min(8.0, 1.0 * (2**attempt)))
 
 
+
+def _safe_error_detail(response: httpx.Response) -> str:
+    """Return only the provider's error type and code, never its message or body.
+
+    A provider error body can echo part of the request or the partial model output,
+    which may contain document text. Only short machine identifiers are kept for logs.
+    """
+    try:
+        error = response.json().get("error") or {}
+    except (ValueError, AttributeError):
+        return "unparsed error body"
+    if not isinstance(error, dict):
+        return "unparsed error body"
+    parts = []
+    for key in ("type", "code"):
+        value = error.get(key)
+        if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value):
+            parts.append(f"{key}={value}")
+    return " ".join(parts) or "no error code"
+
 class GroqLLM(LLMClient):
     """Calls Groq's OpenAI-compatible chat completions endpoint via httpx."""
 
@@ -175,7 +195,7 @@ class GroqLLM(LLMClient):
             raise LLMProviderError(
                 f"Model provider returned HTTP {response.status_code}",
                 status_code=response.status_code,
-                detail=response.text[:300],
+                detail=_safe_error_detail(response),
             )
 
         try:

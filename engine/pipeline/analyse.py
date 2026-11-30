@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 
 from engine.llm.base import LLMClient, LLMResponse, Message
 from engine.packs.schema import Pack
-from engine.pipeline.citations import is_known_citation, known_citations_from_rules
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
@@ -70,7 +69,6 @@ def _analyse_one_clause(
     """Retrieve rules for one clause and run its comparison model call."""
     retrieved = retriever.retrieve(clause, plan.jurisdiction)
     allowed_rule_ids = {item.rule.id for item in retrieved}
-    allowed_citations = known_citations_from_rules([item.rule for item in retrieved])
 
     user_content = (
         f"Jurisdiction: {jurisdiction_display}\n"
@@ -95,23 +93,32 @@ def _analyse_one_clause(
         llm, messages, _AnalyseClauseOutput, step_name="analyse"
     )
 
+    citation_by_rule_id = {
+        hit.rule.id: hit.rule.citation for hit in retrieved if hit.rule.citation
+    }
     clause_findings: list[Finding] = []
     for item in parsed.findings:
         rule_id = item.rule_id.strip() if item.rule_id and item.rule_id.strip() else None
         if rule_id is not None and rule_id not in allowed_rule_ids:
             rule_id = None
 
-        citation = item.citation.strip() if item.citation and item.citation.strip() else None
-        if citation is not None and not is_known_citation(citation, allowed_citations):
-            citation = None
+        # The citation always comes from the chosen rule, never from model text, so a
+        # finding cannot pair one rule with another rule's statute (audit finding 14).
+        citation = citation_by_rule_id.get(rule_id) if rule_id is not None else None
+
+        title = item.title.strip()
+        explanation = item.explanation.strip()
+        if not title or not explanation:
+            # Blank text is unusable. Skip it instead of crashing the scan (finding 15).
+            continue
 
         clause_findings.append(
             Finding(
                 clause=clause,
                 retrieved_rules=retrieved,
                 rule_id=rule_id,
-                title=item.title.strip(),
-                explanation=item.explanation.strip(),
+                title=title,
+                explanation=explanation,
                 citation=citation,
                 original_quote=clause.original_quote,
                 severity_signal=item.severity_signal,
