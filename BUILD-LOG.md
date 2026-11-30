@@ -66,3 +66,22 @@
 
 **Next**
 - Day 2b: first live run against the real model, cost measurement, clause types, an official route for statute text. Prompt: `prompts/day-2b-live.md`.
+
+**Stage 2b: first live run (30 November)**
+- Neon ran the engine against the real model for the first time. It worked with both retrievers after two fixes: key terms were not reaching Analyse and Self-check, and identical findings were duplicated. Pull request #5.
+- Measured on the short sample lease: 22 model calls, 39,796 tokens, 37 seconds, $0.0114. The estimate had been about one cent.
+- 37 seconds is slower than the "15 seconds" on the live site. That claim cannot carry over. Stage 3 runs the per-clause calls concurrently.
+- Clause types proposed for all 527 rules. `review/clause-types.csv` needs a human check.
+- California statute text now comes from the legislature's own bulk archive: 16 sections, 139 chunks, each with source and date. The archive is named for 2025, so its currency needs checking.
+- **Found a wrong citation in the live rules.** Rule `us-lease.CA.006`, the one-month deposit cap, cites Cal. Civ. Code § 1940.5(g). That section is about waterbeds. The cap is in § 1950.5. Not edited yet. Needs Ishmael's decision, and it shows why the statute text matters: fetching the real text caught an error the old system could not see.
+- Re-run independently: ruff pass, pytest 82 passed and 4 skipped, npm test 53 passed, no keys committed.
+
+**Setup finished (30 November)**
+- gcloud installed and logged in, project `check-the-lease`. wrangler logged in. A Cloud Run spend cap of 25 a month set.
+- Rule for every later prompt: previews deploy to a separate worker named `check-the-lease-v2`. Never the live worker.
+
+**Brand (30 November)**
+- Ishmael wants one visual family across Check the Lease, CheckTheOffer and the portfolio, one accent each. Preview made on a design canvas. Proposed refinement: buttons are ink on every site with the accent as the shadow.
+
+**Next**
+- Stage 3: eval harness, prompt-injection suite, concurrency. Prompt: `prompts/day-3-evals.md`.
