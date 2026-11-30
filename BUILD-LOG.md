@@ -132,6 +132,24 @@
 - Claude spot-checked six findings against the code. All six held.
 - Fix task written: `prompts/day-8-audit-fixes.md`. Every fix needs a test that reproduces the auditor's scenario and fails without the fix.
 
+**Stage 4, the engine on Google Cloud (30 November, 14:45 to 18:00)**
+- Neon merged the reviewer's audit-fix branch, then applied the infra scripts one at a time. The reviewer read each script before approving it, once each, against the agreed limits: smallest Cloud SQL tier with 10 GB, Cloud Run scaling from zero to two, one job, one service account, one identity pool.
+- Passwords and keys were generated or piped straight into Secret Manager. None was printed or committed.
+- What broke on the way: the database setup job ran out of memory embedding the California pack (fixed by batching), Google reserves `/healthz` on Cloud Run addresses (a `/health` alias was added), and the default trace sampler dropped some scans (set to always on).
+- First live cloud scan, on the sample lease: 20 model calls, 37,719 tokens, 23.3 seconds, about one cent. 32 trace spans. No lease text found in traces or logs. An unauthenticated scan request returns 401.
+- Deploy workflow uses Workload Identity, so GitHub holds no long-lived Google key. Pull request #8. Reviewer re-run on a clean copy: 126 passed, 4 skipped.
+- Still open and queued in `prompts/day-8-audit-fixes.md`: the scan route blocks the server, the rate limit trusts a header a caller can fake, the spend cap fails open, and the identity condition should pin branches.
+
+**Front end: first preview, then a restructure after the owner saw it (30 November, 15:00 to 17:45)**
+- First preview went up at 15:00 on a separate worker with mock data. The reviewer called it the right direction and sent nine fixes, then wrote a thirty-item polish review.
+- The owner opened it on his phone and said he was overwhelmed by his own site: too much text, not bold, not colourful. He was right and the reviewer was wrong. The review had been polishing details on a page with the wrong shape.
+- Measured at 375 wide against the reference site. Ours: seven things to decide on the first screen, three to five ideas per screen. Reference: one decision on the first screen, one idea per screen, although it has more words in total. The problem was density, not length.
+- New brief (`prompts/day-5c-restructure.md`), approved by the owner: a three-screen home page, one question per screen to check a lease, each state page as a portal in its map colour, plain words first on the report with the law behind a tap, colour in full-width blocks, and tests that enforce word budgets, a sixth grade reading level and accessibility.
+- Result on a phone: first screen 80 words down to 23, home page 645 words down to 72, nine screens down to under four. 31 tests pass. Pull request #7.
+- The agent's own check passed pages that still showed a `[EVAL NUMBERS]` placeholder and a feature the engine does not have. The reviewer caught both by reading the page.
+- Owner then asked for every state, not only California. Queued as `prompts/day-9-all-states.md`: a verification status on every rule, statute text for all 56 jurisdictions, an agent pass that checks each rule against its statute with a verbatim quote, and unchecked rules labelled as unchecked.
+- Second usage limit reached at about 17:50, resetting at 19:45.
+
 ## Case study notes (kept up to date for chat 3)
 
 **How it was built**
@@ -150,6 +168,9 @@
 | The official statute site blocks automated access | The collector stopped and reported, then an official bulk archive was found |
 | The first brand boards looked generic | The owner said so. They had been generated from code and never viewed |
 | The build stalled for two and a half hours | A usage limit, reached by running two agents at once |
+| The first home page overwhelmed its own owner | He opened it on his phone. The reviewer had approved it |
+| The agent's self-check passed a visible placeholder | The reviewer read the page instead of the report |
+| Approvals stalled for 35 minutes, twice | The Mac's screen lock blocks clicks but not screenshots |
 
 **What went right**
 - A working eight-step engine, retrieval and an eval harness within three hours of the first prompt.
