@@ -419,3 +419,17 @@ class TestFinding16OneBadCheckDoesNotDiscardTheScan:
         assert not any(
             "could not be double-checked" in r for r in escalated[1].escalation_reasons
         )
+
+
+class TestFinding9DependenciesAndLockfile:
+    def test_pypdf_is_upgraded_past_known_advisories_and_lockfile_exists(self) -> None:
+        import pypdf
+
+        major, minor, *rest = (int(part) for part in pypdf.__version__.split(".")[:3])
+        patch = rest[0] if rest else 0
+        assert (major, minor, patch) >= (6, 21, 4), f"pypdf too old: {pypdf.__version__}"
+
+        lockfile = REPO_ROOT / "engine" / "requirements.lock"
+        assert lockfile.is_file(), "Missing pinned engine/requirements.lock"
+        lock_text = lockfile.read_text(encoding="utf-8")
+        assert "pypdf==" in lock_text
