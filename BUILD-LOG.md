@@ -124,3 +124,42 @@
 - That text also shows the "2025" archive includes the 2024 amendment.
 - An independent audit of the engine code by a separate reviewer was started at Ishmael's earlier request.
 - Stage 7 written: `prompts/day-7-precision.md`.
+
+**Independent audit (30 November, 11:07 to 11:15)**
+- A separate reviewer that had seen none of the build read the engine at commit `e55468f` and probed its findings with the fake model. Verdict: not ready for a public launch. Nine must-fix findings, fifteen should-fix. Full report: `docs/audit-2026-11-30.md`.
+- The worst: no bound on the work one upload can cause (a 179 KB Word file became 5,455 queued model calls), a scan blocks the whole server, free-text output is never checked so an invented statute and "you must sue" reached a result, the confidence score cannot go low, and the CI eval builds its answers from the labels so it cannot fail.
+- Also found: `sample-lease.pdf` is plain text, so no real PDF has been through the pipeline and the morning's timings were taken on text.
+- Claude spot-checked six findings against the code. All six held.
+- Fix task written: `prompts/day-8-audit-fixes.md`. Every fix needs a test that reproduces the auditor's scenario and fails without the fix.
+
+## Case study notes (kept up to date for chat 3)
+
+**How it was built**
+- One person directing. Claude wrote the spec, the design system and each task brief, reviewed every pull request and kept this log. Gemini 4 Neon, run in Google Antigravity, wrote the code. A third, separate reviewer audited it cold.
+- Each task brief ends in a list of checks that define "done". The reviewer re-runs those checks on a clean copy before anything is pushed.
+
+**What went wrong, and how it was caught**
+| Problem | How it was caught |
+|---|---|
+| A rule on the live site cited the waterbed statute for the deposit cap | Fetching the real statute text for the first state |
+| A second rule stated a cap the law replaced in July 2024 | Reading the eval answer keys against the fetched statute |
+| The engine flags clean leases | The eval suite, which was left failing instead of loosened |
+| One upload could trigger thousands of paid calls | The independent audit, with a 179 KB test file |
+| The CI eval could not fail | The independent audit, by reading how the fake model was built |
+| No real PDF had ever been tested | The independent audit, by checking the sample file's type |
+| The official statute site blocks automated access | The collector stopped and reported, then an official bulk archive was found |
+| The first brand boards looked generic | The owner said so. They had been generated from code and never viewed |
+| The build stalled for two and a half hours | A usage limit, reached by running two agents at once |
+
+**What went right**
+- A working eight-step engine, retrieval and an eval harness within three hours of the first prompt.
+- The coding agent stopped and reported at every boundary it was given: no credentials, no Docker, a blocked site, a failing threshold.
+- No key was ever committed. Every pull request was scanned for one.
+- Measured cost: about one cent a scan. The whole first eval run cost about 12 cents.
+- All eight prompt-injection documents were resisted.
+
+**Numbers so far**
+- 527 rules, 56 jurisdictions. Statute text collected and checked for 1 jurisdiction. 2 wrong rules found in its 11.
+- First live scan: 22 calls, 37 seconds. After concurrency: 13 calls, about 20 seconds.
+- First eval, draft labels: recall 0.91, precision 0.54, grounding 100 percent, 6 false alarms on 2 clean leases.
+- Audit: 9 must-fix, 15 should-fix.
