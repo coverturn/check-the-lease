@@ -70,8 +70,9 @@ def test_shared_key_enforced_on_v1_routes_while_healthz_stays_open() -> None:
     )
     client = TestClient(app)
 
-    # /healthz stays open with no header.
+    # /healthz and /health stay open with no header.
     assert client.get("/healthz").status_code == 200
+    assert client.get("/health").status_code == 200
 
     # Missing or wrong X-Engine-Key is refused on /v1/scans and /v1/ask.
     res_no_key = client.post("/v1/ask", json={"question": "Deposit limit?", "state": "CA"})

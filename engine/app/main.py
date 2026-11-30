@@ -222,8 +222,13 @@ def create_app(
         return _error_response(500, UNAVAILABLE_MESSAGE, "INTERNAL_ERROR")
 
     @application.get("/healthz")
+    @application.get("/health")
     def healthz() -> dict[str, bool]:
-        """Return a simple liveness indicator (intentionally open)."""
+        """Return a simple liveness indicator (intentionally open).
+
+        Exposes both ``/healthz`` (for local/Docker checks per SPEC.md §9) and
+        ``/health`` because Google Front End intercepts ``/healthz`` on ``*.run.app``.
+        """
         return {"ok": True}
 
     @application.post("/v1/scans")
