@@ -216,16 +216,28 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
           )}
         </div>
 
-        {/* Alaska / Hawaii inset badges */}
-        <div className="pointer-events-none absolute bottom-3 right-3 flex gap-1.5">
-          {["AK", "HI"].map((abbr) => (
-            <span
-              key={abbr}
-              className="rounded-[var(--radius-sm)] bg-[var(--ink)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold text-[var(--paper)]"
-            >
-              {abbr}
-            </span>
-          ))}
+        {/* Alaska / Hawaii quick-select buttons */}
+        <div className="absolute bottom-3 right-3 flex gap-1.5">
+          {(["AK", "HI"] as const).map((abbr) => {
+            const isSelected = selectedState === abbr;
+            return (
+              <button
+                key={abbr}
+                type="button"
+                onClick={() => onStateClick(abbr)}
+                aria-label={STATE_NAMES[abbr] ?? abbr}
+                aria-pressed={isSelected}
+                className={cn(
+                  "min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold cursor-pointer transition-colors duration-150",
+                  isSelected
+                    ? "bg-[var(--sun)] text-[var(--ink)]"
+                    : "bg-[var(--ink)] text-[var(--paper)] hover:bg-[var(--navy)]",
+                )}
+              >
+                {abbr}
+              </button>
+            );
+          })}
         </div>
       </div>
 
