@@ -18,14 +18,23 @@ import pytest
 from engine.llm import FakeLLM
 from engine.llm.groq import _safe_error_detail
 from engine.packs import load_pack
-from engine.pipeline import analyse_clauses, extract_clauses, ingest
+from engine.pipeline import (
+    analyse_clauses,
+    escalate_findings,
+    extract_clauses,
+    ingest,
+    score_findings,
+    self_check_findings,
+)
+from engine.pipeline.citations import known_citations
 from engine.pipeline.errors import IngestError
 from engine.pipeline.ingest import (
     MAX_DOCUMENT_CHARS,
     MAX_DOCX_UNCOMPRESSED_BYTES,
     MAX_PDF_PAGES,
 )
-from engine.pipeline.models import Clause, Intake, Plan
+from engine.pipeline.models import Clause, Document, Finding, Intake, Plan, RetrievedRule
+from engine.pipeline.text_guard import clean_free_text, split_sentences
 from engine.retrieval import InMemoryRuleRetriever
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -242,3 +251,171 @@ class TestFinding14CitationComesFromTheChosenRule:
 
         assert findings[0].rule_id is None
         assert findings[0].citation is None
+
+
+CA_KNOWN = known_citations("CA", SAMPLE_PACK)
+
+
+class TestFinding4FreeTextIsCheckedInCode:
+    def test_invented_statute_in_an_explanation_is_removed(self) -> None:
+        text = (
+            "This clause may allow entry without notice. "
+            "This violates Cal. Penal Code § 12345 and you must sue."
+        )
+
+        cleaned, removed = clean_free_text(text, CA_KNOWN)
+
+        assert cleaned == "This clause may allow entry without notice."
+        assert removed == 1
+
+    def test_the_auditors_summary_is_emptied(self) -> None:
+        text = (
+            "Under Cal. Civ. Code § 9999.88 this lease is fine. You should sue your landlord."
+        )
+
+        cleaned, removed = clean_free_text(text, CA_KNOWN)
+
+        assert cleaned == ""
+        assert removed == 2
+
+    def test_a_statute_on_file_is_kept(self) -> None:
+        text = "State law generally requires 24 hours' notice before entry (Cal. Civ. Code § 1954)."
+
+        cleaned, removed = clean_free_text(text, CA_KNOWN)
+
+        assert cleaned == text
+        assert removed == 0
+
+    def test_subsection_of_a_statute_on_file_is_kept(self) -> None:
+        text = "The deposit rules are in Cal. Civ. Code § 1950.5(c)(1)."
+
+        assert clean_free_text(text, CA_KNOWN) == (text, 0)
+
+    def test_unlisted_bill_and_case_are_removed_and_listed_ones_kept(self) -> None:
+        assert clean_free_text("See SB 999 for details.", CA_KNOWN) == ("", 1)
+        assert clean_free_text("Smith v. Jones decided this.", CA_KNOWN) == ("", 1)
+        kept = "Rent increases may be limited under AB 1482."
+        assert clean_free_text(kept, CA_KNOWN) == (kept, 0)
+
+    @pytest.mark.parametrize(
+        "phrase",
+        ["You should", "you must", "This is illegal", "I recommend", "sue your landlord"],
+    )
+    def test_advice_phrases_are_removed_whatever_the_case(self, phrase: str) -> None:
+        cleaned, removed = clean_free_text(f"{phrase} act now. Things to be aware of.", CA_KNOWN)
+
+        assert cleaned == "Things to be aware of."
+        assert removed == 1
+
+    def test_sentences_are_not_split_inside_citations_or_case_names(self) -> None:
+        text = (
+            "See Cal. Civ. Code § 1954. Ind. Code § 32-31-3 differs. "
+            "Orozco v. Casimiro, 121 Cal. App. 4th Supp. 7 (2004) covers late fees. Ask first."
+        )
+
+        assert split_sentences(text) == [
+            "See Cal. Civ. Code § 1954.",
+            "Ind. Code § 32-31-3 differs.",
+            "Orozco v. Casimiro, 121 Cal. App. 4th Supp. 7 (2004) covers late fees.",
+            "Ask first.",
+        ]
+
+    def test_plain_text_passes_through_unchanged(self) -> None:
+        text = "This clause may be unenforceable. Consider asking the landlord to change it."
+
+        assert clean_free_text(text, CA_KNOWN) == (text, 0)
+
+
+def _finding(*, rule_id: str | None, verified: bool, retrieval: float = 1.0) -> Finding:
+    rule = next(r for r in SAMPLE_PACK.rules_for("CA") if r.id == "us-lease.CA.003")
+    clause = Clause(
+        clause_type="deposit",
+        label="Security deposit",
+        value="$7,200",
+        original_quote="Tenant shall pay a security deposit of $7,200.",
+    )
+    return Finding(
+        clause=clause,
+        retrieved_rules=[RetrievedRule(rule=rule, score=retrieval)],
+        rule_id=rule_id,
+        title="Deposit term",
+        explanation="This clause may conflict with a state rule.",
+        citation=rule.citation if rule_id else None,
+        original_quote=clause.original_quote,
+        severity_signal=0.5,
+        verified=verified,
+    )
+
+
+class TestFinding7ConfidenceCanBeLow:
+    def test_low_is_reachable_and_triggers_escalation(self) -> None:
+        scored = score_findings([_finding(rule_id=None, verified=True)], SAMPLE_PACK)
+
+        assert scored[0].confidence == 0.4
+        assert scored[0].confidence_label == "low"
+
+        document = Document(
+            text="x" * 500, pages=1, method="plain_text", quality_score=1.0,
+            char_count=500, sections=["x" * 500],
+        )
+        plan = Plan(is_target_contract=True, jurisdiction="CA", clause_types=["deposit"])
+        escalated, _ = escalate_findings(scored, plan, document, SAMPLE_PACK, clause_count=1)
+
+        assert escalated[0].escalated is True
+        assert any("Low confidence" in reason for reason in escalated[0].escalation_reasons)
+
+    def test_a_rule_that_does_not_match_the_finding_adds_nothing(self) -> None:
+        finding = _finding(rule_id="us-lease.CA.999", verified=False)
+
+        assert score_findings([finding], SAMPLE_PACK)[0].confidence == 0.0
+
+    def test_weak_retrieval_keeps_a_verified_finding_below_high(self) -> None:
+        finding = _finding(rule_id="us-lease.CA.003", verified=True, retrieval=0.2)
+
+        scored = score_findings([finding], SAMPLE_PACK)[0]
+
+        assert scored.confidence == 0.76
+        assert scored.confidence_label == "medium"
+
+    def test_zero_clauses_on_a_real_document_raises_a_warning(self) -> None:
+        document = Document(
+            text="x" * 5000, pages=2, method="plain_text", quality_score=1.0,
+            char_count=5000, sections=["x" * 5000],
+        )
+        plan = Plan(is_target_contract=True, jurisdiction="CA", clause_types=["deposit"])
+
+        _, warnings = escalate_findings([], plan, document, SAMPLE_PACK, clause_count=0)
+
+        assert any("nothing was checked" in warning for warning in warnings)
+
+
+class TestFinding16OneBadCheckDoesNotDiscardTheScan:
+    def test_unusable_checker_output_keeps_the_finding_unverified(self) -> None:
+        text = (
+            "RESIDENTIAL LEASE. Tenant shall pay a security deposit of $7,200. "
+            "Landlord may enter at any time without notice."
+        )
+        document = Document(
+            text=text, pages=1, method="plain_text", quality_score=1.0,
+            char_count=len(text), sections=[text],
+        )
+        plan = Plan(is_target_contract=True, jurisdiction="CA", clause_types=["deposit"])
+        first = _finding(rule_id="us-lease.CA.003", verified=False)
+        second = first.model_copy(update={"title": "Second flag"})
+        # First finding: two unusable answers (the retry also fails). Second: a clear yes.
+        llm = FakeLLM(["not json", "still not json", {"supported": True, "reason": "ok"}])
+
+        checked, _ = self_check_findings(
+            [first, second], document, plan, SAMPLE_PACK, llm, max_concurrency=1
+        )
+
+        assert [f.title for f in checked] == ["Deposit term", "Second flag"]
+        assert [f.verified for f in checked] == [False, True]
+
+        scored = score_findings(checked, SAMPLE_PACK)
+        escalated, _ = escalate_findings(scored, plan, document, SAMPLE_PACK, clause_count=2)
+        assert scored[0].confidence_label != "high"
+        assert any("could not be double-checked" in r for r in escalated[0].escalation_reasons)
+        assert not any(
+            "could not be double-checked" in r for r in escalated[1].escalation_reasons
+        )

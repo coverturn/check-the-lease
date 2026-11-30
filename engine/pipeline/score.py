@@ -1,4 +1,4 @@
-"""Step 5 (Score): compute severity and confidence from pack.yaml thresholds only."""
+"""Score: compute severity and confidence from pack.yaml weights only. Runs after Self-check."""
 
 from __future__ import annotations
 
@@ -27,17 +27,35 @@ def _label_severity(signal: float, pack: Pack) -> Severity:
 
 
 def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
-    """Score severity and confidence for each finding using thresholds from pack.yaml."""
+    """Score severity and confidence for each finding using weights from pack.yaml.
+
+    Confidence is a transparent sum of evidence, not a probability:
+
+    - the finding names a rule that was retrieved for its clause (``rule_match_weight``),
+    - how strongly that same rule matched the clause (``retrieval_weight`` times its score),
+    - the second model pass agreed the quote supports the flag (``verified_weight``).
+
+    It runs after Self-check so the third piece is known. A finding with no matched
+    rule and no verification scores zero, and one with a rule but no verification
+    cannot reach "high".
+    """
     thresholds = pack.config.scoring
     scored: list[Finding] = []
 
     for finding in findings:
-        top_retrieval = max((item.score for item in finding.retrieved_rules), default=0.0)
-        raw_confidence = thresholds.base_confidence + (thresholds.retrieval_weight * top_retrieval)
-        if finding.citation and finding.citation.strip():
-            raw_confidence += thresholds.citation_bonus
-        if finding.original_quote and finding.original_quote.strip():
-            raw_confidence += thresholds.quote_bonus
+        matched_score: float | None = None
+        if finding.rule_id is not None:
+            for item in finding.retrieved_rules:
+                if item.rule.id == finding.rule_id:
+                    matched_score = item.score
+                    break
+
+        raw_confidence = 0.0
+        if matched_score is not None:
+            raw_confidence += thresholds.rule_match_weight
+            raw_confidence += thresholds.retrieval_weight * matched_score
+        if finding.verified:
+            raw_confidence += thresholds.verified_weight
 
         confidence = round(max(0.0, min(1.0, raw_confidence)), 2)
         confidence_label = _label_confidence(confidence, pack)

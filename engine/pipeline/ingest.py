@@ -173,7 +173,7 @@ def _ingest_pdf(file_bytes: bytes) -> Document:
     if len(text) < MIN_PDF_TEXT_CHARS:
         raise IngestError(
             "This looks like a scan: almost no readable text was found in the PDF. "
-            "Text recognition is not enabled yet — please upload a text-based PDF, "
+            "Text recognition is not enabled yet. Please upload a text-based PDF, "
             "Word (.docx), or plain text file.",
             code="SCANNED_PDF",
         )

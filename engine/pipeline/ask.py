@@ -18,6 +18,7 @@ from engine.pipeline.llm_helpers import (
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Language, RetrievedRule, StatutePassage
+from engine.pipeline.text_guard import clean_free_text
 from engine.retrieval.base import RuleRetriever
 
 
@@ -203,9 +204,20 @@ def answer_question(
             )
         )
 
+    # The answer text is checked in code: any sentence naming a statute that was not
+    # retrieved, or reading as legal advice, is removed. With nothing left, say so.
+    answer, _removed = clean_free_text(parsed.answer, allowed_citations)
+    if not parsed.answered or not answer:
+        return AskResponse(
+            answer=_dont_know_message(request.language),
+            citations=[],
+            answered=False,
+            disclaimer=disclaimer,
+        )
+
     return AskResponse(
-        answer=parsed.answer.strip(),
-        citations=verified_citations if parsed.answered else [],
-        answered=parsed.answered,
+        answer=answer,
+        citations=verified_citations,
+        answered=True,
         disclaimer=disclaimer,
     )

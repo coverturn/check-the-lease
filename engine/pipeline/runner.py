@@ -191,7 +191,7 @@ def run_pipeline(
             if not plan.is_target_contract:
                 # Non-target documents (e.g. invoices or offer letters) are flagged at Plan
                 # and escalated without running contract-clause extraction or rule checks.
-                for skipped_step in ("extract", "analyse", "score", "self_check"):
+                for skipped_step in ("extract", "analyse", "self_check", "score"):
                     _record_skipped_step(skipped_step, traces)
                 clauses = []
                 checked = []
@@ -216,14 +216,11 @@ def run_pipeline(
                     traces,
                 )
 
-                # 5. Score
-                scored = _run_code_step("score", lambda: score_findings(findings, pack), traces)
-
-                # 6. Self-check
-                checked = _run_llm_step(
+                # 5. Self-check (runs before Score so the result can count as evidence)
+                checked_unscored = _run_llm_step(
                     "self_check",
                     lambda: self_check_findings(
-                        scored,
+                        findings,
                         document,
                         plan,
                         pack,
@@ -234,10 +231,21 @@ def run_pipeline(
                     traces,
                 )
 
+                # 6. Score
+                checked = _run_code_step(
+                    "score", lambda: score_findings(checked_unscored, pack), traces
+                )
+
             # 7. Escalate
             escalated, warnings = _run_code_step(
                 "escalate",
-                lambda: escalate_findings(checked, plan, document, pack),
+                lambda: escalate_findings(
+                    checked,
+                    plan,
+                    document,
+                    pack,
+                    clause_count=len(clauses) if plan.is_target_contract else None,
+                ),
                 traces,
             )
 
