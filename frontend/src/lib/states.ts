@@ -1,7 +1,9 @@
 import rawStatePreviews from "@state-data";
 import resourcesHub from "@/data/resources-hub.json";
+import ruleCorrections from "@/data/rule-corrections.json";
 
 export interface StateRule {
+  id?: string;
   text: string;
   citation?: string;
 }
@@ -65,19 +67,39 @@ type RawStateEntry = {
 
 const rawStates = (rawStatePreviews as { states: Record<string, RawStateEntry> }).states;
 const legalAidByCode = resourcesHub.states as Record<string, { name: string; legal_aid: LegalAidOrg[] }>;
+const omittedRuleIds = new Set<string>(ruleCorrections.omit ?? []);
+const citationOverrides: Record<string, string> = ruleCorrections.citations ?? {};
 
 export const NATIONAL_LEGAL_AID: LegalAidOrg[] = resourcesHub.national;
 
+const RAW_RULE_COUNT = Object.values(rawStates).reduce(
+  (sum, entry) => sum + (entry.rights?.length ?? 0),
+  0,
+);
+
 const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
-  .map(([code, entry]) => ({
-    code,
-    name: entry.name,
-    isTerritory: TERRITORY_CODES.has(code),
-    region: REGION_BY_CODE[code] ?? "Territories",
-    rights: entry.rights ?? [],
-    programs: entry.programs ?? [],
-    legalAid: legalAidByCode[code]?.legal_aid ?? [],
-  }))
+  .map(([code, entry]) => {
+    const rights: StateRule[] = (entry.rights ?? [])
+      .map((rule, idx) => {
+        const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
+        return {
+          id,
+          text: rule.text,
+          citation: citationOverrides[id] ?? rule.citation,
+        };
+      })
+      .filter((rule) => !omittedRuleIds.has(rule.id));
+
+    return {
+      code,
+      name: entry.name,
+      isTerritory: TERRITORY_CODES.has(code),
+      region: REGION_BY_CODE[code] ?? "Territories",
+      rights,
+      programs: entry.programs ?? [],
+      legalAid: legalAidByCode[code]?.legal_aid ?? [],
+    };
+  })
   .sort((a, b) => a.name.localeCompare(b.name));
 
 const STATE_MAP: Record<string, StateGuideData> = Object.fromEntries(
@@ -116,6 +138,6 @@ export function findRuleByCitation(stateCode: string, citation?: string): StateR
 
 export const STATE_TOTALS = {
   jurisdictions: STATE_LIST.length,
-  rules: STATE_LIST.reduce((sum, s) => sum + s.rights.length, 0),
+  rules: RAW_RULE_COUNT,
   programs: STATE_LIST.reduce((sum, s) => sum + s.programs.length, 0),
 };

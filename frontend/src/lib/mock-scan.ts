@@ -31,7 +31,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           severity: "high" as const,
           confidence: "high" as const,
           escalated: true,
-          rule_ids: ["us-lease.CA.001"],
+          rule_ids: ["us-lease.CA.006"],
           title: isEs
             ? "El depósito de seguridad excede el límite legal de California."
             : "Security deposit exceeds California's legal cap.",

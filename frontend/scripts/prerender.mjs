@@ -58,16 +58,38 @@ const statePreviews = JSON.parse(
 const resourcesHub = JSON.parse(
   fs.readFileSync(path.join(frontendDir, "src", "data", "resources-hub.json"), "utf8"),
 );
+const ruleCorrections = JSON.parse(
+  fs.readFileSync(path.join(frontendDir, "src", "data", "rule-corrections.json"), "utf8"),
+);
+const omittedRuleIds = new Set(ruleCorrections.omit ?? []);
+const citationOverrides = ruleCorrections.citations ?? {};
+const rawRuleCount = Object.values(statePreviews.states).reduce(
+  (sum, entry) => sum + (entry.rights?.length ?? 0),
+  0,
+);
 
 const states = Object.entries(statePreviews.states)
-  .map(([code, entry]) => ({
-    code,
-    slug: code.toLowerCase(),
-    name: entry.name,
-    rights: entry.rights ?? [],
-    programs: entry.programs ?? [],
-    legalAid: resourcesHub.states[code]?.legal_aid ?? [],
-  }))
+  .map(([code, entry]) => {
+    const rights = (entry.rights ?? [])
+      .map((r, idx) => {
+        const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
+        return {
+          id,
+          text: r.text,
+          citation: citationOverrides[id] ?? r.citation,
+        };
+      })
+      .filter((r) => !omittedRuleIds.has(r.id));
+
+    return {
+      code,
+      slug: code.toLowerCase(),
+      name: entry.name,
+      rights,
+      programs: entry.programs ?? [],
+      legalAid: resourcesHub.states[code]?.legal_aid ?? [],
+    };
+  })
   .sort((a, b) => a.name.localeCompare(b.name));
 
 // 1. Prerender /states/index.html
@@ -76,7 +98,7 @@ fs.mkdirSync(statesDir, { recursive: true });
 
 const statesIndexHtml = injectMetaAndContent(template, {
   title: "State lease guides and free legal aid · Check the Lease",
-  description: `Browse ${states.reduce((s, x) => s + x.rights.length, 0)} lease rules across ${states.length} US states and territories, plus free legal aid and housing support programs.`,
+  description: `Browse ${rawRuleCount} lease rules across ${states.length} US states and territories, plus free legal aid and housing support programs.`,
   canonicalUrl: `${SITE_ORIGIN}/states`,
   bodyHtml: `
     <main>
