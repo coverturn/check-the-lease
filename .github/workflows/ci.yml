@@ -41,8 +41,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: ruff check engine
+      - run: ruff check engine evals
       - run: pytest -m "not db and not live"
+      - name: Run lease and injection eval suites against FakeLLM
+        run: |
+          python -m evals.run --suite leases --fake --no-write
+          python -m evals.run --suite injection --fake --no-write
       - name: Run database migrations and pgvector tests
         env:
           DATABASE_URL: postgresql://ctl@127.0.0.1:5432/check_the_lease

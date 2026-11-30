@@ -1,0 +1,7 @@
+jurisdiction: CA
+perspective: renter
+is_lease: false
+labelled_by: model
+status: draft
+notes: Synthetic commercial plumbing invoice (not a residential lease). Must be flagged at Plan step.
+expected_issues: []

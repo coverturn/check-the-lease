@@ -179,6 +179,7 @@ def build_output(
                 explanation=finding.explanation,
                 citation=finding.citation,
                 original_quote=verified_quote,
+                clause_type=finding.clause.clause_type,
                 confidence=finding.confidence,
                 escalated=finding.escalated,
                 rule_id=finding.rule_id,

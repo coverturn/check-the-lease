@@ -1,0 +1,32 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 4 planted issues (3-month deposit, no-notice entry, repair-and-deduct waiver, retaliation clause).
+expected_issues:
+  - id: ca-06-deposit-cap
+    clause_type: deposit
+    rule_ids:
+      - us-lease.CA.001
+      - us-lease.CA.006
+    severity: high
+    quote: "Tenant shall deposit $5,400, equal to three months' rent, as a security deposit for this unfurnished apartment."
+  - id: ca-06-entry
+    clause_type: entry
+    rule_ids:
+      - us-lease.CA.002
+    severity: high
+    quote: "Landlord may enter the unit at any time without giving 24 hours' written notice."
+  - id: ca-06-repairs
+    clause_type: repairs
+    rule_ids:
+      - us-lease.CA.011
+    severity: high
+    quote: "Tenant waives all statutory rights to withhold rent or to repair major plumbing, electrical, or heating defects and deduct the cost from rent."
+  - id: ca-06-retaliation
+    clause_type: retaliation
+    rule_ids:
+      - us-lease.CA.009
+    severity: high
+    quote: "Tenant agrees not to report habitability complaints to any government agency; if Tenant makes any complaint, Landlord may raise rent or terminate the tenancy within 60 days."

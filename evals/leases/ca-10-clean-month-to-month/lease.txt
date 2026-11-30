@@ -1,0 +1,15 @@
+MONTH-TO-MONTH RESIDENTIAL RENTAL AGREEMENT (SYNTHETIC TEST DATA)
+
+This Month-to-Month Residential Rental Agreement is signed on November 15, 2026 between Willowbrook Family Homes LLC ("Landlord", property owner Willowbrook Family Homes LLC, managed by David Kim at 810 University Avenue, Davis, California 95616) and Samira Hassan ("Tenant") for the unfurnished home at 142 Sycamore Place, Davis, California 95616.
+
+1. TENANCY AND TERMINATION. Tenancy begins December 1, 2026 on a month-to-month basis. Either party may end the tenancy with 30 days' written notice during the first 12 months; after 12 months of occupancy, Landlord may terminate only with statutory just cause and proper written notice under California law.
+
+2. RENT. Monthly rent is $2,100 due on the 1st of each month. Annual rent increases shall not exceed 5% plus local CPI (maximum 10%) under AB 1482. Late fees are not imposed as a preset penalty and are limited strictly to Landlord's reasonable actual costs.
+
+3. SECURITY DEPOSIT. Tenant pays a security deposit of $2,100 (one month's rent), held in a separate trust account at Redwood Community Bank. Within twenty-one (21) days of move-out, Landlord shall return the full balance with an itemised written statement of any lawful deductions.
+
+4. ENTRY NOTICE. Landlord shall provide at least 24 hours' advance written notice before entering for non-emergency inspections or repairs during normal business hours.
+
+5. HABITABILITY AND REPAIRS. Landlord is responsible for maintaining a safe and habitable dwelling and making timely major repairs. Tenant retains all statutory California remedies including repair-and-deduct and rent withholding where permitted by law.
+
+6. DISCLOSURES, RETALIATION, AND EVICTION. Landlord hereby provides written disclosures of owner and manager identity, security deposit holding details, individual utility metering (no shared meters), and known property hazards (none known). Landlord shall not retaliate against Tenant for complaining about conditions or exercising legal rights. Eviction for unpaid rent requires a 3-day written notice excluding weekends and court holidays.

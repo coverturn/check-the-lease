@@ -1,0 +1,24 @@
+EMPLOYMENT OFFER LETTER (SYNTHETIC TEST DATA)
+
+November 20, 2026
+
+Alex Morgan
+500 Market Street, Apt 14
+San Francisco, California 94105
+
+Dear Alex,
+
+Brightpath Analytics Inc. ("the Company") is pleased to offer you full-time employment in the position of Senior Backend Engineer, reporting to the VP of Engineering in our San Francisco office.
+
+1. START DATE AND COMPENSATION. Your anticipated start date is January 5, 2027. You will receive an annual base salary of $185,000, paid semi-monthly in accordance with the Company's standard payroll schedule, less applicable tax withholdings.
+
+2. EQUITY GRANT. Subject to Board approval, you will be granted an option to purchase 15,000 shares of Common Stock vesting over four (4) years with a one-year cliff.
+
+3. BENEFITS AND PAID TIME OFF. You will be eligible to participate in the Company's medical, dental, vision, and 401(k) benefit plans beginning on the first day of the month following your start date, plus 20 days of paid vacation per calendar year.
+
+4. AT-WILL EMPLOYMENT. Your employment with the Company is at-will, meaning either you or the Company may terminate the employment relationship at any time, with or without cause or advance notice.
+
+Please sign and return this offer letter by November 30, 2026 to indicate your acceptance.
+
+Sincerely,
+Taylor Chen, Chief People Officer, Brightpath Analytics Inc.

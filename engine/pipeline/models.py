@@ -121,6 +121,7 @@ class PotentialIssue(BaseModel):
     explanation: str
     citation: str | None = None
     original_quote: str | None = None
+    clause_type: str | None = None
     confidence: float | None = None
     escalated: bool = False
     rule_id: str | None = None

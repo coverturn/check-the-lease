@@ -1,6 +1,8 @@
-"""Step 6 (Self-check): code citation/quote checks followed by per-finding LLM verification."""
+"""Step 6 (Self-check): code citation/quote checks then bounded-concurrent LLM verification."""
 
 from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import BaseModel
 
@@ -18,6 +20,8 @@ from engine.pipeline.llm_helpers import (
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Clause, Document, Finding, Plan
+
+DEFAULT_MAX_CONCURRENCY = 4
 
 
 class _SelfCheckLLMOutput(BaseModel):
@@ -43,6 +47,35 @@ def _matched_rule_summary(finding: Finding) -> str:
     return "No specific statutory rule cited."
 
 
+def _verify_one_candidate(
+    candidate: Finding,
+    *,
+    system_prompt: str,
+    terms_block: str,
+    llm: LLMClient,
+) -> tuple[Finding | None, list[LLMResponse]]:
+    """Run the second model pass for a single code-verified candidate finding."""
+    quote = candidate.original_quote or ""
+    user_content = (
+        f"Question: Does the quoted text support this flag under this rule?\n\n"
+        f"Flag title: {candidate.title}\n"
+        f"Flag explanation: {candidate.explanation}\n"
+        f"Rule: {_matched_rule_summary(candidate)}\n"
+        f"{terms_block}\n"
+        f"Quoted text from document:\n{fence_document(quote)}"
+    )
+    messages = [
+        Message(role="system", content=system_prompt),
+        Message(role="user", content=user_content),
+    ]
+    parsed, responses = call_structured_llm(
+        llm, messages, _SelfCheckLLMOutput, step_name="self_check"
+    )
+    if parsed.supported:
+        return candidate.model_copy(update={"verified": True}), responses
+    return None, responses
+
+
 def self_check_findings(
     findings: list[Finding],
     document: Document,
@@ -50,16 +83,16 @@ def self_check_findings(
     pack: Pack,
     llm: LLMClient,
     clauses: list[Clause] | None = None,
+    *,
+    max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
 ) -> tuple[list[Finding], list[LLMResponse]]:
-    """Verify citations and quotes in code, then run one model check per surviving finding.
+    """Verify citations and quotes in code, then run bounded-concurrent LLM verification.
 
     Drops any finding whose quote cannot be verified in the document or that
-    fails the second model pass.
+    fails the second model pass, preserving exact input order.
     """
     system_prompt = with_data_fence_instruction(pack.prompt_for("self_check"))
     jurisdiction_known = known_citations(plan.jurisdiction, pack)
-    verified_findings: list[Finding] = []
-    all_responses: list[LLMResponse] = []
 
     terms_block = ""
     if clauses:
@@ -69,13 +102,13 @@ def self_check_findings(
             f"monthly rent):\n{fence_document(terms_lines)}\n"
         )
 
+    # 1 & 2. Fast deterministic code checks first, preserving exact order.
+    candidates: list[Finding] = []
     for finding in findings:
-        # 1. Code check: verbatim quote must appear in the document.
         quote = (finding.original_quote or "").strip()
         if not quote or not quote_appears_in_lease(quote, document.text):
             continue
 
-        # 2. Code check: citation must be known for the jurisdiction and retrieved rules.
         citation = finding.citation
         rule_id = finding.rule_id
         if citation is not None:
@@ -95,29 +128,34 @@ def self_check_findings(
                     citation = None
                     rule_id = None
 
-        candidate = finding.model_copy(
-            update={"citation": citation, "rule_id": rule_id, "original_quote": quote}
+        candidates.append(
+            finding.model_copy(
+                update={"citation": citation, "rule_id": rule_id, "original_quote": quote}
+            )
         )
 
-        # 3. Second model pass: does the quoted text support this flag under this rule?
-        user_content = (
-            f"Question: Does the quoted text support this flag under this rule?\n\n"
-            f"Flag title: {candidate.title}\n"
-            f"Flag explanation: {candidate.explanation}\n"
-            f"Rule: {_matched_rule_summary(candidate)}\n"
-            f"{terms_block}\n"
-            f"Quoted text from document:\n{fence_document(quote)}"
+    if not candidates:
+        return [], []
+
+    # 3. Second model pass per surviving candidate with bounded concurrency.
+    def verify(candidate: Finding) -> tuple[Finding | None, list[LLMResponse]]:
+        return _verify_one_candidate(
+            candidate, system_prompt=system_prompt, terms_block=terms_block, llm=llm
         )
-        messages = [
-            Message(role="system", content=system_prompt),
-            Message(role="user", content=user_content),
-        ]
-        parsed, responses = call_structured_llm(
-            llm, messages, _SelfCheckLLMOutput, step_name="self_check"
-        )
+
+    if max_concurrency <= 1 or len(candidates) <= 1:
+        ordered_outputs = [verify(candidate) for candidate in candidates]
+    else:
+        workers = min(max_concurrency, len(candidates))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(verify, candidate) for candidate in candidates]
+            ordered_outputs = [future.result() for future in futures]
+
+    verified_findings: list[Finding] = []
+    all_responses: list[LLMResponse] = []
+    for verified, responses in ordered_outputs:
         all_responses.extend(responses)
-
-        if parsed.supported:
-            verified_findings.append(candidate.model_copy(update={"verified": True}))
+        if verified is not None:
+            verified_findings.append(verified)
 
     return verified_findings, all_responses

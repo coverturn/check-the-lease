@@ -1,0 +1,15 @@
+RESIDENTIAL LEASE AGREEMENT (SYNTHETIC TEST DATA)
+
+This Residential Lease Agreement is entered into on September 1, 2026 between Pacific Pines Properties LLC ("Landlord") and Elena Ruiz ("Tenant") for the unfurnished unit at 512 Maple Terrace, Apt 4C, Pasadena, California 91101.
+
+1. TERM. Twelve (12) months beginning October 1, 2026 through September 30, 2027, with month-to-month termination subject to California statutory notice and just-cause rules.
+
+2. RENT AND LATE FEES. Monthly rent is $2,500 due on the 1st of the month. Any payment received after the 2nd day incurs an automatic preset penalty fee of $400 regardless of actual damages suffered by Landlord.
+
+3. SECURITY DEPOSIT. Tenant pays a security deposit of $2,500 (one month's rent), to be returned within 21 days of move-out with an itemised statement.
+
+4. ENTRY. Landlord may enter the Premises without giving advance written notice whenever Landlord chooses to inspect or show the apartment.
+
+5. DISCLOSURES WAIVED. Landlord will not provide written disclosures identifying the property owner or authorised manager, will not disclose how the security deposit is held, and will not disclose shared-utility arrangements or known environmental hazards.
+
+6. REPAIRS, RETALIATION, AND EVICTION. Landlord maintains habitable premises and respects repair-and-deduct, anti-retaliation, and 3-business-day pay-or-quit protections.

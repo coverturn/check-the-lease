@@ -1,0 +1,7 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Clean synthetic California fixed-term residential lease complying with every rule in packs/sample/rules/CA.yaml.
+expected_issues: []

@@ -1,0 +1,19 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 2 planted issues (18% annual rent increase on 30-year-old building, retaliation clause).
+expected_issues:
+  - id: ca-04-rent-cap
+    clause_type: rent
+    rule_ids:
+      - us-lease.CA.004
+    severity: high
+    quote: "Landlord reserves the right to raise annual rent by eighteen percent (18%) every twelve months regardless of local CPI or state rent caps."
+  - id: ca-04-retaliation
+    clause_type: retaliation
+    rule_ids:
+      - us-lease.CA.009
+    severity: high
+    quote: "If Tenant reports building conditions to a city housing inspector or complains in writing about repairs, Landlord may increase rent, discontinue building services, or serve a termination notice within 30 days of such complaint."

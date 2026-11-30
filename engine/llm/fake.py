@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -29,6 +30,7 @@ class FakeLLM(LLMClient):
         self._index = 0
         self.model = model
         self.calls: list[tuple[list[Message], dict[str, Any] | None]] = []
+        self._lock = threading.Lock()
 
     def complete(
         self,
@@ -36,17 +38,21 @@ class FakeLLM(LLMClient):
         json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
         """Record the call and return the next canned response."""
-        self.calls.append((list(messages), json_schema))
+        with self._lock:
+            self.calls.append((list(messages), json_schema))
+            if self._handler is None:
+                assert self._responses is not None
+                if self._index >= len(self._responses):
+                    raise RuntimeError(
+                        f"FakeLLM ran out of canned responses after {self._index} calls"
+                    )
+                item: ResponseItem = self._responses[self._index]
+                self._index += 1
+            else:
+                item = None  # resolved outside lock so concurrent handlers truly overlap
+
         if self._handler is not None:
             item = self._handler(messages, json_schema)
-        else:
-            assert self._responses is not None
-            if self._index >= len(self._responses):
-                raise RuntimeError(
-                    f"FakeLLM ran out of canned responses after {self._index} calls"
-                )
-            item = self._responses[self._index]
-            self._index += 1
 
         if isinstance(item, Exception):
             raise item
