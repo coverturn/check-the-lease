@@ -24,6 +24,7 @@ export function CitationChip({
   const [open, setOpen] = useState(false);
 
   const matchedRule = ruleText ?? (stateCode ? findRuleByCitation(stateCode, citation)?.text : undefined);
+  const needsSectionPrefix = !citation.includes("§");
 
   if (!matchedRule) {
     return (
@@ -36,7 +37,7 @@ export function CitationChip({
           className,
         )}
       >
-        <span aria-hidden="true">§</span>
+        {needsSectionPrefix && <span aria-hidden="true">§</span>}
         <span>{citation}</span>
       </span>
     );
@@ -55,7 +56,7 @@ export function CitationChip({
             : "border-[var(--ink)] bg-[var(--tint-navy)] text-[var(--navy)] hover:bg-[var(--paper-2)]",
         )}
       >
-        <span aria-hidden="true">§</span>
+        {needsSectionPrefix && <span aria-hidden="true">§</span>}
         <span>{citation}</span>
         <span className="sr-only">{open ? t("citation_hide_rule") : t("citation_view_rule")}</span>
         <span aria-hidden="true" className="ml-1">

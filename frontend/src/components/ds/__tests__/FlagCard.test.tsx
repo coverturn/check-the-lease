@@ -28,8 +28,9 @@ describe("FlagCard", () => {
     expect(screen.getByText("$9,600.00").tagName).toBe("MARK");
     expect(screen.getByText(/get this checked by a qualified attorney/i)).toBeInTheDocument();
 
-    // CitationChip toggles rule text from single state dataset
+    // CitationChip toggles rule text from single state dataset and never duplicates §
     const chip = screen.getByRole("button", { name: /Cal\. Civ\. Code § 1950\.5/i });
+    expect((chip.textContent?.match(/§/g) ?? []).length).toBe(1);
     expect(chip).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(chip);
     expect(chip).toHaveAttribute("aria-expanded", "true");
