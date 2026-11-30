@@ -37,13 +37,13 @@ export function AskPanel({
     lang === "es"
       ? [
           `¿Cuál es el límite del depósito en ${stateName}?`,
-          `¿Cuánto aviso requiere la entrada del propietario en ${stateName}?`,
-          `¿Qué reglas aplican a reparaciones en ${stateName}?`,
+          `¿Cuánto aviso se pide antes de entrar en ${stateName}?`,
+          `¿Qué reglas hay para arreglos en ${stateName}?`,
         ]
       : [
-          `What is the security deposit rule in ${stateName}?`,
-          `How much notice is required before landlord entry in ${stateName}?`,
-          `What repair protections exist in ${stateName}?`,
+          `What is the deposit cap in ${stateName}?`,
+          `How much notice before entry in ${stateName}?`,
+          `What are the repair rules in ${stateName}?`,
         ];
 
   const chips = suggestions ?? defaultSuggestions;
@@ -67,7 +67,7 @@ export function AskPanel({
       if (err instanceof ApiError && err.code === "busy") {
         setIsBusy(true);
       } else {
-        setError(err instanceof Error ? err.message : "Could not complete your question.");
+        setError(err instanceof Error ? err.message : t("state_error_title"));
       }
     } finally {
       setLoading(false);
@@ -82,7 +82,7 @@ export function AskPanel({
   return (
     <Card padding="lg" className={className}>
       <h2 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">
-        {heading ?? t("state_ask_heading")}
+        {heading ?? `Ask about ${stateName}'s law`}
       </h2>
       <p className="ctl-small m-0 mb-4 text-[var(--ink-2)]">{t("ask_helper")}</p>
 
@@ -95,7 +95,7 @@ export function AskPanel({
               setQuestion(prompt);
               void submit(prompt);
             }}
-            className="min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2 text-left font-sans text-[length:var(--text-small)] text-[var(--ink)] hover:bg-[var(--tint-sage)] cursor-pointer"
+            className="min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2 text-left font-sans text-[length:var(--text-small)] text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
           >
             {prompt}
           </button>
@@ -114,7 +114,7 @@ export function AskPanel({
             disabled: loading,
           }}
         />
-        <Button type="submit" variant="primary" loading={loading} disabled={!question.trim()}>
+        <Button type="submit" variant="secondary" loading={loading} disabled={!question.trim()}>
           {loading ? t("ask_loading") : t("ask_submit")}
         </Button>
       </form>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import type { Confidence, Severity } from "@/lib/api";
@@ -15,6 +16,7 @@ export interface FlagCardProps {
   stateCode?: string;
   confidence?: Confidence;
   escalated?: boolean;
+  defaultOpen?: boolean;
   className?: string;
 }
 
@@ -83,20 +85,35 @@ export function FlagCard({
   stateCode,
   confidence,
   escalated = false,
+  defaultOpen = false,
   className,
 }: FlagCardProps) {
   const { lang } = useLanguage();
   const t = useT(lang);
   const meta = SEVERITY_META[severity];
 
-  const confLabel =
+  const [detailsOpen, setDetailsOpen] = useState(defaultOpen);
+  const [sureOpen, setSureOpen] = useState(false);
+
+  const sureWord =
     confidence === "high"
-      ? t("conf_high")
+      ? t("sure_high")
       : confidence === "medium"
-        ? t("conf_medium")
+        ? t("sure_medium")
         : confidence === "low"
-          ? t("conf_low")
+          ? t("sure_low")
           : null;
+
+  const sureTip =
+    confidence === "high"
+      ? t("sure_high_tip")
+      : confidence === "medium"
+        ? t("sure_medium_tip")
+        : confidence === "low"
+          ? t("sure_low_tip")
+          : null;
+
+  const hasDetails = Boolean(quote || citation || explanation);
 
   return (
     <article
@@ -106,10 +123,11 @@ export function FlagCard({
         className,
       )}
     >
+      {/* Top row: severity word + icon, and "How sure we are" tap control */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border-2 px-2.5 py-1 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)]",
+            "inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border-2 px-3 py-1 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)]",
             meta.badgeClasses,
           )}
         >
@@ -117,49 +135,85 @@ export function FlagCard({
           <span>{t(meta.labelKey)}</span>
         </span>
 
-        {confLabel && (
-          <span className="ctl-label text-[var(--ink-2)]">
-            {t("confidence_label")}: {confLabel}
-          </span>
+        {sureWord && sureTip && (
+          <button
+            type="button"
+            onClick={() => setSureOpen((v) => !v)}
+            aria-expanded={sureOpen}
+            className="min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 px-2 font-mono text-[length:var(--text-label)] uppercase tracking-[var(--tracking-label)] text-[var(--ink-2)] underline underline-offset-4 cursor-pointer"
+          >
+            <span>
+              {t("sure_label")}: {sureWord}
+            </span>
+          </button>
         )}
       </div>
 
-      <h3 className="ctl-h3 m-0 mb-4 text-[var(--ink)]">{title}</h3>
+      {sureOpen && sureTip && (
+        <p className="ctl-small m-0 mb-3 rounded-[var(--radius-sm)] bg-[var(--paper-2)] px-3.5 py-2.5 text-[var(--ink)]">
+          {sureTip}
+        </p>
+      )}
 
-      <div className={cn("grid gap-4", quote ? "md:grid-cols-2" : "grid-cols-1")}>
-        {quote && (
-          <QuoteBlock
-            quote={quote}
-            highlight={matchedPhrase}
-            label={t("flag_quote_heading")}
-          />
-        )}
+      {/* Plain-word title first */}
+      <h3 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{title}</h3>
 
-        <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] p-4">
-          <div>
-            <div className="ctl-label mb-2 text-[var(--ink-2)]">{t("flag_law_heading")}</div>
-            <p className="ctl-body m-0 text-[var(--ink)]">{explanation}</p>
-          </div>
+      {/* Tap to reveal quote, explanation, and law */}
+      {hasDetails && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setDetailsOpen((v) => !v)}
+            aria-expanded={detailsOpen}
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer ctl-no-print"
+          >
+            <span>{detailsOpen ? t("flag_hide_why") : t("flag_show_why")}</span>
+            <span aria-hidden="true">{detailsOpen ? "−" : "+"}</span>
+          </button>
 
-          {citation && (
-            <div className="pt-1">
-              <CitationChip citation={citation} stateCode={stateCode} />
+          {detailsOpen && (
+            <div className="mt-4 flex flex-col gap-4">
+              <div className={cn("grid gap-4", quote ? "md:grid-cols-2" : "grid-cols-1")}>
+                {quote && (
+                  <QuoteBlock
+                    quote={quote}
+                    highlight={matchedPhrase}
+                    label={t("flag_quote_heading")}
+                  />
+                )}
+
+                <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper-2)] p-4">
+                  <div>
+                    <div className="ctl-label mb-1.5 text-[var(--ink-2)]">{t("flag_law_heading")}</div>
+                    <p className="ctl-body m-0 text-[var(--ink)]">{explanation}</p>
+                  </div>
+
+                  {citation && (
+                    <div className="pt-1">
+                      <CitationChip citation={citation} stateCode={stateCode} />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {escalated && (
+                <div
+                  role="note"
+                  className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-4 py-3 text-[var(--ink)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="font-mono text-[length:var(--text-small)] font-bold text-[var(--burgundy)]"
+                  >
+                    !
+                  </span>
+                  <p className="m-0 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]">
+                    {t("flag_get_help_note")}
+                  </p>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      </div>
-
-      {escalated && (
-        <div
-          role="note"
-          className="mt-4 flex items-start gap-2.5 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-4 py-3 text-[var(--ink)]"
-        >
-          <span aria-hidden="true" className="font-mono text-[length:var(--text-small)] font-bold text-[var(--burgundy)]">
-            !
-          </span>
-          <p className="m-0 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]">
-            {t("flag_escalate_note")}
-          </p>
         </div>
       )}
     </article>

@@ -33,18 +33,18 @@
   --surface-dark: var(--ink);
   --backdrop: color-mix(in srgb, var(--ink) 68%, transparent);
 
-  /* Text & surfaces on dark colour blocks (WCAG AA >= 4.5:1 on navy/forest/burgundy) */
+  /* Text & surfaces on dark colour blocks (WCAG AA >= 4.5:1 on navy/forest/burgundy/steel/slate) */
   --on-dark: var(--paper);
-  --on-dark-2: color-mix(in srgb, var(--paper) 86%, transparent);
-  --on-dark-muted: color-mix(in srgb, var(--paper) 76%, transparent);
-  --on-dark-border: color-mix(in srgb, var(--paper) 22%, transparent);
-  --on-dark-surface: color-mix(in srgb, var(--paper) 10%, transparent);
+  --on-dark-2: color-mix(in srgb, var(--paper) 90%, transparent);
+  --on-dark-muted: color-mix(in srgb, var(--paper) 82%, transparent);
+  --on-dark-border: color-mix(in srgb, var(--paper) 28%, transparent);
+  --on-dark-surface: color-mix(in srgb, var(--paper) 12%, transparent);
 
-  /* ── Map Patchwork Palette (reused from existing USStateMap) ── */
+  /* ── Map Patchwork Palette (all >= 4.6:1 AA with assigned ink/paper foreground) ── */
   --map-ocean: #D6E4F0;
   --map-navy: #1E3A5F;
   --map-steel: #3F6086;
-  --map-slate: #61809C;
+  --map-slate: #486682;
   --map-mist: #8A9BB3;
   --map-sage: #5A8B7A;
   --map-sage-soft: #7BA08F;
@@ -58,8 +58,8 @@
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* 8-step type scale, nothing below 12px */
-  --text-display: clamp(2.75rem, 5.2vw, 4.75rem); /* 44px – 76px */
+  /* Type scale, nothing below 12px */
+  --text-display: clamp(2.75rem, 6.2vw, 5rem); /* 44px – 80px */
   --leading-display: 0.98;
   --text-h2: clamp(1.875rem, 4.5vw, 3rem); /* 30px – 48px */
   --leading-h2: 1.08;
@@ -78,39 +78,37 @@
   --leading-quote: 1.6;
 
   /* ── Spacing Scale (4..128) ── */
-  --space-1: 0.25rem;   /* 4px */
-  --space-2: 0.5rem;    /* 8px */
-  --space-3: 0.75rem;   /* 12px */
-  --space-4: 1rem;      /* 16px */
-  --space-6: 1.5rem;    /* 24px */
-  --space-8: 2rem;      /* 32px */
-  --space-12: 3rem;     /* 48px */
-  --space-16: 4rem;     /* 64px */
-  --space-24: 6rem;     /* 96px */
-  --space-32: 8rem;     /* 128px */
-  --section-gap: clamp(3.5rem, 7vw, 6rem); /* 56px phone -> 96px desktop */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+  --space-32: 8rem;
+  --section-gap: clamp(3.5rem, 7vw, 6rem);
 
-  /* ── Radii (3 tokens only) ── */
-  --radius-sm: 8px;
-  --radius-md: 16px;
+  /* ── Two Radii Only (12px for cards/inputs/chips, 999px for buttons/pills) ── */
+  --radius-sm: 12px;
+  --radius-md: 12px;
   --radius-pill: 999px;
 
   /* ── Borders ── */
   --border-width: 2px;
   --border-ink: 2px solid var(--ink);
-  --border-quiet: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  --border-quiet: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   --border-subtle: 1px solid var(--paper-2);
 
-  /* ── Hard Offset Shadows (no blur) ── */
+  /* ── Single Hard Offset Shadow (4px everywhere, no blur) ── */
   --shadow-control: 4px 4px 0 0 var(--ink);
   --shadow-control-hover: 2px 2px 0 0 var(--ink);
-  --shadow-card: 6px 6px 0 0 var(--ink);
-  --shadow-card-hover: 3px 3px 0 0 var(--ink);
-  --shadow-clay: 6px 6px 0 0 var(--clay);
-  --shadow-clay-hover: 3px 3px 0 0 var(--clay);
-  --shadow-sage: 6px 6px 0 0 var(--sage);
-  --shadow-sage-hover: 3px 3px 0 0 var(--sage);
-  --shadow-sun: 6px 6px 0 0 var(--sun);
+  --shadow-card: 4px 4px 0 0 var(--ink);
+  --shadow-card-hover: 2px 2px 0 0 var(--ink);
+  --shadow-clay: 4px 4px 0 0 var(--clay);
+  --shadow-sage: 4px 4px 0 0 var(--sage);
+  --shadow-sun: 4px 4px 0 0 var(--sun);
   --shadow-burgundy: 4px 4px 0 0 var(--burgundy);
 
   /* ── Layout ── */
@@ -125,7 +123,7 @@
   --duration-reveal: 300ms;
   --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* ── Legacy Variable Aliases (for unmigrated illustrations/icons) ── */
+  /* ── Legacy Variable Aliases ── */
   --app-font-sans: var(--font-sans);
   --app-font-serif: var(--font-display);
   --app-font-mono: var(--font-mono);

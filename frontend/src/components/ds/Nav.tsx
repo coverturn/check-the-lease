@@ -42,7 +42,6 @@ export function Nav() {
         aria-label={lang === "es" ? "Navegación principal" : "Main navigation"}
         className="ctl-container flex h-[var(--nav-height)] items-center justify-between gap-4"
       >
-        {/* 1. Logo */}
         <Link
           href="/"
           className="inline-flex min-h-[44px] items-center no-underline"
@@ -51,7 +50,7 @@ export function Nav() {
           <Wordmark size="md" />
         </Link>
 
-        {/* Desktop items: State guides, Check my lease, Language switch */}
+        {/* Desktop items: State guides, language toggle, Check my lease (secondary pill so page hero owns the single filled primary CTA) */}
         <div className="hidden items-center gap-4 md:flex">
           <Link
             href="/states"
@@ -75,12 +74,12 @@ export function Nav() {
             {lang === "en" ? "ES" : "EN"}
           </button>
 
-          <Button href="/#check-lease" variant="primary" size="md">
+          <Button href="/check" variant="secondary" size="md">
             {t("nav_check_lease")}
           </Button>
         </div>
 
-        {/* Mobile controls: language switch + menu button */}
+        {/* Mobile controls */}
         <div className="flex items-center gap-2 md:hidden">
           <button
             type="button"
@@ -112,7 +111,6 @@ export function Nav() {
         </div>
       </nav>
 
-      {/* Mobile drawer */}
       {menuOpen && (
         <div
           id="mobile-nav-drawer"
@@ -129,8 +127,8 @@ export function Nav() {
             </Link>
 
             <Button
-              href="/#check-lease"
-              variant="primary"
+              href="/check"
+              variant="secondary"
               size="lg"
               onClick={() => setMenuOpen(false)}
               className="w-full"

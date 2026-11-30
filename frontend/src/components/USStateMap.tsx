@@ -2,6 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
+import { getStateColorTheme } from "@/lib/state-colors";
 import { cn } from "@/lib/utils";
 
 const GEO_URL = "/us-states.json";
@@ -37,33 +38,7 @@ export const STATE_NAMES: Record<string, string> = {
   AS: "American Samoa", MP: "N. Mariana Islands",
 };
 
-const STATE_FILL_VAR: Record<string, string> = {
-  WA: "var(--map-steel)", OR: "var(--map-clay)", CA: "var(--map-sage)",
-  AK: "var(--map-slate)", HI: "var(--map-burgundy)",
-  ID: "var(--map-sage)", MT: "var(--map-clay-soft)", WY: "var(--map-navy)",
-  CO: "var(--map-mist)", UT: "var(--map-sage-soft)", NV: "var(--map-steel)", AZ: "var(--map-clay)", NM: "var(--map-burgundy)",
-  ND: "var(--map-slate)", SD: "var(--map-mist)", NE: "var(--map-sage)",
-  KS: "var(--map-sand)", OK: "var(--map-burgundy)", TX: "var(--map-navy)",
-  MN: "var(--map-mist)", WI: "var(--map-slate)", MI: "var(--map-clay)",
-  IA: "var(--map-sage-soft)", IL: "var(--map-sage)", IN: "var(--map-navy)", OH: "var(--map-sand)",
-  MO: "var(--map-slate)", AR: "var(--map-mist)", LA: "var(--map-sage)",
-  KY: "var(--map-clay)", TN: "var(--map-navy)", VA: "var(--map-sand)",
-  WV: "var(--map-burgundy)", NC: "var(--map-slate)", SC: "var(--map-mist)",
-  GA: "var(--map-clay)", FL: "var(--map-sage)", AL: "var(--map-navy)", MS: "var(--map-sand)",
-  NY: "var(--map-burgundy)", PA: "var(--map-slate)", ME: "var(--map-mist)",
-  NH: "var(--map-clay)", VT: "var(--map-sage)", MA: "var(--map-navy)",
-  RI: "var(--map-sand)", CT: "var(--map-burgundy)", NJ: "var(--map-slate)",
-  DE: "var(--map-mist)", MD: "var(--map-clay)", DC: "var(--map-sage)",
-};
-
-const TERRITORY_INFO: { abbr: string; fillVar: string }[] = [
-  { abbr: "DC", fillVar: "var(--map-sage)" },
-  { abbr: "PR", fillVar: "var(--map-steel)" },
-  { abbr: "GU", fillVar: "var(--map-mist)" },
-  { abbr: "VI", fillVar: "var(--map-clay)" },
-  { abbr: "AS", fillVar: "var(--map-burgundy)" },
-  { abbr: "MP", fillVar: "var(--map-slate)" },
-];
+const TERRITORY_CODES = ["DC", "PR", "GU", "VI", "AS", "MP"] as const;
 
 export function USFlag({ width: w = 52, height: h = 28 }: { width?: number; height?: number }) {
   const stripeH = h / 13;
@@ -131,7 +106,6 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
 
   return (
     <div ref={wrapperRef} className="relative w-full">
-      {/* Patchwork map frame */}
       <div className="relative rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--map-ocean)] shadow-[var(--shadow-card)]">
         <div className="overflow-hidden rounded-[calc(var(--radius-md)-2px)] leading-none">
           <ComposableMap
@@ -146,7 +120,7 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
                 geographies.map((geo) => {
                   const abbr = FIPS_TO_ABBR[geo.id as string];
                   if (!abbr) return null;
-                  const fill = STATE_FILL_VAR[abbr] ?? "var(--map-slate)";
+                  const fill = getStateColorTheme(abbr).bgVar;
                   const isSelected = selectedState === abbr;
                   const isHov = hovered === abbr;
                   return (
@@ -198,11 +172,11 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
           </ComposableMap>
         </div>
 
-        {/* Active / hovered state readout inside bottom-left */}
+        {/* Active / hovered state label inside bottom-left */}
         <div
           aria-live="polite"
           aria-atomic="true"
-          className="pointer-events-none absolute bottom-3 left-3"
+          className="pointer-events-none absolute bottom-3 left-3 hidden sm:block"
         >
           {active && (
             <div className="rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--ink)] px-3 py-2 text-[var(--paper)]">
@@ -241,14 +215,15 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
         </div>
       </div>
 
-      {/* DC & US Territories row */}
+      {/* Territories in ONE sideways-scrolling row */}
       <div className="mt-4">
         <div className="ctl-label mb-2 text-[var(--ink-2)]">{t("map_territories_label")}</div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {TERRITORY_INFO.map(({ abbr, fillVar }) => {
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {TERRITORY_CODES.map((abbr) => {
             const isSelected = selectedState === abbr;
             const name = STATE_NAMES[abbr] ?? abbr;
+            const fillVar = getStateColorTheme(abbr).bgVar;
             return (
               <button
                 key={abbr}
@@ -257,23 +232,21 @@ export function USStateMap({ selectedState, onStateClick }: USStateMapProps) {
                 aria-pressed={isSelected}
                 aria-label={`${name} (${abbr})`}
                 className={cn(
-                  "min-h-[44px] flex flex-col items-start rounded-[var(--radius-sm)] border-2 px-3 py-2.5 text-left cursor-pointer transition-colors duration-150",
+                  "min-h-[44px] shrink-0 inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-4 py-2 text-left cursor-pointer transition-colors duration-150",
                   isSelected
                     ? "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)] shadow-[var(--shadow-control)]"
                     : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-2)]",
                 )}
               >
-                <span className="mb-1 flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="h-3 w-3 rounded-full border border-[var(--ink)]"
-                    style={{ backgroundColor: fillVar }}
-                  />
-                  <span className="font-mono text-[length:var(--text-label)] font-bold tracking-[var(--tracking-label)]">
-                    {abbr}
-                  </span>
+                <span
+                  aria-hidden="true"
+                  className="h-3 w-3 shrink-0 rounded-full border border-[var(--ink)]"
+                  style={{ backgroundColor: fillVar }}
+                />
+                <span className="font-mono text-[length:var(--text-label)] font-bold">
+                  {abbr}
                 </span>
-                <span className="w-full truncate font-sans text-[length:var(--text-small)] text-[var(--ink-2)]">
+                <span className="whitespace-nowrap font-sans text-[length:var(--text-small)] font-medium">
                   {name}
                 </span>
               </button>
