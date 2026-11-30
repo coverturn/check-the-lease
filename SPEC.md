@@ -133,6 +133,8 @@ Each step is a function with typed input and output (Pydantic). Each can be run 
 | 7. Escalate | scored findings, `Plan`, `Document` | findings marked "get this checked by a professional", plus scan-level warnings | Code |
 | 8. Output | everything | plain-English summary, sorted flags, missing protections, questions, next steps | Yes |
 
+**Order of execution (changed 30 November after the audit):** Self-check runs before Score, so that whether the second pass agreed can count as evidence in the confidence score. The eight steps are the same. The order is ingest, plan, extract, analyse, self-check, score, escalate, output.
+
 Rules that hold throughout:
 - **Ingest:** PDF, Word (.docx), images and scanned PDFs. Text recognition runs inside the container (Tesseract), so no extra company sees the document. File type is checked by content, not by name. Size and page caps. Malware scan before parsing. Parsing runs in a separate process with a time limit.
 - **Long documents:** no silent cut at 45,000 characters. Text is split by section, and nothing is dropped without telling the user.

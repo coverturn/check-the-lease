@@ -168,3 +168,12 @@
 - With Neon paused, Claude fixed four audit findings directly on `v2-audit-fixes`: upload caps (1, in part), provider error bodies (6), citations tied to their rule (14), blank model output (15). 12 new tests. Full suite: 109 passed, 4 skipped.
 - The attack was reproduced first. On the audited code a 79 KB Word file was accepted as 35 million characters and 3,501 sections, which is 3,501 paid Extract calls. With the fix it is refused in under a second.
 - A lesson inside the lesson: the first two versions of the test file were rejected by the old code for unrelated reasons (an invalid archive, then one text node too large for the XML parser), so those tests would have passed without proving anything. The test only counted once the old code was shown to accept the file.
+
+**More audit fixes by the reviewer (30 November, 12:25)**
+- Findings 4, 7 and 16 fixed on `v2-audit-fixes`. Full suite: 126 passed, 4 skipped.
+- Finding 4: a code guard removes any sentence in the model's free text that names a statute, bill or case not on file for the state, or uses an advice phrase. It drops whole sentences and never rewrites. Run against all 526 cited rules, it wrongly stripped none.
+- The guard's own tests caught a bug in it: the first sentence splitter broke "Cal. Civ. Code" and "Smith v. Jones" apart, so fragments of a removed sentence survived. Fixed with a splitter that knows legal abbreviations.
+- Finding 7: confidence was a formula with a floor of 0.65. It is now a sum of three pieces of evidence with no floor: the finding names a retrieved rule, how well that rule matched, and whether the second pass agreed. Self-check now runs before Score. A real document with no extracted clauses raises a warning.
+- Finding 16: a finding the checker could not judge is kept, marked unverified, scored lower and escalated. Before, it discarded the whole scan.
+- Not verified: none of this has been run against the real model. The guard may strip sentences from real output that it should keep. That needs a live eval run.
+- Seven of the nine must-fix findings now have a fix or a partial fix. Open: 2 (a scan blocks the server), 8 (the CI eval cannot fail), 9 (PDF library), and parts of 1, 3 and 5.
