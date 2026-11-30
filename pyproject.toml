@@ -12,7 +12,7 @@ dependencies = [
     "uvicorn>=0.32,<1",
     "pydantic>=2.9,<3",
     "httpx>=0.27,<1",
-    "pypdf>=5.0,<6",
+    "pypdf>=6.21.4,<7",
     "python-docx>=1.1,<2",
     "pyyaml>=6.0,<7",
     "python-multipart>=0.0.12,<1",
@@ -27,8 +27,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3,<9",
+    "pytest>=9.0.3,<10",
     "ruff>=0.8,<1",
+    "mypy>=1.11,<2",
+    "types-PyYAML>=6.0,<7",
 ]
 
 [tool.setuptools.packages.find]
@@ -47,3 +49,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+explicit_package_bases = true
+ignore_missing_imports = true
+exclude = ["engine/tests/"]

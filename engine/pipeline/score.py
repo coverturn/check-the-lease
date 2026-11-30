@@ -2,8 +2,53 @@
 
 from __future__ import annotations
 
-from engine.packs.schema import Pack
+from engine.packs.schema import Pack, Rule
 from engine.pipeline.models import ConfidenceLabel, Finding, Severity
+
+# Baseline severity weights derived from rule data (clause category), not from
+# the language model's self-reported severity_signal (audit finding 7).
+_CLAUSE_TYPE_SEVERITY_WEIGHTS: dict[str, float] = {
+    "deposit": 0.85,
+    "eviction": 0.90,
+    "habitability": 0.90,
+    "retaliation": 0.90,
+    "fair_housing": 0.90,
+    "entry": 0.65,
+    "termination": 0.80,
+    "fees": 0.65,
+    "late_fees": 0.65,
+    "rent": 0.70,
+    "repairs": 0.70,
+    "utilities": 0.60,
+    "disclosures": 0.55,
+    "notice": 0.65,
+    "subletting": 0.55,
+    "pets": 0.45,
+    "other": 0.45,
+}
+_UNVERIFIED_SEVERITY_MULTIPLIER = 0.70
+
+
+def _rule_severity_score(
+    matched_rule: Rule | None, *, verified: bool, fallback_signal: float
+) -> float:
+    """Compute a 0..1 severity score from rule metadata instead of trusting the model."""
+    if matched_rule is not None:
+        if matched_rule.severity_weight is not None:
+            base = matched_rule.severity_weight
+        elif matched_rule.clause_types:
+            base = max(
+                _CLAUSE_TYPE_SEVERITY_WEIGHTS.get(ct.strip().lower(), 0.55)
+                for ct in matched_rule.clause_types
+            )
+        else:
+            base = 0.60
+    else:
+        # Unmatched findings cannot rely on an arbitrary high model signal.
+        base = min(fallback_signal, 0.65)
+    if not verified:
+        base *= _UNVERIFIED_SEVERITY_MULTIPLIER
+    return round(max(0.0, min(1.0, base)), 2)
 
 
 def _label_confidence(score: float, pack: Pack) -> ConfidenceLabel:
@@ -44,10 +89,12 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
 
     for finding in findings:
         matched_score: float | None = None
+        matched_rule: Rule | None = None
         if finding.rule_id is not None:
             for item in finding.retrieved_rules:
                 if item.rule.id == finding.rule_id:
                     matched_score = item.score
+                    matched_rule = item.rule
                     break
 
         raw_confidence = 0.0
@@ -59,7 +106,12 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
 
         confidence = round(max(0.0, min(1.0, raw_confidence)), 2)
         confidence_label = _label_confidence(confidence, pack)
-        severity = _label_severity(finding.severity_signal, pack)
+        severity_score = _rule_severity_score(
+            matched_rule,
+            verified=finding.verified,
+            fallback_signal=finding.severity_signal,
+        )
+        severity = _label_severity(severity_score, pack)
 
         scored.append(
             finding.model_copy(

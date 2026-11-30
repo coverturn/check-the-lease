@@ -29,28 +29,30 @@ else
     --project="${PROJECT_ID}"
 fi
 
-# 2. Create or update OIDC Provider restricted strictly to GITHUB_REPO.
+ATTR_CONDITION="assertion.repository == '${GITHUB_REPO}' && (assertion.ref == 'refs/heads/main' || assertion.ref == 'refs/heads/v2')"
+
+# 2. Create or update OIDC Provider restricted strictly to GITHUB_REPO and main/v2 refs.
 if "${GCLOUD}" iam workload-identity-pools providers describe "${PROVIDER_ID}" \
   --workload-identity-pool="${POOL_ID}" \
   --location=global \
   --project="${PROJECT_ID}" >/dev/null 2>&1; then
-  echo "Updating Workload Identity Provider ${PROVIDER_ID} condition for ${GITHUB_REPO}..."
+  echo "Updating Workload Identity Provider ${PROVIDER_ID} condition for ${GITHUB_REPO} (main/v2 only)..."
   "${GCLOUD}" iam workload-identity-pools providers update-oidc "${PROVIDER_ID}" \
     --workload-identity-pool="${POOL_ID}" \
     --location=global \
     --issuer-uri="https://token.actions.githubusercontent.com" \
     --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-    --attribute-condition="assertion.repository == '${GITHUB_REPO}'" \
+    --attribute-condition="${ATTR_CONDITION}" \
     --project="${PROJECT_ID}" >/dev/null
 else
-  echo "Creating Workload Identity Provider ${PROVIDER_ID} for ${GITHUB_REPO}..."
+  echo "Creating Workload Identity Provider ${PROVIDER_ID} for ${GITHUB_REPO} (main/v2 only)..."
   "${GCLOUD}" iam workload-identity-pools providers create-oidc "${PROVIDER_ID}" \
     --workload-identity-pool="${POOL_ID}" \
     --location=global \
     --display-name="GitHub Actions OIDC" \
     --issuer-uri="https://token.actions.githubusercontent.com" \
     --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-    --attribute-condition="assertion.repository == '${GITHUB_REPO}'" \
+    --attribute-condition="${ATTR_CONDITION}" \
     --project="${PROJECT_ID}"
 fi
 

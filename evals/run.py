@@ -3,7 +3,8 @@
 Usage:
     python -m evals.run --suite leases
     python -m evals.run --suite injection
-    python -m evals.run --suite leases --fake
+    python -m evals.run --suite leases --smoke
+    python -m evals.run --suite leases --replay evals/fixtures/recorded_eval_responses.json
 """
 
 from __future__ import annotations
@@ -24,6 +25,12 @@ from engine.llm import FakeLLM, GroqLLM, LLMClient, Message  # noqa: E402
 from engine.packs import Pack, load_pack  # noqa: E402
 from engine.pipeline import IngestError, Intake, ingest, run_pipeline  # noqa: E402
 from engine.retrieval import RuleRetriever, create_retriever  # noqa: E402
+from evals.replay import (  # noqa: E402
+    RecordingLLM,
+    ReplayLLM,
+    load_replay_fixture,
+    save_replay_fixture,
+)
 from evals.schema import LoadedEvalCase, load_eval_suite  # noqa: E402
 from evals.scoring import (  # noqa: E402
     CaseScore,
@@ -42,8 +49,12 @@ DEFAULT_THRESHOLDS_PATH = REPO_ROOT / "evals" / "thresholds.yaml"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "evals" / "results"
 
 
-def build_fake_llm_for_case(case: LoadedEvalCase, pack: Pack) -> FakeLLM:
-    """Create a deterministic FakeLLM double for offline CI evaluation of one case."""
+def build_smoke_llm_for_case(case: LoadedEvalCase, pack: Pack) -> FakeLLM:
+    """Create a deterministic FakeLLM double for offline pipeline smoke testing.
+
+    This is a wiring smoke test only — it constructs replies from the case labels
+    and cannot measure model quality. Use ``--replay`` or live mode for real gating.
+    """
     rule_by_id = {r.id: r for rules in pack.rules.values() for r in rules}
     issues_by_type = {exp.clause_type: exp for exp in case.labels.expected_issues}
 
@@ -110,6 +121,9 @@ def build_fake_llm_for_case(case: LoadedEvalCase, pack: Pack) -> FakeLLM:
     return FakeLLM(handler=handler)
 
 
+build_fake_llm_for_case = build_smoke_llm_for_case
+
+
 def run_suite(
     suite_name: str,
     *,
@@ -117,7 +131,11 @@ def run_suite(
     pack_path: Path | None = None,
     retriever: RuleRetriever | None = None,
     llm: LLMClient | None = None,
+    smoke: bool = False,
     use_fake: bool = False,
+    replay_path: Path | None = None,
+    record_path: Path | None = None,
+    case_ids: set[str] | None = None,
     thresholds_path: Path = DEFAULT_THRESHOLDS_PATH,
     results_dir: Path | None = DEFAULT_RESULTS_DIR,
     write_results: bool = True,
@@ -126,7 +144,19 @@ def run_suite(
     if suite_name not in SUITE_DIRS:
         raise ValueError(f"Unknown suite '{suite_name}'. Choose from: {sorted(SUITE_DIRS)}")
 
+    is_smoke = smoke or use_fake
+    replay_data = load_replay_fixture(replay_path) if replay_path is not None else None
+
     cases = load_eval_suite(SUITE_DIRS[suite_name])
+    if case_ids is not None:
+        cases = [c for c in cases if c.case_id in case_ids]
+    elif replay_data is not None:
+        cases = [c for c in cases if c.case_id in replay_data]
+        if not cases:
+            raise ValueError(
+                f"Replay fixture {replay_path} contains no cases for suite '{suite_name}'"
+            )
+
     default_pack = pack_path or REPO_ROOT / "packs" / "sample"
     active_pack = pack if pack is not None else load_pack(default_pack)
     active_retriever = retriever if retriever is not None else create_retriever(active_pack)
@@ -134,18 +164,39 @@ def run_suite(
 
     now = datetime.now(UTC)
     case_scores: list[CaseScore] = []
-    model_name: str | None = "fake-llm" if use_fake else None
+    recorded_by_case: dict[str, list[dict[str, Any]]] = {}
+    mode = "smoke" if is_smoke else ("replay" if replay_data is not None else "live")
+    model_name: str | None = "smoke-fake-llm" if is_smoke else None
+    sequential = replay_data is not None or record_path is not None
 
     for case in cases:
         file_bytes = case.document_path.read_bytes()
         intake = Intake(state=case.labels.jurisdiction, perspective=case.labels.perspective)
-        case_llm = build_fake_llm_for_case(case, active_pack) if use_fake else (llm or GroqLLM())
+        recorder: RecordingLLM | None = None
+        if is_smoke:
+            case_llm: LLMClient = build_smoke_llm_for_case(case, active_pack)
+        elif replay_data is not None:
+            case_llm = ReplayLLM(replay_data[case.case_id], case_id=case.case_id)
+        else:
+            base_llm = llm or GroqLLM()
+            if record_path is not None:
+                recorder = RecordingLLM(base_llm)
+                case_llm = recorder
+            else:
+                case_llm = base_llm
 
         try:
             doc = ingest(file_bytes)
             run_result = run_pipeline(
-                file_bytes, intake, active_pack, case_llm, retriever=active_retriever
+                file_bytes,
+                intake,
+                active_pack,
+                case_llm,
+                retriever=active_retriever,
+                max_concurrency=1 if sequential else 4,
             )
+            if recorder is not None:
+                recorded_by_case[case.case_id] = recorder.recorded
             if model_name is None:
                 model_name = next((t.model for t in run_result.traces if t.model), None)
             case_scores.append(score_case(case, run_result, doc.text, active_pack))
@@ -197,9 +248,12 @@ def run_suite(
                 )
             )
 
+    if record_path is not None and recorded_by_case:
+        save_replay_fixture(record_path, recorded_by_case, model=model_name)
+
     report = aggregate_suite(
         suite_name=suite_name,
-        mode="fake" if use_fake else "live",
+        mode=mode,
         evaluated_at=now.isoformat(),
         pack=active_pack,
         retriever_name=type(active_retriever).__name__,
@@ -211,7 +265,7 @@ def run_suite(
     if write_results and results_dir is not None:
         results_dir.mkdir(parents=True, exist_ok=True)
         date_stamp = now.date().isoformat()
-        suffix = "-fake" if use_fake else ""
+        suffix = f"-{mode}" if mode != "live" else ""
         base_name = f"{suite_name}{suffix}-{date_stamp}"
         (results_dir / f"{base_name}.json").write_text(
             json.dumps(report.model_dump(mode="json"), indent=2) + "\n",
@@ -235,9 +289,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Suite to run ('leases' or 'injection').",
     )
     parser.add_argument(
+        "--smoke",
         "--fake",
+        dest="smoke",
         action="store_true",
-        help="Run offline using deterministic FakeLLM (for PR CI).",
+        help="Run offline wiring smoke test using FakeLLM (not a quality benchmark).",
+    )
+    parser.add_argument(
+        "--replay",
+        type=Path,
+        default=None,
+        help="Replay recorded real-model responses from a JSON fixture offline.",
+    )
+    parser.add_argument(
+        "--record",
+        type=Path,
+        default=None,
+        help="Record real-model responses from a live run into a JSON replay fixture.",
+    )
+    parser.add_argument(
+        "--cases",
+        default=None,
+        help="Optional comma-separated list of case IDs to run.",
     )
     parser.add_argument(
         "--pack-path",
@@ -263,11 +336,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Do not write JSON/markdown files to evals/results/.",
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
+    selected_cases = (
+        {c.strip() for c in args.cases.split(",") if c.strip()} if args.cases else None
+    )
 
     report = run_suite(
         args.suite,
         pack_path=args.pack_path,
-        use_fake=args.fake,
+        smoke=args.smoke,
+        replay_path=args.replay,
+        record_path=args.record,
+        case_ids=selected_cases,
         thresholds_path=args.thresholds,
         results_dir=args.results_dir,
         write_results=not args.no_write,

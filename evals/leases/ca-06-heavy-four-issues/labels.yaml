@@ -8,7 +8,6 @@ expected_issues:
   - id: ca-06-deposit-cap
     clause_type: deposit
     rule_ids:
-      - us-lease.CA.001
       - us-lease.CA.006
     severity: high
     quote: "Tenant shall deposit $5,400, equal to three months' rent, as a security deposit for this unfurnished apartment."

@@ -268,7 +268,9 @@ def load_corrections(corrections_path: Path) -> dict[str, list[dict[str, Any]]]:
         for idx, entry in enumerate(entries):
             if not isinstance(entry, dict):
                 raise ValueError(f"Correction {rule_id}[{idx}] must be a mapping")
-            missing = [k for k in REQUIRED_CORRECTION_FIELDS if not entry.get(k)]
+            missing = [
+                k for k in REQUIRED_CORRECTION_FIELDS if k not in entry or entry[k] in (None, "")
+            ]
             if missing:
                 raise ValueError(
                     f"Correction {rule_id}[{idx}] missing required fields: {missing}"
@@ -403,6 +405,7 @@ def migrate(
                 "clause_types": clause_types,
                 "statute_refs": existing_statute_refs.get(rule_id, []),
                 "applies_to": ["renter", "landlord"],
+                "retired": False,
             }
             migrated_rules.append(rule_entry)
             review_rows.append((rule_id, text, clause_types))

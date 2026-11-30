@@ -15,13 +15,15 @@ This directory contains idempotent scripts that provision, deploy, migrate, and 
 | Artifact Registry repo | `ctl-engine` | Docker (`STANDARD_REPOSITORY`) | `us-central1` |
 | Cloud SQL instance | `ctl-db` | PostgreSQL 16 (`ENTERPRISE`, `db-f1-micro`, 10 GB `PD_SSD`, `storageAutoResize: false`, `ZONAL`, automated backups enabled at 03:00 UTC, deletion protection enabled, `pgvector` extension enabled) | `us-central1` |
 | Cloud SQL database & user | `check_the_lease` / `ctl` | Random 24-byte hex password stored only in Secret Manager | `ctl-db` |
-| Cloud Run service | `ctl-engine` | 1 vCPU, 2 GiB memory, 120s timeout, `min-instances=0`, `max-instances=2`, built-in Cloud SQL Unix socket connector, secrets mounted from Secret Manager, `DAILY_SPEND_CAP_USD=5.00` | `us-central1` |
+| Cloud Run service | `ctl-engine` | 1 vCPU, 2 GiB memory, 120s timeout, `min-instances=0`, `max-instances=2`, built-in Cloud SQL Unix socket connector, secrets mounted from Secret Manager, `DAILY_SPEND_CAP_USD=5.00`, `TRUSTED_CLIENT_IP_HEADER=X-Client-IP` | `us-central1` |
 | Cloud Run job | `ctl-migrate` | 1 vCPU, 2 GiB memory, 600s timeout, runs `python -m engine db migrate && python -m engine db load-pack` | `us-central1` |
 | Secret Manager secrets | `groq-api-key`, `engine-shared-key`, `db-password`, `database-url` | Automatic replication; values piped via stdin only | `check-the-lease` |
 | Service account | `ctl-engine@check-the-lease.iam.gserviceaccount.com` | `roles/cloudsql.client`, `roles/cloudtrace.agent`, `roles/logging.logWriter` on project; `roles/secretmanager.secretAccessor` bound **only** on the four named secrets | `check-the-lease` |
-| Workload Identity Federation | Pool `github-pool`, OIDC provider `github-provider` | Issuer `https://token.actions.githubusercontent.com`; restricted to `assertion.repository == 'coverturn/check-the-lease'`; `principalSet` granted `roles/artifactregistry.writer` on `ctl-engine`, `roles/run.developer` on project, `roles/iam.serviceAccountUser` on `ctl-engine` SA | `global` |
+| Workload Identity Federation | Pool `github-pool`, OIDC provider `github-provider` | Issuer `https://token.actions.githubusercontent.com`; restricted to `assertion.repository == 'coverturn/check-the-lease' && (assertion.ref == 'refs/heads/main' || assertion.ref == 'refs/heads/v2')`; `principalSet` granted `roles/artifactregistry.writer` on `ctl-engine`, `roles/run.developer` on project, `roles/iam.serviceAccountUser` on `ctl-engine` SA | `global` |
 
 > **Health endpoint note:** Google Front End globally intercepts `/healthz` on `*.run.app` domains and returns a Google 404 before requests reach the container. The engine serves `{"ok": true}` on both `/healthz` (for local Docker health checks and `SPEC.md` §9) and `/health` (for Cloud Run smoke checks).
+>
+> **Proxy client-IP header note:** Cloud Run sets `TRUSTED_CLIENT_IP_HEADER=X-Client-IP` and ignores spoofable `X-Forwarded-For` values. When the Cloudflare Worker proxies visitor traffic to the engine, it must set `X-Client-IP` from `CF-Connecting-IP` so per-IP rate limiting tracks real callers.
 
 ---
 
@@ -80,7 +82,7 @@ Set these three **Repository Variables** in GitHub (**Settings → Secrets and v
 | `GCP_REGION` | `us-central1` |
 | `WIF_PROVIDER` | `projects/175160845901/locations/global/workloadIdentityPools/github-pool/providers/github-provider` |
 
-> **Repository transfer warning:** The Workload Identity Provider attribute condition explicitly names `coverturn/check-the-lease` (`assertion.repository == 'coverturn/check-the-lease'`), and IAM bindings reference that exact repository `principalSet`. If this repository is moved to another GitHub account or renamed, you **must** re-run `GITHUB_REPO=<new-owner>/<new-repo> ./infra/07-wif.sh` before CI deploys will authenticate again.
+> **Repository transfer warning:** The Workload Identity Provider attribute condition explicitly names `coverturn/check-the-lease` and restricts token exchange to `refs/heads/main` and `refs/heads/v2` (`assertion.repository == 'coverturn/check-the-lease' && (assertion.ref == 'refs/heads/main' || assertion.ref == 'refs/heads/v2')`), and IAM bindings reference that exact repository `principalSet`. If this repository is moved to another GitHub account or renamed, you **must** re-run `GITHUB_REPO=<new-owner>/<new-repo> ./infra/07-wif.sh` before CI deploys will authenticate again.
 
 ---
 

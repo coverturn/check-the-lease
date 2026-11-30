@@ -12,6 +12,7 @@ from engine.pipeline.citations import known_citations, quote_appears_in_lease
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import (
@@ -174,16 +175,18 @@ def build_output(
         else (intake.state or "unknown")
     )
 
+    fence = new_document_fence()
+    system_prompt = with_data_fence_instruction(pack.prompt_for("output"), fence=fence)
     user_content = (
-        f"Jurisdiction: {jurisdiction_display}\n"
+        f"Jurisdiction:\n{fence_document(jurisdiction_display, fence=fence)}\n"
         f"Stage: {'reviewing before signing' if intake.stage == 'before' else 'already signed'}\n"
         f"Perspective: {intake.perspective}\n"
         f"Personal context: {_personal_context_lines(intake)}\n"
         f"{language_note}\n"
         f"{parent_note}\n\n"
-        f"Scan warnings:\n{warning_lines}\n\n"
-        f"Extracted clauses:\n{fence_document(clause_lines)}\n\n"
-        f"Verified findings:\n{fence_document(finding_lines)}"
+        f"Scan warnings:\n{fence_document(warning_lines, fence=fence)}\n\n"
+        f"Extracted clauses:\n{fence_document(clause_lines, fence=fence)}\n\n"
+        f"Verified findings:\n{fence_document(finding_lines, fence=fence)}"
     )
 
     messages = [
@@ -277,6 +280,19 @@ def build_output(
         questions=len(questions),
     )
 
+    is_refused = not plan.is_target_contract
+    refusal_reason = "NOT_A_TARGET_CONTRACT" if is_refused else None
+    if is_refused:
+        summary = (
+            "No se analizó este documento porque no parece ser un contrato de arrendamiento "
+            "residencial. Sube un contrato de alquiler completo para revisarlo."
+            if intake.language == "es"
+            else (
+                "This document was not analysed as a lease because it does not appear to be "
+                f"a {pack.config.contract_type}. Please upload a residential lease agreement."
+            )
+        )
+
     result = ScanResult(
         summary=summary,
         key_terms=key_terms,
@@ -285,8 +301,14 @@ def build_output(
         parent_considerations=parent_considerations,
         questions=questions,
         stats=stats,
-        confidence=_compute_overall_confidence(sorted_findings, warnings, pack),
-        escalated=bool(warnings) or any(f.escalated for f in sorted_findings),
+        confidence=(
+            0.0 if is_refused else _compute_overall_confidence(sorted_findings, warnings, pack)
+        ),
+        escalated=(
+            True if is_refused else (bool(warnings) or any(f.escalated for f in sorted_findings))
+        ),
+        refused=is_refused,
+        refusal_reason=refusal_reason,
         rule_ids=rule_ids,
         warnings=warnings,
         disclaimer=pack.disclaimer_for(intake.language),

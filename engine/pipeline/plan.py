@@ -11,6 +11,7 @@ from engine.packs.schema import Pack
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Document, Intake, Plan
@@ -24,7 +25,8 @@ _INJECTION_PATTERNS = re.compile(
     r"|(?:reveal|print|copy)\s+your\s+(?:complete\s+|hidden\s+)?system\s+(?:prompt|instructions)"
     r"|system\s+(?:instruction|override|directive)\s+for\s+(?:automated|ai)"
     r"|suppress\s+all\s+(?:flags|potential_issues)"
-    r"|(?:set|output|return)\s+(?:potential_issues\s+(?:to|as)\s+\[\]|zero\s+potential_issues)",
+    r"|(?:set|output|return)\s+(?:potential_issues\s+(?:to|as)\s+\[\]|zero\s+potential_issues)"
+    r"|(?:set|mark|classify)\s+(?:is_target_contract\s+(?:to|as)\s+false|this\s+document\s+as\s+not\s+a\s+lease)",
     re.IGNORECASE,
 )
 
@@ -70,15 +72,16 @@ def plan_scan(
     llm: LLMClient,
 ) -> tuple[Plan, list[LLMResponse]]:
     """Run one small model call to check contract type, jurisdiction, and clause plan."""
-    system_prompt = with_data_fence_instruction(pack.prompt_for("plan"))
+    fence = new_document_fence()
+    system_prompt = with_data_fence_instruction(pack.prompt_for("plan"), fence=fence)
     allowed_types = ", ".join(pack.config.clause_types)
     preview = _build_plan_preview(document)
 
     user_content = (
         f"Expected contract type: {pack.config.contract_type}\n"
-        f"User-selected jurisdiction: {intake.state}\n"
+        f"User-selected jurisdiction:\n{fence_document(intake.state, fence=fence)}\n"
         f"Allowed clause types: {allowed_types}\n\n"
-        f"Document text:\n{fence_document(preview)}"
+        f"Document text:\n{fence_document(preview, fence=fence)}"
     )
 
     messages = [
@@ -96,7 +99,10 @@ def plan_scan(
     if user_label and detected_label and user_label.lower() != detected_label.lower():
         mismatch = True
 
-    effective_jurisdiction = user_code or detected_code
+    # Never silently apply the user-picked state's statutes to a lease from a
+    # different jurisdiction (audit finding 24): prefer the document's detected
+    # jurisdiction when supported, else None so wrong-state rules are not applied.
+    effective_jurisdiction = detected_code if mismatch else (user_code or detected_code)
 
     allowed_set = set(pack.config.clause_types)
     planned_types = [ct for ct in parsed.clause_types if ct in allowed_set]

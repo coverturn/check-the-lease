@@ -21,7 +21,7 @@ class Intake(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    state: str = Field(min_length=1)
+    state: str = Field(min_length=1, max_length=64)
     stage: Stage = "before"
     perspective: Perspective = "renter"
     is_parent: bool = Field(default=False, alias="isParent")
@@ -169,6 +169,8 @@ class ScanResult(BaseModel):
     stats: ScanStats
     confidence: float = Field(ge=0.0, le=1.0)
     escalated: bool = False
+    refused: bool = False
+    refusal_reason: str | None = None
     rule_ids: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     disclaimer: str = ""

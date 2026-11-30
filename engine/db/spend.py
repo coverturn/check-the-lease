@@ -65,7 +65,7 @@ class DatabaseSpendTracker(SpendTracker):
                     """
                 )
                 row = cur.fetchone()
-                return float(row[0]) if row and row[0] is not None else 0.0
+                return float(str(row[0])) if row and row[0] is not None else 0.0
 
     def record_usage(
         self,

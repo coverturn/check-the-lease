@@ -6,9 +6,12 @@ from pydantic import BaseModel, Field
 
 from engine.llm.base import LLMClient, LLMResponse, Message
 from engine.packs.schema import Pack
+from engine.pipeline.errors import PipelineError
+from engine.pipeline.limits import get_document_limits
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Clause, Document, Plan
@@ -27,6 +30,7 @@ class _ExtractLLMOutput(BaseModel):
     """Structured schema expected from the Extract model call."""
 
     clauses: list[_ExtractedClauseItem] = Field(default_factory=list)
+    suspected_prompt_injection: bool = False
 
 
 def _locate_quote(quote: str, document_text: str) -> int | None:
@@ -45,24 +49,34 @@ def extract_clauses(
     llm: LLMClient,
 ) -> tuple[list[Clause], list[LLMResponse]]:
     """Extract clauses across every section of the document with verbatim quotes."""
-    system_prompt = with_data_fence_instruction(pack.prompt_for("extract"))
+    base_system_prompt = pack.prompt_for("extract")
     allowed_types = set(pack.config.clause_types)
     fallback_type = "other" if "other" in allowed_types else pack.config.clause_types[-1]
     target_types = ", ".join(plan.clause_types or pack.config.clause_types)
 
+    limits = get_document_limits()
     sections = document.sections if document.sections else [document.text]
+    if len(sections) > limits.max_sections:
+        raise PipelineError(
+            f"This document has {len(sections)} sections, over the limit of {limits.max_sections}. "
+            "Please upload the lease on its own, without attachments or appendices.",
+            code="DOCUMENT_TOO_LONG",
+            http_status=413,
+        )
     all_clauses: list[Clause] = []
     all_responses: list[LLMResponse] = []
     seen_quotes: set[tuple[str, str]] = set()
 
     for idx, section in enumerate(sections, start=1):
+        fence = new_document_fence()
+        system_prompt = with_data_fence_instruction(base_system_prompt, fence=fence)
         section_header = (
             f"Section {idx} of {len(sections)}:\n" if len(sections) > 1 else ""
         )
         user_content = (
             f"Contract type: {pack.config.contract_type}\n"
             f"Target clause types: {target_types}\n"
-            f"{section_header}{fence_document(section)}"
+            f"{section_header}{fence_document(section, fence=fence)}"
         )
         messages = [
             Message(role="system", content=system_prompt),
@@ -72,6 +86,8 @@ def extract_clauses(
             llm, messages, _ExtractLLMOutput, step_name="extract"
         )
         all_responses.extend(responses)
+        if parsed.suspected_prompt_injection:
+            plan.suspected_prompt_injection = True
 
         for item in parsed.clauses:
             label = item.label.strip()
@@ -94,5 +110,12 @@ def extract_clauses(
                     position=_locate_quote(quote, document.text),
                 )
             )
+            if len(all_clauses) > limits.max_clauses:
+                raise PipelineError(
+                    f"This document contains more than {limits.max_clauses} clauses to check in "
+                    "one scan. Please upload the lease on its own, without attachments.",
+                    code="TOO_MANY_CLAUSES",
+                    http_status=413,
+                )
 
     return all_clauses, all_responses

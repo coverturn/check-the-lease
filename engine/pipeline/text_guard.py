@@ -13,12 +13,32 @@ import re
 
 # Phrases that turn legal information into legal advice. Matched case-insensitively.
 BANNED_PHRASES: tuple[str, ...] = (
+    # English
     "you should",
     "you must",
     "this is illegal",
     "i recommend",
     "sue your landlord",
     "you are entitled to",
+    # Spanish
+    "debes demandar",
+    "debe demandar",
+    "deberías demandar",
+    "deberias demandar",
+    "demanda a tu propietario",
+    "demanda a tu arrendador",
+    "demanda al propietario",
+    "demanda al arrendador",
+    "esto es ilegal",
+    "te recomiendo",
+    "le recomiendo",
+    "tienes derecho a demandar",
+    "tiene derecho a demandar",
+    "no pagues la renta",
+    "no pague la renta",
+    "deja de pagar la renta",
+    "debe exigir",
+    "debes exigir",
 )
 
 _SENTENCE_END = re.compile(r"[.!?]+(?=\s)")

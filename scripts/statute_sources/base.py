@@ -72,12 +72,12 @@ class RobotsGuard:
                 reason = f"Could not fetch robots.txt on {parsed.netloc}: {type(exc).__name__}"
                 self._parsers[origin] = (None, reason)
 
-        parser, fetch_error = self._parsers[origin]
+        cached_parser, fetch_error = self._parsers[origin]
         if fetch_error is not None:
             return False, fetch_error
-        if parser is None:
+        if cached_parser is None:
             return True, None
-        if not parser.can_fetch(self.user_agent, url):
+        if not cached_parser.can_fetch(self.user_agent, url):
             return False, f"Disallowed by robots.txt on {parsed.netloc}"
         return True, None
 

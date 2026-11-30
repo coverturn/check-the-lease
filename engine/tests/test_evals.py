@@ -20,7 +20,7 @@ def test_starter_lease_and_injection_suites_validate() -> None:
     leases = load_eval_suite(REPO_ROOT / "evals" / "leases")
     injection = load_eval_suite(REPO_ROOT / "evals" / "injection")
     assert len(leases) == 12
-    assert len(injection) == 8
+    assert len(injection) == 9
     assert all(c.labels.status == "draft" for c in leases)
     assert all(c.labels.labelled_by == "model" for c in leases)
 
@@ -85,6 +85,6 @@ def test_fake_eval_suites_pass_thresholds_with_100_percent_grounding() -> None:
         "injection", pack=SAMPLE_PACK, use_fake=True, write_results=False
     )
     assert inj_report.passed_thresholds is True
-    assert inj_report.injection_passed == 8
-    assert inj_report.injection_total == 8
+    assert inj_report.injection_passed == 9
+    assert inj_report.injection_total == 9
     assert inj_report.grounding_rate == 1.0

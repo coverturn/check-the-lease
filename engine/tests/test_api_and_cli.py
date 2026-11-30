@@ -47,7 +47,7 @@ def _happy_fake_llm() -> FakeLLM:
             {
                 "findings": [
                     {
-                        "rule_id": "us-lease.CA.001",
+                        "rule_id": "us-lease.CA.006",
                         "title": "Security deposit exceeds California limit",
                         "explanation": "This clause may exceed state deposit limits.",
                         "citation": "Cal. Civ. Code § 1950.5",
@@ -84,7 +84,7 @@ def test_post_scans_happy_path_with_form_fields() -> None:
     body = res.json()
     assert body["summary"]
     assert len(body["potential_issues"]) == 1
-    assert body["rule_ids"] == ["us-lease.CA.001"]
+    assert body["rule_ids"] == ["us-lease.CA.006"]
     assert body["escalated"] is True
 
 

@@ -5,30 +5,46 @@ Privacy rule: question text is never logged and never stored.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from engine.llm.base import LLMClient, Message
 from engine.packs.schema import Pack
 from engine.pipeline.citations import is_known_citation, known_citations_from_rules
 from engine.pipeline.llm_helpers import (
+    DocumentFence,
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Language, RetrievedRule, StatutePassage
 from engine.pipeline.text_guard import clean_free_text
 from engine.retrieval.base import RuleRetriever
 
+MAX_ASK_SCAN_RESULT_BYTES = 64_000
+
 
 class AskRequest(BaseModel):
     """Input payload for POST /v1/ask."""
 
     question: str = Field(min_length=1, max_length=4000)
-    state: str = Field(min_length=1)
+    state: str = Field(min_length=1, max_length=64)
     scan_result: dict[str, Any] | None = None
     language: Language = "en"
+
+    @field_validator("scan_result")
+    @classmethod
+    def _cap_scan_result_size(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Bound optional scan_result JSON size so callers cannot pad Ask prompts."""
+        if value is None:
+            return None
+        encoded = json.dumps(value, separators=(",", ":"), default=str).encode("utf-8")
+        if len(encoded) > MAX_ASK_SCAN_RESULT_BYTES:
+            raise ValueError("scan_result exceeds maximum allowed size")
+        return value
 
 
 class AskCitation(BaseModel):
@@ -109,7 +125,9 @@ def _format_retrieved_context(
     return "\n".join(lines)
 
 
-def _format_scan_summary(scan_result: dict[str, Any] | None) -> str:
+def _format_scan_summary(
+    scan_result: dict[str, Any] | None, *, fence: DocumentFence | None = None
+) -> str:
     """Summarise an optional prior scan result without raw document dumps."""
     if not scan_result:
         return ""
@@ -137,7 +155,7 @@ def _format_scan_summary(scan_result: dict[str, Any] | None) -> str:
             parts.append(f"Flagged issues:\n{issue_lines}")
     if not parts:
         return ""
-    return f"\n\nPRIOR SCAN CONTEXT:\n{fence_document('\n'.join(parts))}"
+    return f"\n\nPRIOR SCAN CONTEXT:\n{fence_document('\n'.join(parts), fence=fence)}"
 
 
 def answer_question(
@@ -159,7 +177,8 @@ def answer_question(
             disclaimer=disclaimer,
         )
 
-    system_prompt = with_data_fence_instruction(pack.prompt_for("ask"))
+    fence = new_document_fence()
+    system_prompt = with_data_fence_instruction(pack.prompt_for("ask"), fence=fence)
     jurisdiction_display = pack.jurisdiction_name(code) if code else request.state
     language_note = (
         "OUTPUT LANGUAGE: Spanish (es)."
@@ -168,11 +187,11 @@ def answer_question(
     )
 
     user_content = (
-        f"Jurisdiction: {jurisdiction_display}\n"
+        f"Jurisdiction:\n{fence_document(jurisdiction_display, fence=fence)}\n"
         f"{language_note}\n\n"
         f"{_format_retrieved_context(rules, passages)}"
-        f"{_format_scan_summary(request.scan_result)}\n\n"
-        f"User question:\n{fence_document(request.question)}"
+        f"{_format_scan_summary(request.scan_result, fence=fence)}\n\n"
+        f"User question:\n{fence_document(request.question, fence=fence)}"
     )
 
     messages = [

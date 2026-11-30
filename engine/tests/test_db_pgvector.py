@@ -231,13 +231,15 @@ def test_sample_pack_loads_twice_without_duplicates_in_db() -> None:
     try:
         first = load_pack_into_db(isolated, embedder, database_url=DATABASE_URL)
         second = load_pack_into_db(isolated, embedder, database_url=DATABASE_URL)
-        assert first.rules == second.rules == 11
+        expected_active = len(raw_sample.active_rules_for("CA"))
+        assert expected_active == 10
+        assert first.rules == second.rules == expected_active
         assert first.jurisdictions == second.jurisdictions == 1
 
         with connect(DATABASE_URL) as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT COUNT(*) FROM rules WHERE pack_id = %s", (test_pack_id,))
-                assert cur.fetchone()[0] == 11
+                assert cur.fetchone()[0] == expected_active
     finally:
         with connect(DATABASE_URL) as conn:
             with conn.cursor() as cur:

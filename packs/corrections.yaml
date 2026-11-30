@@ -3,6 +3,17 @@
 # Every correction asserts old_value before applying new_value.
 
 corrections:
+  us-lease.CA.001:
+    - field: retired
+      old_value: false
+      new_value: true
+      reason: >-
+        Pre-July-2024 2x/3x security deposit cap was superseded on July 1, 2024 by
+        AB 12 (Cal. Civ. Code § 1950.5), which is captured by us-lease.CA.006.
+      evidence: >-
+        Official statute text in packs/sample/statutes/CA/civ-1950.5.md (AB 12 cap:
+        1 month's rent, or 2 months for qualifying small landlords).
+      date: "2026-11-30"
   us-lease.CA.006:
     - field: citation
       old_value: "Cal. Civ. Code § 1940.5(g)"

@@ -13,6 +13,7 @@ WORKDIR /app
 # Install Python dependencies first so code edits reuse the cached dependency layer.
 COPY pyproject.toml /app/pyproject.toml
 RUN mkdir -p /app/engine && touch /app/engine/__init__.py && \
+    pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir .
 
 # Download the open-weight sentence-embedding model at build time (zero start-up download).
