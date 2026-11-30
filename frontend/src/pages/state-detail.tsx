@@ -41,9 +41,9 @@ export default function StateDetailPage() {
   usePageMeta(
     state
       ? lang === "es"
-        ? `Leyes de arrendamiento y asistencia legal en ${state.name} — Check the Lease`
-        : `${state.name} lease rules & free legal aid — Check the Lease`
-      : "State not found — Check the Lease",
+        ? `Leyes de arrendamiento y asistencia legal en ${state.name} · Check the Lease`
+        : `${state.name} lease rules & free legal aid · Check the Lease`
+      : "State not found · Check the Lease",
     state
       ? lang === "es"
         ? `Consulta ${state.rights.length} reglas de inquilinos con citas legales, asistencia legal gratuita y programas de vivienda en ${state.name}.`

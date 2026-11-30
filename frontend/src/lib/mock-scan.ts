@@ -2,7 +2,7 @@ import { getStateByCode } from "@/lib/states";
 import type { ScanIntake, ScanResult } from "@/lib/api";
 
 export const SAMPLE_LEASE_EXCERPT =
-  'RESIDENTIAL LEASE AGREEMENT — Unit 4B, 1247 Vine Street, Los Angeles, CA 90028. ' +
+  'RESIDENTIAL LEASE AGREEMENT. Unit 4B, 1247 Vine Street, Los Angeles, CA 90028. ' +
   '1. TERM: Twelve (12) months commencing March 1, 2026 and ending February 28, 2027. ' +
   '2. RENT: Tenant agrees to pay $3,200.00 per month due on the first day of each month. ' +
   '3. SECURITY DEPOSIT: Upon execution of this Lease, Tenant shall deposit $9,600.00 (three months\' rent) as a security deposit. ' +
@@ -37,7 +37,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
             : "Security deposit exceeds California's legal cap.",
           explanation: isEs
             ? "La ley de California limita el depósito de seguridad residencial (generalmente a un mes de renta desde julio de 2024, con excepciones limitadas para propietarios pequeños). Este contrato pide $9,600 (tres meses de renta)."
-            : "California limits residential security deposits by statute. This lease asks for $9,600 — three months' rent — which exceeds the statutory maximum.",
+            : "California limits residential security deposits by statute. This lease asks for $9,600, three months' rent, which exceeds the statutory maximum.",
           citation: "Cal. Civ. Code § 1950.5",
           original_quote:
             "Upon execution of this Lease, Tenant shall deposit $9,600.00 (three months' rent) as a security deposit.",

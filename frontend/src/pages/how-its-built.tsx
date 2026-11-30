@@ -75,8 +75,8 @@ export default function HowItsBuilt() {
 
   usePageMeta(
     lang === "es"
-      ? "Cómo está hecho — Arquitectura e ingeniería de Check the Lease"
-      : "How it's built — Check the Lease architecture",
+      ? "Cómo está hecho · Arquitectura e ingeniería de Check the Lease"
+      : "How it's built · Check the Lease architecture",
     "Eight-step typed lease analysis pipeline, deterministic citation and quote verification, evaluation harness, and security architecture.",
   );
 
@@ -203,7 +203,7 @@ export default function HowItsBuilt() {
             </div>
           </section>
 
-          {/* 3. Eval numbers placeholder — explicitly marked until measured */}
+          {/* 3. Eval numbers placeholder, explicitly marked until measured */}
           <section aria-labelledby="evals-heading">
             <ColorBlock tone="forest" shadow="sage" padding="lg">
               <div className="ctl-label mb-2 text-[var(--sun)]">03 · Evaluation harness</div>
@@ -247,7 +247,7 @@ export default function HowItsBuilt() {
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
                 {[
                   "Uploaded files live in memory only for the duration of a scan request; scan results live in browser session storage.",
-                  "Production traces store timings, token counts, costs, and structured counts — never lease text.",
+                  "Production traces store timings, token counts, costs, and structured counts, never lease text.",
                   "Analytics uses a single allow-listed PostHog wrapper with autocapture and session recording disabled, sending nothing until opt-in consent is accepted.",
                   "Fonts (Fraunces, Inter, JetBrains Mono) are self-hosted so no visitor IP or headers leak to third-party font CDNs.",
                   "Edge rate limits and daily model-spend caps protect availability without requiring user accounts.",

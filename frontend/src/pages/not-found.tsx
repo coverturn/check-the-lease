@@ -7,7 +7,7 @@ export default function NotFound() {
   const { lang } = useLanguage();
 
   usePageMeta(
-    lang === "es" ? "Página no encontrada — Check the Lease" : "Page not found — Check the Lease",
+    lang === "es" ? "Página no encontrada · Check the Lease" : "Page not found · Check the Lease",
     "We could not find that page on Check the Lease.",
   );
 

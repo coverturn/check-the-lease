@@ -134,8 +134,8 @@ const T = {
   map_open_guide: { en: "Open full state guide", es: "Abrir guía completa del estado" },
   map_use_state: { en: "Check a lease in this state", es: "Revisar un contrato en este estado" },
   map_territories_label: {
-    en: "DC & US Territories — click to select",
-    es: "DC y territorios de EE. UU. — haz clic para elegir",
+    en: "DC & US Territories · click to select",
+    es: "DC y territorios de EE. UU. · haz clic para elegir",
   },
   map_hover_hint: { en: "Click to select", es: "Haz clic para elegir" },
 
@@ -251,8 +251,8 @@ const T = {
   },
   results_report_submit: { en: "Send report", es: "Enviar reporte" },
   results_report_sent: {
-    en: "Thank you — your report has been recorded.",
-    es: "Gracias: tu reporte ha sido registrado.",
+    en: "Thank you. Your report has been recorded.",
+    es: "Gracias. Tu reporte ha sido registrado.",
   },
   results_state_help_cta: { en: "See state rules & free legal aid", es: "Ver reglas estatales y asistencia legal" },
 

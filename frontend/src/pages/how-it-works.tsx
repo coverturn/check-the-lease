@@ -50,7 +50,7 @@ export default function HowItWorks() {
   const { lang } = useLanguage();
 
   usePageMeta(
-    lang === "es" ? "Cómo funciona — Check the Lease" : "How it works — Check the Lease",
+    lang === "es" ? "Cómo funciona · Check the Lease" : "How it works · Check the Lease",
     "How Check the Lease reads your lease, checks citations and quotes in code, and produces a plain-language report.",
   );
 

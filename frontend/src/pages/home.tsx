@@ -64,14 +64,14 @@ export default function Home() {
 
   usePageMeta(
     lang === "es"
-      ? "Check the Lease — Revisa tu contrato antes de firmar"
-      : "Check the Lease — Check your lease before you sign",
+      ? "Check the Lease · Revisa tu contrato antes de firmar"
+      : "Check the Lease · Check your lease before you sign",
     lang === "es"
       ? "Sube tu contrato, elige tu estado y ve qué cláusulas son riesgosas junto con la ley estatal. 527 reglas en 56 estados y territorios."
       : "Upload your lease, pick your state, and see what's risky alongside the state law that says so. 527 rules across 56 states and territories.",
   );
 
-  // Form state — only file + state required; optional details default to renter, before signing
+  // Form state: only file + state required; optional details default to renter, before signing
   const [file, setFile] = useState<File | null>(null);
   const [stateCode, setStateCode] = useState<string>(() => readInitialStateParam());
   const [detailsOpen, setDetailsOpen] = useState(false);

@@ -21,8 +21,8 @@ export default function StatesPage() {
 
   usePageMeta(
     lang === "es"
-      ? "Guías estatales de inquilinos y asistencia legal — Check the Lease"
-      : "State lease guides and free legal aid — Check the Lease",
+      ? "Guías estatales de inquilinos y asistencia legal · Check the Lease"
+      : "State lease guides and free legal aid · Check the Lease",
     lang === "es"
       ? "Consulta 527 reglas de arrendamiento en 56 estados y territorios de EE. UU., además de asistencia legal gratuita y programas de vivienda."
       : "Browse 527 lease rules across 56 US states and territories, plus free legal aid and housing support programs.",

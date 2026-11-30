@@ -30,7 +30,7 @@ export default function About() {
   const { lang } = useLanguage();
 
   usePageMeta(
-    lang === "es" ? "Acerca de — Check the Lease" : "About — Check the Lease",
+    lang === "es" ? "Acerca de · Check the Lease" : "About · Check the Lease",
     "Why Check the Lease was built: free, no-account lease reading grounded in 527 rules across 56 states and territories.",
   );
 
@@ -49,17 +49,17 @@ export default function About() {
               A free lease reader <em className="italic text-[var(--navy)]">for everyone who signs.</em>
             </h1>
             <p className="ctl-lead m-0 text-[var(--ink-2)]">
-              Check the Lease flags and explains lease terms alongside 527 rules across 56 US states and territories — free, with no account required, in English and Spanish.
+              Check the Lease flags and explains lease terms alongside 527 rules across 56 US states and territories. Free, no account required, in English and Spanish.
             </p>
           </header>
 
           {/* Founder quote moved here from Home */}
           <Card padding="lg" shadow="sun">
             <blockquote className="m-0 font-display text-[length:var(--text-lead)] italic leading-relaxed text-[var(--ink)]">
-              “I built Check the Lease because no one should have to sign 35 pages of legal language without help. Renters and landlords both deserve a fair read — and the technology to deliver it has been here for years. Now it's free.”
+              “I built Check the Lease because no one should have to sign 35 pages of legal language without help. Renters and landlords both deserve a fair read, and the technology to deliver it has been here for years. Now it's free.”
             </blockquote>
             <p className="ctl-label m-0 mt-4 text-[var(--ink-2)]">
-              — Ishmael McCalla · builder of Check the Lease
+              Ishmael McCalla · builder of Check the Lease
             </p>
           </Card>
 

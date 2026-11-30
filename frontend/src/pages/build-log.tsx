@@ -7,7 +7,7 @@ const ENTRIES = [
   {
     hours: "Hour 0 to 4",
     heading: "Started simple.",
-    body: "Built the first version from one prompt: make a free lease reader that shows state law. It worked but looked rough — a dropzone, a text field, plain text back. It proved the idea worked. Everything after was making it real.",
+    body: "Built the first version from one prompt: make a free lease reader that shows state law. It worked but looked rough: a dropzone, a text field, plain text back. It proved the idea worked. Everything after was making it real.",
   },
   {
     hours: "Hour 4 to 10",
@@ -35,7 +35,7 @@ export default function BuildLog() {
   const { lang } = useLanguage();
 
   usePageMeta(
-    lang === "es" ? "Registro de construcción — Check the Lease" : "Build log — Check the Lease",
+    lang === "es" ? "Registro de construcción · Check the Lease" : "Build log · Check the Lease",
     "How Check the Lease was built from its initial 24-hour prototype to version 2.",
   );
 
@@ -52,7 +52,7 @@ export default function BuildLog() {
               How Check the Lease <em className="italic text-[var(--navy)]">came together.</em>
             </h1>
             <p className="ctl-lead m-0 text-[var(--ink-2)]">
-              Notes from Ishmael McCalla — from the May 2026 24-hour prototype to the version 2 architecture.
+              Notes from Ishmael McCalla. From the May 2026 24-hour prototype to the version 2 architecture.
             </p>
           </header>
 

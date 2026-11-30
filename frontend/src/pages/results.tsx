@@ -85,8 +85,8 @@ export default function Results() {
 
   usePageMeta(
     result
-      ? `${stateName} ${t("results_eyebrow")} — Check the Lease`
-      : `${t("results_eyebrow")} — Check the Lease`,
+      ? `${stateName} ${t("results_eyebrow")} · Check the Lease`
+      : `${t("results_eyebrow")} · Check the Lease`,
     lang === "es"
       ? "Resumen de cláusulas señaladas, protecciones faltantes y preguntas para revisar en tu contrato de arrendamiento."
       : "Summary of flagged lease clauses with state citations, missing protections, and questions to raise.",
@@ -162,7 +162,7 @@ export default function Results() {
   const handleCopy = async () => {
     if (!result) return;
     const lines = [
-      `Check the Lease — ${stateName}`,
+      `Check the Lease · ${stateName}`,
       consistentSummary,
       "",
       `Flagged clauses (${counts.flags}):`,
@@ -285,7 +285,7 @@ export default function Results() {
               {consistentSummary}
             </p>
 
-            {/* Count tiles — sourced from exact same `counts` object */}
+            {/* Count tiles, sourced from exact same `counts` object */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {[
                 {

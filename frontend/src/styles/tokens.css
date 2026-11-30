@@ -1,4 +1,4 @@
-/* Check the Lease — Design System Tokens
+/* Check the Lease · Design System Tokens
  * All colour, type, spacing, radius, border, shadow, and layout values live here.
  * No raw hex values should appear outside this file.
  */
@@ -58,7 +58,7 @@
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* 8-step type scale — nothing below 12px */
+  /* 8-step type scale, nothing below 12px */
   --text-display: clamp(2.75rem, 5.2vw, 4.75rem); /* 44px – 76px */
   --leading-display: 0.98;
   --text-h2: clamp(1.875rem, 4.5vw, 3rem); /* 30px – 48px */

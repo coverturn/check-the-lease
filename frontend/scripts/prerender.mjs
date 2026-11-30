@@ -75,7 +75,7 @@ const statesDir = path.join(distDir, "states");
 fs.mkdirSync(statesDir, { recursive: true });
 
 const statesIndexHtml = injectMetaAndContent(template, {
-  title: "State lease guides and free legal aid — Check the Lease",
+  title: "State lease guides and free legal aid · Check the Lease",
   description: `Browse ${states.reduce((s, x) => s + x.rights.length, 0)} lease rules across ${states.length} US states and territories, plus free legal aid and housing support programs.`,
   canonicalUrl: `${SITE_ORIGIN}/states`,
   bodyHtml: `
@@ -86,7 +86,7 @@ const statesIndexHtml = injectMetaAndContent(template, {
         ${states
           .map(
             (s) =>
-              `<li><a href="/states/${s.slug}">${escapeHtml(s.name)} (${escapeHtml(s.code)}) — ${s.rights.length} rules, ${s.legalAid.length} legal aid links</a></li>`,
+              `<li><a href="/states/${s.slug}">${escapeHtml(s.name)} (${escapeHtml(s.code)}) · ${s.rights.length} rules, ${s.legalAid.length} legal aid links</a></li>`,
           )
           .join("\n        ")}
       </ul>
@@ -133,7 +133,7 @@ for (const state of states) {
           ${state.legalAid
             .map(
               (org) =>
-                `<li><a href="${escapeHtml(org.url)}">${escapeHtml(org.name)}</a> — ${escapeHtml(org.desc)}</li>`,
+                `<li><a href="${escapeHtml(org.url)}">${escapeHtml(org.name)}</a> · ${escapeHtml(org.desc)}</li>`,
             )
             .join("\n          ")}
         </ul>
@@ -159,7 +159,7 @@ for (const state of states) {
   `;
 
   const stateHtml = injectMetaAndContent(template, {
-    title: `${state.name} lease rules & free legal aid — Check the Lease`,
+    title: `${state.name} lease rules & free legal aid · Check the Lease`,
     description: `Read ${state.rights.length} statute-cited lease rules, ${state.legalAid.length} free legal aid resources, and housing support programs for ${state.name}.`,
     canonicalUrl: `${SITE_ORIGIN}/states/${state.slug}`,
     bodyHtml,

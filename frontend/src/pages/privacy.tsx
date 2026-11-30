@@ -40,7 +40,7 @@ function Ul({ items }: { items: string[] }) {
 
 export default function Privacy() {
   usePageMeta(
-    "Privacy Policy — Check the Lease",
+    "Privacy Policy · Check the Lease",
     "Check the Lease privacy policy: how your lease document and session data are handled.",
   );
 

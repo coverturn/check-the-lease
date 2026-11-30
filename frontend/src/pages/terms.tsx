@@ -40,7 +40,7 @@ function Ul({ items }: { items: string[] }) {
 
 export default function Terms() {
   usePageMeta(
-    "Terms of Service — Check the Lease",
+    "Terms of Service · Check the Lease",
     "Terms of Service for Check the Lease: legal information only, not legal advice.",
   );
 
