@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
-import { ConsentBanner } from "@/components/ds";
+import { ConsentBanner } from "@/components/ds/ConsentBanner";
 import Home from "@/pages/home";
 
 const CheckPage = lazy(() => import("@/pages/check"));

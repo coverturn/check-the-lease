@@ -146,7 +146,7 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                       className="ctl-map-geo"
                       role="button"
                       tabIndex={0}
-                      aria-label={STATE_NAMES[abbr] ?? abbr}
+                      aria-label={`${abbr} · ${STATE_NAMES[abbr] ?? abbr}`}
                       aria-pressed={isSelected}
                       onClick={handleClick(abbr)}
                       onKeyDown={(e) => {
@@ -215,7 +215,7 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                 key={abbr}
                 type="button"
                 onClick={() => onStateClick(abbr)}
-                aria-label={STATE_NAMES[abbr] ?? abbr}
+                aria-label={`${abbr} · ${STATE_NAMES[abbr] ?? abbr}`}
                 aria-pressed={isSelected}
                 className={cn(
                   "min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold cursor-pointer transition-colors duration-150",
@@ -246,7 +246,7 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                 type="button"
                 onClick={() => onStateClick(abbr)}
                 aria-pressed={isSelected}
-                aria-label={`${name} (${abbr})`}
+                aria-label={`${abbr} ${name}`}
                 className={cn(
                   "min-h-[44px] shrink-0 inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-4 py-2 text-left cursor-pointer transition-colors duration-150",
                   isSelected

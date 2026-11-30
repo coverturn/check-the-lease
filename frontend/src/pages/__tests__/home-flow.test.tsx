@@ -20,7 +20,7 @@ describe("Home to Check to Results flow", () => {
 
   it("opens the state portal page when a territory or state is tapped on the Home map", async () => {
     render(<App />);
-    const dcButton = screen.getByRole("button", { name: /Washington D\.C\. \(DC\)/i });
+    const dcButton = screen.getByRole("button", { name: /DC Washington D\.C\./i });
     fireEvent.click(dcButton);
 
     await waitFor(() => {
