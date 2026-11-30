@@ -94,3 +94,20 @@
 
 **Next after stage 3**
 - Stage 4: citation corrections layer, Docker, Google Cloud, tracing, CI/CD. Prompt: `prompts/day-4-cloud.md`.
+
+**Stage 3: evals, attack tests, speed (30 November)**
+- Neon built the eval harness, 12 synthetic California starter leases, 8 prompt-injection leases, and concurrent Analyse and Self-check. Pull request #6.
+- Real-model results on draft, model-written labels: caught 21, missed 2, invented 18. Recall 0.91, precision 0.54. Grounding 100 percent. Both not-a-lease documents refused. 6 findings on the two clean leases. Thresholds fail on precision, F1 and clean-lease findings, and were left failing.
+- Reading: the engine finds what is planted but over-flags. Some "invented" findings may be real issues the draft labels missed. Hand-checked labels are needed before tuning, or the tuning will chase bad labels.
+- Prompt-injection: 8 of 8 passed after Plan was hardened to check the head and tail of the document and Extract and Output were told to ignore directives in the document.
+- Speed: sample lease 37.2 seconds and 22 calls before, 19.6 seconds and 13 calls after. Eval cases ran in 13 to 18 seconds each.
+- Money spent on the live suites: about 12 cents.
+- Re-run independently: ruff pass, pytest 88 passed and 4 skipped, npm test 53 passed, no keys committed.
+
+**Front end started in parallel (30 November, 10:21)**
+- A visual review of the live site, screen by screen, replaced the earlier plan. Keep: the patchwork USA map, the hero example pair, the navy, forest and burgundy colour blocks, the logo plate, hard shadows, illustrations, one photo band. Fix: text over a washed-out hero photo, eleven home sections with no upload, tiny labels, the button contrast. Brief: `prompts/day-5-frontend.md`, first line "restructure, do not redesign".
+- A second Antigravity conversation builds it in a git worktree at `~/Projects/check-the-lease-v2-frontend`, branch `v2-frontend`, so it does not collide with the engine work.
+- Home page target changed from "three screens" to five clear sections with the upload first.
+
+**Stage 4 started (10:35)**
+- Cloud stage handed to the engine conversation with hard cost limits.
