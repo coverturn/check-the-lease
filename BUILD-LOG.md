@@ -163,3 +163,8 @@
 - First live scan: 22 calls, 37 seconds. After concurrency: 13 calls, about 20 seconds.
 - First eval, draft labels: recall 0.91, precision 0.54, grounding 100 percent, 6 false alarms on 2 clean leases.
 - Audit: 9 must-fix, 15 should-fix.
+
+**Audit fixes by the reviewer during the pause (30 November, 12:00)**
+- With Neon paused, Claude fixed four audit findings directly on `v2-audit-fixes`: upload caps (1, in part), provider error bodies (6), citations tied to their rule (14), blank model output (15). 12 new tests. Full suite: 109 passed, 4 skipped.
+- The attack was reproduced first. On the audited code a 79 KB Word file was accepted as 35 million characters and 3,501 sections, which is 3,501 paid Extract calls. With the fix it is refused in under a second.
+- A lesson inside the lesson: the first two versions of the test file were rejected by the old code for unrelated reasons (an invalid archive, then one text node too large for the XML parser), so those tests would have passed without proving anything. The test only counted once the old code was shown to accept the file.

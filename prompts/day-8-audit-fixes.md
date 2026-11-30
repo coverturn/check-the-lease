@@ -9,6 +9,13 @@ You are working in the repository `check-the-lease`. Read `docs/audit-2026-11-30
 - One commit per finding, with the finding number in the message.
 - **Every fix comes with a test that reproduces the auditor's scenario and fails without the fix.** Do not weaken, delete or skip an existing test to make something pass.
 
+## Already done
+During the usage-limit pause the reviewer fixed four findings on the branch `origin/v2-audit-fixes`, which sits on top of your first four cloud commits. Start by running `git fetch origin` and merging `origin/v2-audit-fixes` into your branch. Read `engine/tests/test_audit_fixes.py` to see the style of test expected.
+- Finding 1, in part: `.docx` refused by declared uncompressed size, PDF page cap, document length cap. **Still open:** stream the upload with a byte cap before reading it, and parse in a subprocess with time and memory limits.
+- Finding 6: provider error bodies are reduced to type and code.
+- Finding 14: a citation is taken from the chosen rule in code.
+- Finding 15: blank model output is skipped.
+
 ## Order
 1. Re-check findings 3 and 5 against the code as it now stands, because later commits may already address them. Report what is truly still open.
 2. Fix the "Must fix" findings 1, 2, 4, 6, 7, 8 and 9, and whatever remains of 3 and 5.
