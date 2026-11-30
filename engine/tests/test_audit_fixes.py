@@ -916,3 +916,33 @@ class TestFinding17CachingAndPackCleanup:
         retriever = PgVectorRuleRetriever(SAMPLE_PACK, embedder=FakeEmbedder())
         assert retriever.check_pack_version(_FakeCursor("stale-version")) is False
         assert retriever.check_pack_version(_FakeCursor(SAMPLE_PACK.version_tag())) is True
+
+
+class TestFinding24JurisdictionMismatchDoesNotApplyWrongState:
+    def test_picking_ca_on_texas_lease_does_not_apply_california_rules(self) -> None:
+        from engine.pipeline.plan import plan_scan
+
+        tx_doc = Document(
+            text="TEXAS RESIDENTIAL LEASE AGREEMENT. Property in Austin, Texas.",
+            pages=1,
+            method="plain_text",
+            quality_score=1.0,
+            char_count=62,
+            sections=["TEXAS RESIDENTIAL LEASE AGREEMENT. Property in Austin, Texas."],
+        )
+        llm = FakeLLM(
+            [
+                {
+                    "is_target_contract": True,
+                    "detected_contract_type": "residential lease",
+                    "detected_jurisdiction": "TX",
+                    "clause_types": ["deposit"],
+                    "suspected_prompt_injection": False,
+                }
+            ]
+        )
+        plan, _ = plan_scan(tx_doc, Intake(state="CA"), SAMPLE_PACK, llm)
+        assert plan.jurisdiction_mismatch is True
+        assert plan.detected_jurisdiction == "TX"
+        # Must NOT fall back to user's CA rules on a Texas lease.
+        assert plan.jurisdiction is None

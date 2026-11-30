@@ -99,7 +99,10 @@ def plan_scan(
     if user_label and detected_label and user_label.lower() != detected_label.lower():
         mismatch = True
 
-    effective_jurisdiction = user_code or detected_code
+    # Never silently apply the user-picked state's statutes to a lease from a
+    # different jurisdiction (audit finding 24): prefer the document's detected
+    # jurisdiction when supported, else None so wrong-state rules are not applied.
+    effective_jurisdiction = detected_code if mismatch else (user_code or detected_code)
 
     allowed_set = set(pack.config.clause_types)
     planned_types = [ct for ct in parsed.clause_types if ct in allowed_set]
