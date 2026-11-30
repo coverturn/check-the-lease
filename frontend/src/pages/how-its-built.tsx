@@ -8,8 +8,8 @@ const PIPELINE_STEPS = [
     n: "01",
     name: "Ingest",
     kind: "Code",
-    status: "PDF/text live in v1 Worker; DOCX/OCR in v2 engine build",
-    detail: "Extracts text with magic-number and size checks in memory, never persisting uploaded files to disk.",
+    status: "PDF and text live in v1 Worker; Word (.docx) in v2 engine",
+    detail: "Extracts text from PDF, Word (.docx), and plain text with magic-number and size checks in memory, never persisting uploaded files to disk.",
   },
   {
     n: "02",
@@ -187,10 +187,55 @@ export default function HowItsBuilt() {
             </ol>
           </section>
 
-          {/* 3. Privacy & security implemented in the front end */}
+          {/* 3. First live eval run (30 November 2026) */}
+          <section aria-labelledby="eval-heading">
+            <div className="mb-5 max-w-2xl">
+              <div className="ctl-label mb-1 text-[var(--burgundy)]">03 · Evaluation (30 November 2026)</div>
+              <h2 id="eval-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
+                First live eval numbers, including what failed.
+              </h2>
+              <p className="ctl-body m-0 text-[var(--ink-2)]">
+                Recorded on 30 November 2026 against draft labels on the v2 engine. The suite was left failing on precision rather than loosened.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {[
+                { label: "Recall", value: "0.91", note: "Draft labels", warn: false },
+                { label: "Precision", value: "0.54", note: "Failing threshold", warn: true },
+                { label: "Grounding", value: "100%", note: "Quotes & citations", warn: false },
+                { label: "Clean leases", value: "6", note: "False alarms on 2 leases", warn: true },
+              ].map((stat) => (
+                <Card
+                  key={stat.label}
+                  padding="md"
+                  shadow="ink"
+                  surface={stat.warn ? "paper-2" : "paper"}
+                  className={stat.warn ? "border-t-[6px] border-t-[var(--burgundy)]" : "border-t-[6px] border-t-[var(--action)]"}
+                >
+                  <div className="ctl-label mb-1 text-[var(--ink-2)]">{stat.label}</div>
+                  <div className="font-display text-[length:var(--text-display)] font-medium leading-none tracking-[-0.03em] tabular-nums text-[var(--ink)]">
+                    {stat.value}
+                  </div>
+                  <div className="ctl-small mt-2 font-medium text-[var(--ink-2)]">{stat.note}</div>
+                </Card>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-5 py-4">
+              <p className="ctl-small m-0 text-[var(--ink)]">
+                Latency after concurrency: ~20 s (13 model calls, ~$0.01 per scan). All 8 prompt-injection tests resisted. Full notes and fixes live in the build log.
+              </p>
+              <Button href="/build-log" variant="secondary" size="md">
+                Read the build log →
+              </Button>
+            </div>
+          </section>
+
+          {/* 4. Privacy & security implemented in the front end */}
           <section aria-labelledby="security-heading">
             <ColorBlock tone="forest" shadow="ink" padding="lg">
-              <div className="ctl-label mb-2 text-[var(--sun)]">03 · Privacy &amp; security</div>
+              <div className="ctl-label mb-2 text-[var(--sun)]">04 · Privacy &amp; security</div>
               <h2 id="security-heading" className="ctl-h2 m-0 mb-4 text-[var(--on-dark)]">
                 Zero document retention by default.
               </h2>
@@ -199,7 +244,6 @@ export default function HowItsBuilt() {
                   "Uploaded files live in memory only for the request; results live in browser sessionStorage.",
                   "PostHog runs through one wrapper (frontend/src/lib/analytics.ts) with autocapture and session recording disabled, strict metadata allow-listing, and zero events sent until opt-in consent is accepted.",
                   "Fonts are self-hosted via @fontsource with no Google Fonts requests and no Cloudflare analytics beacon.",
-                  "Automated evaluation benchmarks will be published here once the v2 backend evaluation suite completes its first labelled run.",
                 ].map((line) => (
                   <li key={line} className="ctl-body flex items-start gap-3 text-[var(--on-dark-2)]">
                     <span aria-hidden="true" className="font-mono font-bold text-[var(--sun)]">

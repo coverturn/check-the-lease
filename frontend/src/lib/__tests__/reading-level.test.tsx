@@ -208,12 +208,15 @@ describe("reading level & plain-language rules (Rule 3 from day-5c-restructure)"
       unmount();
     }
 
-    // Also verify zero placeholder markers anywhere in frontend/src (including /how-its-built)
+    // Also verify zero placeholder markers or false OCR/Tesseract claims anywhere in frontend/src
     const allSrcFiles = [...userPages, "src/pages/how-its-built.tsx"];
     for (const rel of allSrcFiles) {
       const content = fs.readFileSync(path.join(FRONTEND_ROOT, rel), "utf8");
       if (/\[EVAL NUMBERS\]/i.test(content)) {
         violations.push(`${rel} contains [EVAL NUMBERS] placeholder`);
+      }
+      if (/\b(ocr|tesseract)\b/i.test(content)) {
+        violations.push(`${rel} mentions OCR or Tesseract`);
       }
     }
 
