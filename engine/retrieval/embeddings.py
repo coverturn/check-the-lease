@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
@@ -56,7 +57,12 @@ class LocalEmbedder(Embedder):
     ) -> None:
         self.model_name = model_name
         self._dimension = dimension
-        self._cache_dir = cache_dir
+        resolved_cache = (
+            cache_dir
+            if cache_dir is not None
+            else (os.environ.get("FASTEMBED_CACHE_PATH", "").strip() or None)
+        )
+        self._cache_dir = resolved_cache
         self._model: Any = None
 
     @property
