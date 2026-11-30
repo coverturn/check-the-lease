@@ -30,6 +30,7 @@ from engine.pipeline.models import (
     RetrievedRule,
     ScanResult,
     ScanStats,
+    StatutePassage,
 )
 from engine.pipeline.output import build_output
 from engine.pipeline.plan import plan_scan
@@ -55,6 +56,7 @@ __all__ = [
     "RetrievedRule",
     "ScanResult",
     "ScanStats",
+    "StatutePassage",
     "StepValidationError",
     "analyse_clauses",
     "build_output",

@@ -33,7 +33,7 @@ class _AnalyseClauseOutput(BaseModel):
 
 
 def _format_retrieved_rules(retrieved: list[RetrievedRule]) -> str:
-    """Format retrieved rules clearly for the analysis prompt."""
+    """Format retrieved rules and their matching statute passages for the prompt."""
     if not retrieved:
         return "No jurisdiction rules were retrieved for this clause. Do not invent any citations."
     lines: list[str] = []
@@ -41,6 +41,12 @@ def _format_retrieved_rules(retrieved: list[RetrievedRule]) -> str:
         rule = item.rule
         citation_part = f" | Citation: {rule.citation}" if rule.citation else " | Citation: none"
         lines.append(f"- [{rule.id}] (score {item.score:.2f}) {rule.text}{citation_part}")
+        for passage in item.statute_passages:
+            sub = f" {passage.subsection}" if passage.subsection else ""
+            lines.append(
+                f"    Statute passage ({passage.citation}{sub}, score {passage.score:.2f}): "
+                f"{passage.content}"
+            )
     return "\n".join(lines)
 
 

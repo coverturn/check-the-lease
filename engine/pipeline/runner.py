@@ -19,8 +19,7 @@ from engine.pipeline.output import build_output
 from engine.pipeline.plan import plan_scan
 from engine.pipeline.score import score_findings
 from engine.pipeline.self_check import self_check_findings
-from engine.retrieval.base import RuleRetriever
-from engine.retrieval.memory import InMemoryRuleRetriever
+from engine.retrieval import RuleRetriever, create_retriever
 from engine.tracing.trace import TraceEntry, utc_now
 
 
@@ -125,7 +124,7 @@ def run_pipeline(
     retriever: RuleRetriever | None = None,
 ) -> PipelineRunResult:
     """Execute all eight pipeline steps in order and return the result and trace entries."""
-    active_retriever = retriever if retriever is not None else InMemoryRuleRetriever(pack)
+    active_retriever = retriever if retriever is not None else create_retriever(pack)
     traces: list[TraceEntry] = []
 
     # 1. Ingest
