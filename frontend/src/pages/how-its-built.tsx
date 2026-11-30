@@ -8,65 +8,57 @@ const PIPELINE_STEPS = [
     n: "01",
     name: "Ingest",
     kind: "Code",
-    input: "PDF, DOCX, or text bytes",
-    output: "Document (text, pages, method, quality score)",
-    detail: "Checks file type by content, enforces size and page caps, and runs isolated text extraction in memory.",
+    status: "PDF/text live in v1 Worker; DOCX/OCR in v2 engine build",
+    detail: "Extracts text with magic-number and size checks in memory, never persisting uploaded files to disk.",
   },
   {
     n: "02",
     name: "Plan",
     kind: "Small model",
-    input: "Document + intake options",
-    output: "Plan (is lease?, state check, clause types, language)",
-    detail: "Confirms the document is a residential lease and verifies the selected jurisdiction against the text.",
+    status: "v2 engine step",
+    detail: "Confirms the document is a residential lease and verifies the selected state against the document text.",
   },
   {
     n: "03",
     name: "Extract",
     kind: "Model",
-    input: "Document + Plan",
-    output: "Clause[] (type, exact quote, position, value)",
-    detail: "Pulls key terms and candidate clauses with verbatim quotes across all sections without silent truncation.",
+    status: "Live in v1; split step in v2",
+    detail: "Pulls key terms and candidate clauses with verbatim quotes.",
   },
   {
     n: "04",
     name: "Analyse",
     kind: "Retrieval + Model",
-    input: "Clause[] + pgvector rule & statute matches",
-    output: "Finding[] (conflicts, missing terms, retrieved refs)",
-    detail: "Filters rules by jurisdiction and clause type, ranks by vector similarity, and restricts citations to retrieved rules.",
+    status: "527 rules live; pgvector statute retrieval in v2",
+    detail: "Checks clauses against state rules (527 rules across 56 states and territories).",
   },
   {
     n: "05",
     name: "Self-check",
     kind: "Code + Model pass",
-    input: "Finding[] + Document",
-    output: "Verified or dropped findings",
-    detail: "Deterministic code strips any citation not on file for the state and any quote not present in the lease, then a second pass checks logical support.",
+    status: "Code grounding live in worker/citations.ts",
+    detail: "Runs before scoring: deterministic code strips any citation not on file for the state and any quote not found verbatim in the lease.",
   },
   {
     n: "06",
     name: "Score",
     kind: "Code",
-    input: "Verified findings + retrieval scores",
-    output: "Severity + confidence per finding",
-    detail: "Deterministic scoring from rule metadata, retrieval match strength, and self-check verification results.",
+    status: "v2 engine step",
+    detail: "Assigns severity and confidence only to findings that survived self-check.",
   },
   {
     n: "07",
     name: "Escalate",
     kind: "Code",
-    input: "Scored findings + Plan + Document",
-    output: "Escalation flags + scan-level warnings",
-    detail: "Triggers professional-review notices on high severity, low confidence, state mismatch, non-lease docs, poor OCR, or suspected prompt injection.",
+    status: "v2 engine step",
+    detail: "Flags high-severity, low-confidence, state-mismatch, or non-lease scans for professional review.",
   },
   {
     n: "08",
     name: "Output",
     kind: "Model + Schema",
-    input: "Verified findings + Plan",
-    output: "Plain-English or Spanish structured report",
-    detail: "Produces a typed JSON payload validated against schema before rendering.",
+    status: "Zod schema live in worker/schema.ts",
+    detail: "Validates structured JSON output in English or Spanish before returning to the browser.",
   },
 ] as const;
 
@@ -75,9 +67,9 @@ export default function HowItsBuilt() {
 
   usePageMeta(
     lang === "es"
-      ? "Cómo está hecho · Arquitectura e ingeniería de Check the Lease"
+      ? "Cómo está hecho · Arquitectura de Check the Lease"
       : "How it's built · Check the Lease architecture",
-    "Eight-step typed lease analysis pipeline, deterministic citation and quote verification, evaluation harness, and security architecture.",
+    "What is built and verified in the Check the Lease codebase today: architecture, deterministic grounding, privacy controls, and tests.",
   );
 
   return (
@@ -93,12 +85,12 @@ export default function HowItsBuilt() {
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
         >
           <div className="ctl-container">
-            <div className="ctl-label mb-3 text-[var(--sun)]">Architecture &amp; Engineering</div>
+            <div className="ctl-label mb-3 text-[var(--sun)]">Engineering Notes</div>
             <h1 id="hib-heading" className="ctl-display m-0 mb-4 max-w-3xl text-[var(--on-dark)]">
               How Check the Lease <em className="italic">is built.</em>
             </h1>
             <p className="ctl-lead m-0 mb-6 max-w-2xl text-[var(--on-dark-2)]">
-              An eight-step contract analysis engine separated cleanly from its rule packs, with deterministic verification in code, OpenTelemetry tracing, and a static React front end behind a thin Cloudflare Worker.
+              This page describes only what is implemented in the repository today and clearly separates what is already live from what is being built on the v2 backend branch.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button
@@ -106,35 +98,72 @@ export default function HowItsBuilt() {
                 target="_blank"
                 rel="noopener noreferrer"
                 variant="onDark"
+                className="bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
               >
                 View repository on GitHub ↗
               </Button>
               <Button href="/results/demo" variant="onDarkOutline">
-                See a sample report
+                Open sample report
               </Button>
             </div>
           </div>
         </section>
 
         <div className="ctl-container flex flex-col gap-12 py-12 sm:py-16">
-          {/* 1. Eight-step pipeline diagram (placed elements) */}
+          {/* 1. What is running in code today */}
+          <section aria-labelledby="live-heading">
+            <div className="mb-5 max-w-2xl">
+              <div className="ctl-label mb-1 text-[var(--action)]">01 · Built today</div>
+              <h2 id="live-heading" className="ctl-h2 m-0 text-[var(--ink)]">
+                What the repository actually runs today.
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {[
+                {
+                  title: "Deterministic citation and quote grounding",
+                  body: "worker/citations.ts checks every model citation against the state's rule list and checks every quoted lease passage against the extracted lease text, stripping anything unverified. Covered by 22 unit tests in worker/__tests__/citations.test.ts.",
+                },
+                {
+                  title: "Single-source 527-rule dataset across 56 states & territories",
+                  body: "Both the Cloudflare Worker and the React front end read worker/data/state-previews.json (527 rules, 56 jurisdictions). Frontend rule corrections (such as omitting superseded CA.001 and fixing CA.006 to Cal. Civ. Code § 1950.5) are applied via rule-corrections.json without mutating source data.",
+                },
+                {
+                  title: "Static React front end with build-time prerendering",
+                  body: "React 18, Vite 6, Tailwind v4 tokens, self-hosted fonts (@fontsource Fraunces, Inter, JetBrains Mono), and a post-build script generating static HTML for /states and all 56 /states/<code> pages plus sitemap.xml and robots.txt. This preview currently runs with VITE_API_MODE=mock.",
+                },
+                {
+                  title: "Automated front-end guardrails",
+                  body: "Vitest tests enforce word budgets, Flesch-Kincaid grade <= 6.0 and banned-jargon checks on user pages, zero em dashes, axe-core WCAG AA checks, FileDrop/FlagCard/AgentSteps behaviour, and strict PostHog property allow-listing behind equal-weight opt-in consent.",
+                },
+              ].map((item) => (
+                <Card key={item.title} padding="md" shadow="ink">
+                  <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{item.title}</h3>
+                  <p className="ctl-small m-0 text-[var(--ink-2)]">{item.body}</p>
+                </Card>
+              ))}
+            </div>
+          </section>
+
+          {/* 2. Target 8-step pipeline (self-check before score) */}
           <section aria-labelledby="pipeline-heading">
             <div className="mb-6 max-w-2xl">
-              <div className="ctl-label mb-1 text-[var(--action)]">01 · Pipeline</div>
+              <div className="ctl-label mb-1 text-[var(--navy)]">02 · Eight-step design</div>
               <h2 id="pipeline-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
-                Eight typed steps, end to end.
+                Self-check runs before score.
               </h2>
               <p className="ctl-body m-0 text-[var(--ink-2)]">
-                Each step is an isolated function with typed input and output schemas. Every step records a span with timings, token counts, cost, and outcome.
+                Version 2 splits the single v1 Worker model call into eight typed Python steps. Each card notes what is live today versus in progress on the backend branch.
               </p>
             </div>
 
             <ol
-              aria-label="Eight-step analysis pipeline diagram"
+              aria-label="Eight-step analysis pipeline"
               className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 lg:grid-cols-4"
             >
-              {PIPELINE_STEPS.map((step, idx) => (
-                <li key={step.n} className="relative flex flex-col">
+              {PIPELINE_STEPS.map((step) => (
+                <li key={step.n} className="flex flex-col">
                   <Card padding="md" shadow="ink" className="flex h-full flex-col justify-between gap-3">
                     <div>
                       <div className="mb-2 flex items-center justify-between gap-2">
@@ -149,118 +178,38 @@ export default function HowItsBuilt() {
                       <p className="ctl-small m-0 text-[var(--ink-2)]">{step.detail}</p>
                     </div>
 
-                    <div className="border-t border-[var(--border-quiet)] pt-2.5 font-mono text-[length:var(--text-label)] text-[var(--ink-2)]">
-                      <div>IN: {step.input}</div>
-                      <div className="mt-1 text-[var(--ink)]">OUT: {step.output}</div>
+                    <div className="border-t border-[var(--border-quiet)] pt-2 font-mono text-[length:var(--text-label)] text-[var(--action)]">
+                      {step.status}
                     </div>
                   </Card>
-                  {idx < PIPELINE_STEPS.length - 1 && (
-                    <div
-                      aria-hidden="true"
-                      className="py-1 text-center font-mono text-[length:var(--text-small)] text-[var(--ink-2)] lg:hidden"
-                    >
-                      ↓
-                    </div>
-                  )}
                 </li>
               ))}
             </ol>
           </section>
 
-          {/* 2. What is checked in code */}
-          <section aria-labelledby="checked-heading">
-            <div className="mb-5 max-w-2xl">
-              <div className="ctl-label mb-1 text-[var(--burgundy)]">02 · Deterministic guardrails</div>
-              <h2 id="checked-heading" className="ctl-h2 m-0 text-[var(--ink)]">
-                What is checked in code, not trusted to a prompt.
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {[
-                {
-                  title: "Citation grounding",
-                  body: "Every statute citation is checked against the 527 rules across 56 states and territories on file. Any citation not present for the selected jurisdiction is stripped before output.",
-                },
-                {
-                  title: "Verbatim quote verification",
-                  body: "Every quoted lease passage is normalized and matched against the extracted lease text. Quotes that do not appear in the uploaded document are dropped.",
-                },
-                {
-                  title: "Schema & prompt-injection boundaries",
-                  body: "Document text is fenced as untrusted data in every prompt, model responses are validated against strict schemas, and the engine exposes zero external action tools.",
-                },
-                {
-                  title: "Deterministic escalation triggers",
-                  body: "High severity, low confidence, jurisdiction mismatch, non-lease uploads, poor OCR quality, and suspected prompt injection all trigger explicit warnings in code.",
-                },
-              ].map((item) => (
-                <Card key={item.title} padding="md" shadow="ink">
-                  <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{item.title}</h3>
-                  <p className="ctl-body m-0 text-[var(--ink-2)]">{item.body}</p>
-                </Card>
-              ))}
-            </div>
-          </section>
-
-          {/* 3. Eval numbers placeholder, explicitly marked until measured */}
-          <section aria-labelledby="evals-heading">
-            <ColorBlock tone="forest" shadow="sage" padding="lg">
-              <div className="ctl-label mb-2 text-[var(--sun)]">03 · Evaluation harness</div>
-              <h2 id="evals-heading" className="ctl-h2 m-0 mb-3 text-[var(--on-dark)]">
-                Measured on labelled leases, gated in CI.
-              </h2>
-              <p className="ctl-body m-0 mb-6 max-w-2xl text-[var(--on-dark-2)]">
-                Every prompt, model, or rule-pack change is scored on caught flags, missed flags, invented citations, and retrieval recall, including adversarial prompt-injection leases.
-              </p>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {[
-                  { label: "Flag recall & precision", value: "[EVAL NUMBERS]" },
-                  { label: "Citation & quote grounding", value: "[EVAL NUMBERS]" },
-                  { label: "Retrieval top-k accuracy", value: "[EVAL NUMBERS]" },
-                ].map((metric) => (
-                  <div
-                    key={metric.label}
-                    className="rounded-[var(--radius-sm)] border-2 border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] p-4"
-                  >
-                    <div className="font-mono text-[length:var(--text-lead)] font-semibold text-[var(--sun)]">
-                      {metric.value}
-                    </div>
-                    <div className="ctl-small mt-1 text-[var(--on-dark-2)]">{metric.label}</div>
-                  </div>
-                ))}
-              </div>
-            </ColorBlock>
-          </section>
-
-          {/* 4. Security & privacy summary */}
+          {/* 3. Privacy & security implemented in the front end */}
           <section aria-labelledby="security-heading">
-            <div className="mb-5 max-w-2xl">
-              <div className="ctl-label mb-1 text-[var(--navy)]">04 · Security &amp; privacy</div>
-              <h2 id="security-heading" className="ctl-h2 m-0 text-[var(--ink)]">
+            <ColorBlock tone="forest" shadow="ink" padding="lg">
+              <div className="ctl-label mb-2 text-[var(--sun)]">03 · Privacy &amp; security</div>
+              <h2 id="security-heading" className="ctl-h2 m-0 mb-4 text-[var(--on-dark)]">
                 Zero document retention by default.
               </h2>
-            </div>
-
-            <Card padding="lg" shadow="ink">
-              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                 {[
-                  "Uploaded files live in memory only for the duration of a scan request; scan results live in browser session storage.",
-                  "Production traces store timings, token counts, costs, and structured counts, never lease text.",
-                  "Analytics uses a single allow-listed PostHog wrapper with autocapture and session recording disabled, sending nothing until opt-in consent is accepted.",
-                  "Fonts (Fraunces, Inter, JetBrains Mono) are self-hosted so no visitor IP or headers leak to third-party font CDNs.",
-                  "Edge rate limits and daily model-spend caps protect availability without requiring user accounts.",
+                  "Uploaded files live in memory only for the request; results live in browser sessionStorage.",
+                  "PostHog runs through one wrapper (frontend/src/lib/analytics.ts) with autocapture and session recording disabled, strict metadata allow-listing, and zero events sent until opt-in consent is accepted.",
+                  "Fonts are self-hosted via @fontsource with no Google Fonts requests and no Cloudflare analytics beacon.",
+                  "Automated evaluation benchmarks will be published here once the v2 backend evaluation suite completes its first labelled run.",
                 ].map((line) => (
-                  <li key={line} className="ctl-body flex items-start gap-3 text-[var(--ink)]">
-                    <span aria-hidden="true" className="font-mono font-bold text-[var(--action)]">
+                  <li key={line} className="ctl-body flex items-start gap-3 text-[var(--on-dark-2)]">
+                    <span aria-hidden="true" className="font-mono font-bold text-[var(--sun)]">
                       →
                     </span>
                     <span>{line}</span>
                   </li>
                 ))}
               </ul>
-            </Card>
+            </ColorBlock>
           </section>
 
           <Notice />

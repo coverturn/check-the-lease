@@ -18,7 +18,7 @@ export function Footer() {
   const t = useT(lang);
 
   const colProduct = [
-    { label: t("footer_check_lease"), href: "/" },
+    { label: t("footer_check_lease"), href: "/check" },
     { label: t("footer_state_guides"), href: "/states" },
     { label: t("footer_sample_report"), href: "/results/demo" },
   ];

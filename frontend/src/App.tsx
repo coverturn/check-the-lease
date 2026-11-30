@@ -3,6 +3,7 @@ import { Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wo
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ConsentBanner } from "@/components/ds";
 import Home from "@/pages/home";
+import CheckPage from "@/pages/check";
 import Results from "@/pages/results";
 import StatesPage from "@/pages/states";
 import StateDetailPage from "@/pages/state-detail";
@@ -16,7 +17,7 @@ import NotFound from "@/pages/not-found";
 
 function UploadRedirect() {
   const search = typeof window !== "undefined" ? window.location.search : "";
-  return <Redirect to={`/${search}`} replace />;
+  return <Redirect to={`/check${search}`} replace />;
 }
 
 function ScrollToTop() {
@@ -35,6 +36,7 @@ function AppRoutes() {
       <ScrollToTop />
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/check" component={CheckPage} />
         <Route path="/upload" component={UploadRedirect} />
         <Route path="/results/:id" component={Results} />
         <Route path="/states" component={StatesPage} />

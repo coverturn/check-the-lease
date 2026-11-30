@@ -62,6 +62,16 @@ export default function Privacy() {
             <div className="ctl-label text-[var(--ink-2)]">Last updated: {LAST_UPDATED}</div>
           </header>
 
+          <div
+            role="note"
+            className="rounded-[var(--radius-md)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] p-5"
+          >
+            <div className="ctl-label mb-1 text-[var(--burgundy)]">Version 1 policy notice</div>
+            <p className="ctl-small m-0 text-[var(--ink)]">
+              This policy was last updated in May 2026 and describes version 1 of Check the Lease. It has not yet been updated for version 2 and should not be read as the final version 2 privacy policy.
+            </p>
+          </div>
+
           <PolicySection n="01" title="What we collect">
             <p className="m-0">
               Check the Lease is designed to collect as little as possible. When you use this service, the only data we receive is:

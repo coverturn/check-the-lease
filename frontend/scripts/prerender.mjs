@@ -134,10 +134,10 @@ for (const state of states) {
   const bodyHtml = `
     <main>
       <nav><a href="/states">All ${states.length} state guides</a></nav>
-      <h1>${escapeHtml(state.name)} lease rules &amp; free legal aid</h1>
-      <p><a href="/?state=${escapeHtml(state.code)}">Check a lease from ${escapeHtml(state.name)}</a></p>
+      <h1>${escapeHtml(state.name)} renter rules &amp; free legal help</h1>
+      <p><a href="/check?state=${escapeHtml(state.code)}">Check a ${escapeHtml(state.name)} lease</a></p>
       <section>
-        <h2>State rules and statutes (${state.rights.length})</h2>
+        <h2>Main rules (${state.rights.length})</h2>
         <ul>
           ${state.rights
             .map(
@@ -150,7 +150,7 @@ for (const state of states) {
       ${
         state.legalAid.length > 0
           ? `<section>
-        <h2>Free legal aid (${state.legalAid.length})</h2>
+        <h2>Free legal help (${state.legalAid.length})</h2>
         <ul>
           ${state.legalAid
             .map(
@@ -165,7 +165,7 @@ for (const state of states) {
       ${
         state.programs.length > 0
           ? `<section>
-        <h2>Housing support programs (${state.programs.length})</h2>
+        <h2>Housing help (${state.programs.length})</h2>
         <ul>
           ${state.programs
             .map(
@@ -181,8 +181,8 @@ for (const state of states) {
   `;
 
   const stateHtml = injectMetaAndContent(template, {
-    title: `${state.name} lease rules & free legal aid · Check the Lease`,
-    description: `Read ${state.rights.length} statute-cited lease rules, ${state.legalAid.length} free legal aid resources, and housing support programs for ${state.name}.`,
+    title: `${state.name} renter rules · Check the Lease`,
+    description: `See ${state.rights.length} renter rules, ${state.legalAid.length} free legal help links, and housing help in ${state.name}.`,
     canonicalUrl: `${SITE_ORIGIN}/states/${state.slug}`,
     bodyHtml,
   });

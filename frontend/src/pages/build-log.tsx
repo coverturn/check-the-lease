@@ -5,29 +5,29 @@ import { usePageMeta } from "@/lib/page-meta";
 
 const ENTRIES = [
   {
-    hours: "Hour 0 to 4",
-    heading: "Started simple.",
-    body: "Built the first version from one prompt: make a free lease reader that shows state law. It worked but looked rough: a dropzone, a text field, plain text back. It proved the idea worked. Everything after was making it real.",
+    hours: "Hours 0 to 4",
+    heading: "Started small.",
+    body: "Built the first draft in four hours: a file box, a state list, and plain text back. It proved the idea could work.",
   },
   {
-    hours: "Hour 4 to 10",
-    heading: "Made it real.",
-    body: "Redesigned from scratch with cream paper, ink outlines, sage, clay, and Fraunces italic so it felt careful and readable rather than like a generic template. Drew icons by hand so the visual voice matched the subject.",
+    hours: "Hours 4 to 10",
+    heading: "Made it warm.",
+    body: "Picked cream paper, ink borders, sun yellow, and hand-drawn icons so it felt calm and easy to trust.",
   },
   {
-    hours: "Hour 10 to 18",
-    heading: "Built the results page.",
-    body: "Iterated to make the report practical: key terms, flagged clauses grouped by severity, statute citations, missing protections, and questions you can actually bring into a conversation with a landlord.",
+    hours: "Hours 10 to 18",
+    heading: "Built the report.",
+    body: "Made the report a clear checklist: key numbers, risky lines, missing parts, and questions to ask.",
   },
   {
-    hours: "Hour 18 to 24",
-    heading: "Finished version 1.",
-    body: "Added a legal aid directory across US states and territories because people facing lease trouble often do not have a local lawyer's number. Free, no account, nothing stored.",
+    hours: "Hours 18 to 24",
+    heading: "Added free help.",
+    body: "Added free legal help links for all 56 states and territories so renters know where to call if a lease goes wrong.",
   },
   {
     hours: "Version 2",
-    heading: "Restructured on a design system and eight-step engine.",
-    body: "Moved the upload directly onto the home page, unified the state guides and legal aid directory into 56 dedicated state pages, added self-hosted fonts and opt-in allow-listed analytics, and separated the contract engine from its rule packs.",
+    heading: "Cut the clutter.",
+    body: "Split the check into one question per screen, made home three bold screens, and gave each state page its own map colour.",
   },
 ];
 
@@ -35,8 +35,8 @@ export default function BuildLog() {
   const { lang } = useLanguage();
 
   usePageMeta(
-    lang === "es" ? "Registro de construcción · Check the Lease" : "Build log · Check the Lease",
-    "How Check the Lease was built from its initial 24-hour prototype to version 2.",
+    lang === "es" ? "Diario · Check the Lease" : "Build log · Check the Lease",
+    "How Check the Lease was made, from its first 24 hours to version 2.",
   );
 
   return (
@@ -49,10 +49,10 @@ export default function BuildLog() {
           <header>
             <div className="ctl-label mb-2 text-[var(--action)]">Build log</div>
             <h1 className="ctl-display m-0 mb-4 text-[var(--ink)]">
-              How Check the Lease <em className="italic text-[var(--navy)]">came together.</em>
+              How it <em className="italic text-[var(--navy)]">came together.</em>
             </h1>
             <p className="ctl-lead m-0 text-[var(--ink-2)]">
-              Notes from Ishmael McCalla. From the May 2026 24-hour prototype to the version 2 architecture.
+              Notes from Ishmael McCalla. From May 2026 to version 2.
             </p>
           </header>
 
@@ -70,7 +70,7 @@ export default function BuildLog() {
           </ol>
 
           <div className="flex flex-wrap gap-3 border-t border-[var(--border-quiet)] pt-6">
-            <Button href="/" variant="primary">
+            <Button href="/check" variant="primary">
               Check my lease
             </Button>
             <Button href="/how-its-built" variant="secondary">
