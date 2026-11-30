@@ -4,7 +4,7 @@
   "retriever": "PgVectorRuleRetriever",
   "pack_id": "us-lease",
   "pack_version": "4da8e6add29aa214",
-  "evaluated_at": "2026-11-30T09:36:45.608676Z",
+  "evaluated_at": "2026-11-30T09:41:17.901965Z",
   "case_count": 10,
   "recall_at_3": 1.0,
   "recall_at_5": 1.0,

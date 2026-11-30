@@ -1,0 +1,249 @@
+"""Database integration tests for migrations, load-pack, and PgVectorRuleRetriever.
+
+Skipped unless DATABASE_URL is set. Runs in CI against a pgvector service
+container and locally against docker-compose.yml.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from engine.db import connect, load_pack_into_db, run_migrations
+from engine.packs import (
+    Pack,
+    PackConfig,
+    Program,
+    Rule,
+    ScoringThresholds,
+    StatuteDocument,
+)
+from engine.pipeline import Clause
+from engine.retrieval import FakeEmbedder, PgVectorRuleRetriever
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+pytestmark = [
+    pytest.mark.db,
+    pytest.mark.skipif(
+        not DATABASE_URL,
+        reason="DATABASE_URL is not set; skipping PostgreSQL+pgvector tests",
+    ),
+]
+
+
+def _make_test_pack() -> Pack:
+    scoring = ScoringThresholds(
+        confidence_high_min=0.8,
+        confidence_medium_min=0.5,
+        low_confidence_escalate_below=0.5,
+        base_confidence=0.5,
+        retrieval_weight=0.2,
+        citation_bonus=0.15,
+        quote_bonus=0.15,
+        severity_high_min=0.75,
+        severity_medium_min=0.4,
+        min_document_chars=200,
+    )
+    config = PackConfig(
+        id="test-db-pack",
+        name="Test DB Pack",
+        version="test-v1",
+        contract_type="residential lease",
+        jurisdictions={"Z1": "Testland", "Z2": "Otherland"},
+        clause_types=["deposit", "entry", "repairs"],
+        required_disclaimers={"en": "Legal information only."},
+        output_languages=["en"],
+        scoring=scoring,
+    )
+    rules = {
+        "Z1": [
+            Rule(
+                id="test-db.Z1.001",
+                text=(
+                    "Security deposit must be returned within 21 days of move-out with "
+                    "an itemised statement."
+                ),
+                citation="Cal. Civ. Code § 1950.5",
+                clause_types=["deposit"],
+                statute_refs=["Z1/civ-1950.5"],
+            ),
+            Rule(
+                id="test-db.Z1.002",
+                text="Landlord must give 24 hours written notice before non-emergency entry.",
+                citation="Cal. Civ. Code § 1954",
+                clause_types=["entry"],
+                statute_refs=[],
+            ),
+            Rule(
+                id="test-db.Z1.003",
+                text="General habitability and major repair obligations apply.",
+                citation="Cal. Civ. Code § 1942",
+                clause_types=[],
+                statute_refs=[],
+            ),
+        ],
+        "Z2": [
+            Rule(
+                id="test-db.Z2.001",
+                text="Security deposit must be returned within 30 days in Otherland.",
+                citation="Tex. Prop. Code § 92.103",
+                clause_types=["deposit"],
+                statute_refs=[],
+            ),
+        ],
+    }
+    statutes = {
+        "Z1/civ-1950.5": StatuteDocument(
+            statute_ref="Z1/civ-1950.5",
+            jurisdiction_code="Z1",
+            citation="Cal. Civ. Code § 1950.5",
+            source_url="https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1950.5.",
+            date_fetched=date(2026, 11, 30),
+            text=(
+                "(a) Security means any payment, fee, deposit, or charge imposed at the beginning "
+                "of the tenancy.\n\n"
+                "(g) No later than 21 calendar days after the tenant has vacated the premises, "
+                "the landlord shall furnish an itemized statement and return any remaining deposit."
+            ),
+        )
+    }
+    programs = {
+        "Z1": [Program(name="Testland Legal Aid", org="Z1 Aid", category="legal-aid")]
+    }
+    return Pack(config=config, rules=rules, programs=programs, statutes=statutes)
+
+
+def _cleanup_test_pack(database_url: str) -> None:
+    with connect(database_url) as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", ("test-db-pack",))
+            cur.execute("DELETE FROM rules WHERE pack_id = %s", ("test-db-pack",))
+            cur.execute("DELETE FROM programs WHERE pack_id = %s", ("test-db-pack",))
+            cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", ("test-db-pack",))
+            cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", ("test-db-pack",))
+        conn.commit()
+
+
+def test_migrations_and_privacy_schema_constraints() -> None:
+    run_migrations(DATABASE_URL)
+    # Re-running migrations is idempotent.
+    assert run_migrations(DATABASE_URL) == []
+
+    forbidden_cols = {"text", "document_text", "lease_text", "content", "raw_text", "body"}
+    with connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            for table in ("scans", "scan_steps"):
+                cur.execute(
+                    """
+                    SELECT column_name
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = %s
+                    """,
+                    (table,),
+                )
+                cols = {row[0] for row in cur.fetchall()}
+                assert cols, f"Expected table {table} to exist"
+                assert cols.isdisjoint(forbidden_cols), (
+                    f"Table {table} must not have document text columns: {cols & forbidden_cols}"
+                )
+
+
+def test_load_pack_is_idempotent_and_pgvector_retrieves_rules_and_passages() -> None:
+    run_migrations(DATABASE_URL)
+    pack = _make_test_pack()
+    embedder = FakeEmbedder()
+
+    try:
+        first = load_pack_into_db(pack, embedder, database_url=DATABASE_URL)
+        second = load_pack_into_db(pack, embedder, database_url=DATABASE_URL)
+        assert first == second
+        assert first.jurisdictions == 2
+        assert first.rules == 4
+        assert first.statute_chunks == 2
+
+        with connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM rules WHERE pack_id = %s", ("test-db-pack",))
+                assert cur.fetchone()[0] == 4
+                cur.execute(
+                    "SELECT COUNT(*) FROM statute_chunks WHERE pack_id = %s", ("test-db-pack",)
+                )
+                assert cur.fetchone()[0] == 2
+                cur.execute(
+                    "SELECT pack_version FROM pack_metadata WHERE pack_id = %s", ("test-db-pack",)
+                )
+                assert cur.fetchone()[0] == "test-v1"
+
+        retriever = PgVectorRuleRetriever(pack, database_url=DATABASE_URL, embedder=embedder)
+
+        deposit_clause = Clause(
+            clause_type="deposit",
+            label="Security Deposit",
+            value="Returned in 90 days",
+            original_quote=(
+                "Landlord shall return any security deposit balance within 90 days of move-out."
+            ),
+        )
+        retrieved = retriever.retrieve(deposit_clause, "Z1")
+        retrieved_ids = [r.rule.id for r in retrieved]
+        assert retrieved_ids[0] == "test-db.Z1.001"
+        # Entry-typed rule must be filtered out; Z2 rule must be filtered out.
+        assert "test-db.Z1.002" not in retrieved_ids
+        assert "test-db.Z2.001" not in retrieved_ids
+        # Statute passages for Z1/civ-1950.5 must be attached to the deposit rule.
+        assert len(retrieved[0].statute_passages) >= 1
+        assert retrieved[0].statute_passages[0].citation == "Cal. Civ. Code § 1950.5"
+        assert retrieved[0].statute_passages[0].subsection == "(g)"
+
+        # Free-text query retrieval for /v1/ask.
+        q_rules, q_passages = retriever.retrieve_for_query(
+            "How many days does a landlord have to return a security deposit?", "Z1"
+        )
+        assert q_rules[0].rule.id == "test-db.Z1.001"
+        assert len(q_passages) >= 1
+    finally:
+        _cleanup_test_pack(DATABASE_URL)
+
+
+def test_sample_pack_loads_twice_without_duplicates_in_db() -> None:
+    from engine.packs import load_pack
+
+    run_migrations(DATABASE_URL)
+    raw_sample = load_pack(Path(__file__).resolve().parents[2] / "packs" / "sample")
+    # Use a test pack_id and rule-id prefix so DB tests never overwrite real embeddings.
+    test_pack_id = "test-sample-idempotency"
+    isolated = raw_sample.model_copy(deep=True)
+    isolated.config.id = test_pack_id
+    isolated.config.jurisdictions = {"Z3": "Sample Testland"}
+    isolated.rules = {
+        "Z3": [
+            r.model_copy(update={"id": f"{test_pack_id}.{r.id}"})
+            for r in raw_sample.rules["CA"]
+        ]
+    }
+    isolated.programs = {"Z3": list(raw_sample.programs.get("CA", []))}
+    embedder = FakeEmbedder()
+
+    try:
+        first = load_pack_into_db(isolated, embedder, database_url=DATABASE_URL)
+        second = load_pack_into_db(isolated, embedder, database_url=DATABASE_URL)
+        assert first.rules == second.rules == 11
+        assert first.jurisdictions == second.jurisdictions == 1
+
+        with connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM rules WHERE pack_id = %s", (test_pack_id,))
+                assert cur.fetchone()[0] == 11
+    finally:
+        with connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", (test_pack_id,))
+                cur.execute("DELETE FROM rules WHERE pack_id = %s", (test_pack_id,))
+                cur.execute("DELETE FROM programs WHERE pack_id = %s", (test_pack_id,))
+                cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (test_pack_id,))
+                cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", (test_pack_id,))
+            conn.commit()

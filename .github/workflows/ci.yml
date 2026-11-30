@@ -21,6 +21,20 @@ jobs:
   engine:
     name: Lint and test the Python engine
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ctl
+          POSTGRES_DB: check_the_lease
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ctl -d check_the_lease"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,4 +42,10 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: ruff check engine
-      - run: pytest
+      - run: pytest -m "not db and not live"
+      - name: Run database migrations and pgvector tests
+        env:
+          DATABASE_URL: postgresql://ctl@127.0.0.1:5432/check_the_lease
+        run: |
+          python -m engine db migrate
+          pytest -m db
