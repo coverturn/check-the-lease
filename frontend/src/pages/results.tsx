@@ -7,8 +7,6 @@ import {
   Button,
   Card,
   ColorBlock,
-  EmptyState,
-  ErrorState,
   Field,
   FlagCard,
   Footer,
@@ -60,6 +58,78 @@ function readFailureParam(): FailureView {
     /* ignore */
   }
   return null;
+}
+
+function ReportStateVisual({
+  kind,
+}: {
+  kind: "clean" | "not-a-lease" | "wrong-state" | "error" | "unreadable" | "empty";
+}) {
+  if (kind === "clean") {
+    return (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)] shadow-[var(--shadow-control)]"
+      >
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="18" fill="var(--action)" stroke="var(--ink)" strokeWidth="2.8" />
+          <path d="M16 24.5 L21.5 30 L33 18.5" stroke="var(--paper)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+    );
+  }
+  if (kind === "wrong-state") {
+    return (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--clay)] shadow-[var(--shadow-control)]"
+      >
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+          <path
+            d="M24 7 C32 7 38 13 38 21 C38 31 24 42 24 42 C24 42 10 31 10 21 C10 13 16 7 24 7 Z"
+            fill="var(--paper)"
+            stroke="var(--ink)"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          <circle cx="24" cy="21" r="5" fill="var(--burgundy)" stroke="var(--ink)" strokeWidth="2.2" />
+        </svg>
+      </div>
+    );
+  }
+  if (kind === "error" || kind === "unreadable") {
+    return (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--burgundy)] shadow-[var(--shadow-control)]"
+      >
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+          <path
+            d="M24 8 L41 38 H7 Z"
+            fill="var(--sun)"
+            stroke="var(--ink)"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          <path d="M24 19 V28" stroke="var(--ink)" strokeWidth="3.4" strokeLinecap="round" />
+          <circle cx="24" cy="33.5" r="2.2" fill="var(--ink)" />
+        </svg>
+      </div>
+    );
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)] shadow-[var(--shadow-control)]"
+    >
+      <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+        <path d="M13 8 H29 L36 15 V40 H13 Z" fill="var(--paper)" stroke="var(--ink)" strokeWidth="2.8" strokeLinejoin="round" />
+        <path d="M29 8 V15 H36" stroke="var(--ink)" strokeWidth="2.8" strokeLinejoin="round" />
+        <path d="M21 23 C21 20.8 27 20.8 27 23.5 C27 25.5 24 25.8 24 28" stroke="var(--ink)" strokeWidth="2.8" strokeLinecap="round" />
+        <circle cx="24" cy="33" r="1.8" fill="var(--ink)" />
+      </svg>
+    </div>
+  );
 }
 
 export default function Results() {
@@ -183,51 +253,86 @@ export default function Results() {
     });
   }, [result?.id]);
 
-  // Dedicated failure views (not a lease, wrong state, unreadable, error)
+  // Dedicated failure & clean-lease designed states (reachable in mock mode via ?view=...)
   if (
+    failureView === "clean" ||
     failureView === "not-a-lease" ||
     failureView === "wrong-state" ||
     failureView === "unreadable" ||
     failureView === "error"
   ) {
+    const stateConfig = {
+      clean: {
+        bg: "bg-[var(--forest)] text-[var(--on-dark)]",
+        surface: "dark" as const,
+        title: t("results_clean_title"),
+        body: t("results_clean_body"),
+        cta: t("results_check_another"),
+        href: "/check",
+        isAlert: false,
+      },
+      "not-a-lease": {
+        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("results_not_lease_title"),
+        body: t("results_not_lease_body"),
+        cta: t("results_not_lease_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+      "wrong-state": {
+        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("results_wrong_state_title"),
+        body: t("results_wrong_state_body"),
+        cta: t("results_wrong_state_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+      unreadable: {
+        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("results_unreadable_title"),
+        body: t("results_unreadable_body"),
+        cta: t("results_unreadable_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+      error: {
+        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("state_error_title"),
+        body: t("results_error_body"),
+        cta: t("state_retry"),
+        href: "/check",
+        isAlert: true,
+      },
+    }[failureView];
+
     return (
       <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
         <SkipLink />
         <Nav />
-        <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
-          <div className="w-full max-w-xl">
-            {failureView === "error" ? (
-              <ErrorState
-                title={t("state_error_title")}
-                message={
-                  lang === "es"
-                    ? "No pudimos terminar la revisión. Prueba una vez más."
-                    : "We could not finish this check. Try one more time."
-                }
-                onRetry={() => {
-                  window.location.href = "/check";
-                }}
-              />
-            ) : (
-              <EmptyState
-                title={
-                  failureView === "not-a-lease"
-                    ? t("results_not_lease_title")
-                    : failureView === "wrong-state"
-                      ? t("results_wrong_state_title")
-                      : t("results_unreadable_title")
-                }
-                body={
-                  failureView === "not-a-lease"
-                    ? t("results_not_lease_body")
-                    : failureView === "wrong-state"
-                      ? t("results_wrong_state_body")
-                      : t("results_unreadable_body")
-                }
-                actionLabel={t("results_check_another")}
-                actionHref="/check"
-              />
-            )}
+        <main
+          id="main"
+          data-surface={stateConfig.surface}
+          className={`flex flex-1 items-center justify-center py-16 ${stateConfig.bg}`}
+          role="main"
+        >
+          <div className="ctl-container max-w-lg text-center">
+            <div
+              role={stateConfig.isAlert ? "alert" : "status"}
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-10"
+            >
+              <ReportStateVisual kind={failureView} />
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{stateConfig.title}</h1>
+              <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
+                {stateConfig.body}
+              </p>
+              <Button href={stateConfig.href} variant="primary" size="lg">
+                {stateConfig.cta}
+              </Button>
+            </div>
           </div>
         </main>
         <Footer />
@@ -240,15 +345,19 @@ export default function Results() {
       <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
         <SkipLink />
         <Nav />
-        <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
-          <EmptyState
-            title={t("results_empty_title")}
-            body={t("results_empty_body")}
-            actionLabel={t("nav_check_lease")}
-            actionHref="/check"
-            secondaryLabel={t("footer_sample_report")}
-            secondaryHref="/results/demo"
-          />
+        <main id="main" className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16" role="main">
+          <div className="ctl-container max-w-lg text-center">
+            <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-10">
+              <ReportStateVisual kind="empty" />
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{t("results_empty_title")}</h1>
+              <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
+                {t("results_empty_body")}
+              </p>
+              <Button href="/check" variant="primary" size="lg">
+                {t("nav_check_lease")}
+              </Button>
+            </div>
+          </div>
         </main>
         <Footer />
       </div>
