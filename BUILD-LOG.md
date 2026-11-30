@@ -37,3 +37,13 @@
 
 **Done**
 - `SPEC.md`, `BUILD-LOG.md` and `prompts/day-1-engine.md` pushed to `v2`.
+
+**Day 1 build (30 November)**
+- Gemini 4 Neon, run in Google Antigravity, built the day 1 task in about 40 minutes: 10 commits, 53 files.
+- Its push failed because the Mac has no GitHub login. The commits were carried across as a git bundle and pushed from Claude's side. Pull request #3 into `v2`.
+- Checks re-run independently: ruff pass, pytest 64 passed and 1 skipped, migration 527 / 56 / 526, npm test 53 passed, no keys committed.
+- Not yet run: a live scan. It needs a Groq key in the environment. Clause types are empty for the same reason.
+- AI Studio was tried first and rejected: it is a chat playground and cannot work on a repo.
+
+**Next**
+- Day 2: database, vector store and retrieval. Prompt: `prompts/day-2-retrieval.md`.
