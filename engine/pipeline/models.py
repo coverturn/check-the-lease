@@ -101,6 +101,7 @@ class Finding(BaseModel):
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     confidence_label: ConfidenceLabel = "medium"
     verified: bool = False
+    rule_verification: str | None = None
     escalated: bool = False
     escalation_reasons: list[str] = Field(default_factory=list)
 
@@ -125,6 +126,8 @@ class PotentialIssue(BaseModel):
     confidence: float | None = None
     escalated: bool = False
     rule_id: str | None = None
+    rule_verification: str | None = None
+    verification_note: str | None = None
 
 
 class MissingProtection(BaseModel):

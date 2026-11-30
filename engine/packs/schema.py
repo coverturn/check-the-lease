@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -37,6 +38,28 @@ class ScoringThresholds(BaseModel):
         return self
 
 
+VerificationStatus = Literal["verified", "unverified", "corrected", "superseded"]
+
+
+class RuleVerification(BaseModel):
+    """Whether a rule has been checked against the law it cites.
+
+    ``unverified`` is the default on purpose. A rule nobody has checked must
+    say so, and nothing built on it may be presented as checked.
+    """
+
+    status: VerificationStatus = "unverified"
+    checked_on: date | None = None
+    source_url: str | None = None
+    checked_by: Literal["human", "agent"] | None = None
+    quote: str | None = None
+
+    @property
+    def is_checked(self) -> bool:
+        """True when the rule text was confirmed or corrected against its source."""
+        return self.status in ("verified", "corrected")
+
+
 class Rule(BaseModel):
     """A single jurisdiction rule with optional statutory citation."""
 
@@ -49,6 +72,8 @@ class Rule(BaseModel):
     retired: bool = False
     superseded_by: str | None = None
     severity_weight: float | None = Field(default=None, ge=0.0, le=1.0)
+    verification: RuleVerification = Field(default_factory=RuleVerification)
+    template: bool = False
 
     @property
     def is_inactive(self) -> bool:
