@@ -6,13 +6,15 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from engine.db import load_pack_into_db, run_migrations
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import Pack, PackLoadError, load_pack
-from engine.pipeline import Intake, PipelineError, run_pipeline
-from engine.retrieval import LocalEmbedder
+from engine.pipeline import Intake, PipelineError, PipelineRunResult, run_pipeline
+from engine.retrieval import LocalEmbedder, create_retriever
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -62,6 +64,12 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Override PACK_PATH environment variable.",
     )
+    scan_parser.add_argument(
+        "--metrics-out",
+        type=Path,
+        default=None,
+        help="Optional JSON file path to record scan measurements (contains no lease text).",
+    )
 
     db_parser = subparsers.add_parser("db", help="Manage the local PostgreSQL+pgvector database.")
     db_subparsers = db_parser.add_subparsers(dest="db_command", required=True)
@@ -86,6 +94,80 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Override DATABASE_URL environment variable.",
     )
     return parser
+
+
+def _build_metrics_payload(
+    run_result: PipelineRunResult,
+    pack: Pack,
+    retriever_name: str,
+) -> dict[str, Any]:
+    """Build a privacy-safe metrics dictionary with counts, tokens, timings, and cost only."""
+    traces = run_result.traces
+    result = run_result.result
+    total_calls = sum(t.model_calls for t in traces)
+    total_in = sum(t.prompt_tokens for t in traces)
+    total_out = sum(t.completion_tokens for t in traces)
+    total_tokens = sum(t.total_tokens for t in traces)
+    total_duration_ms = round(sum(t.duration_ms for t in traces), 2)
+    step_costs = [t.cost_usd for t in traces if t.cost_usd is not None]
+    total_cost_usd = round(sum(step_costs), 8) if step_costs else None
+    model = next((t.model for t in traces if t.model), None)
+
+    severity_counts = {"high": 0, "medium": 0, "low": 0}
+    for issue in result.potential_issues:
+        severity_counts[issue.severity] = severity_counts.get(issue.severity, 0) + 1
+
+    return {
+        "recorded_at": datetime.now(UTC).isoformat(),
+        "pack_id": pack.config.id,
+        "pack_version": pack.version_tag(),
+        "retriever": retriever_name,
+        "model": model,
+        "total_model_calls": total_calls,
+        "total_prompt_tokens": total_in,
+        "total_completion_tokens": total_out,
+        "total_tokens": total_tokens,
+        "total_duration_ms": total_duration_ms,
+        "total_cost_usd": total_cost_usd,
+        "steps": [
+            {
+                "step": t.step,
+                "model_calls": t.model_calls,
+                "prompt_tokens": t.prompt_tokens,
+                "completion_tokens": t.completion_tokens,
+                "total_tokens": t.total_tokens,
+                "duration_ms": t.duration_ms,
+                "cost_usd": t.cost_usd,
+                "status": t.status,
+                "model": t.model,
+            }
+            for t in traces
+        ],
+        "result_counts": {
+            "key_terms": len(result.key_terms),
+            "potential_issues": len(result.potential_issues),
+            "potential_issues_by_severity": severity_counts,
+            "escalated_issues": sum(1 for i in result.potential_issues if i.escalated),
+            "scan_escalated": result.escalated,
+            "warnings": len(result.warnings),
+            "missing_protections": result.stats.missing_protections,
+            "questions": result.stats.questions,
+            "rule_ids": len(result.rule_ids),
+            "confidence": result.confidence,
+        },
+    }
+
+
+def _format_summary_line(metrics: dict[str, Any]) -> str:
+    """Format a compact one-line scan summary for stderr."""
+    duration_s = metrics["total_duration_ms"] / 1000.0
+    cost = metrics["total_cost_usd"]
+    cost_str = f"${cost:.6f}" if cost is not None else "n/a"
+    return (
+        f"Scan summary: {metrics['total_model_calls']} calls | "
+        f"{metrics['total_prompt_tokens']} in / {metrics['total_completion_tokens']} out tokens "
+        f"({metrics['total_tokens']} total) | {duration_s:.2f}s | {cost_str}"
+    )
 
 
 def run_cli(
@@ -158,7 +240,10 @@ def run_cli(
     try:
         active_pack = pack if pack is not None else load_pack(args.pack_path)
         active_llm = llm if llm is not None else GroqLLM()
-        run_result = run_pipeline(file_bytes, intake, active_pack, active_llm)
+        active_retriever = create_retriever(active_pack)
+        run_result = run_pipeline(
+            file_bytes, intake, active_pack, active_llm, retriever=active_retriever
+        )
     except PackLoadError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -180,4 +265,9 @@ def run_cli(
         return 1
 
     print(json.dumps(run_result.result.model_dump(mode="json"), indent=2, ensure_ascii=False))
+    metrics = _build_metrics_payload(run_result, active_pack, type(active_retriever).__name__)
+    if args.metrics_out is not None:
+        args.metrics_out.parent.mkdir(parents=True, exist_ok=True)
+        args.metrics_out.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+    print(_format_summary_line(metrics), file=sys.stderr)
     return 0

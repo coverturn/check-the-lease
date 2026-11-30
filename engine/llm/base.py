@@ -47,6 +47,7 @@ class LLMResponse(BaseModel):
     total_tokens: int = 0
     duration_ms: float = 0.0
     model: str = ""
+    cost_usd: float | None = None
 
 
 class LLMClient(ABC):

@@ -36,15 +36,18 @@ def _build_trace(
     prompt_tokens = sum(r.prompt_tokens for r in responses)
     completion_tokens = sum(r.completion_tokens for r in responses)
     total_tokens = sum(r.total_tokens for r in responses)
+    costs = [r.cost_usd for r in responses if r.cost_usd is not None]
+    cost_usd = round(sum(costs), 8) if costs else None
     model = next((r.model for r in responses if r.model), None)
     return TraceEntry(
         step=step,
         started_at=started_at,
         duration_ms=round(elapsed_ms, 2),
+        model_calls=len(responses),
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
         total_tokens=total_tokens,
-        cost_usd=None,
+        cost_usd=cost_usd,
         status=status,
         model=model,
         error_code=error_code,
