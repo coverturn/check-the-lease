@@ -83,10 +83,19 @@ def build_output(
     """Generate the final ScanResult preserving v1 front-end fields and adding v2 fields."""
     system_prompt = with_data_fence_instruction(pack.prompt_for("output"))
 
-    sorted_findings = sorted(
+    sorted_candidates = sorted(
         findings,
         key=lambda f: (_SEVERITY_ORDER.get(f.severity, 3), -f.confidence),
     )
+    sorted_findings: list[Finding] = []
+    seen_issue_keys: set[tuple[str | None, str]] = set()
+    for finding in sorted_candidates:
+        title_key = finding.title.strip().lower()
+        dedup_key = (finding.rule_id, title_key) if finding.rule_id else (None, title_key)
+        if dedup_key in seen_issue_keys:
+            continue
+        seen_issue_keys.add(dedup_key)
+        sorted_findings.append(finding)
 
     clause_lines = "\n".join(
         f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses

@@ -17,7 +17,7 @@ from engine.pipeline.llm_helpers import (
     fence_document,
     with_data_fence_instruction,
 )
-from engine.pipeline.models import Document, Finding, Plan
+from engine.pipeline.models import Clause, Document, Finding, Plan
 
 
 class _SelfCheckLLMOutput(BaseModel):
@@ -49,6 +49,7 @@ def self_check_findings(
     plan: Plan,
     pack: Pack,
     llm: LLMClient,
+    clauses: list[Clause] | None = None,
 ) -> tuple[list[Finding], list[LLMResponse]]:
     """Verify citations and quotes in code, then run one model check per surviving finding.
 
@@ -59,6 +60,14 @@ def self_check_findings(
     jurisdiction_known = known_citations(plan.jurisdiction, pack)
     verified_findings: list[Finding] = []
     all_responses: list[LLMResponse] = []
+
+    terms_block = ""
+    if clauses:
+        terms_lines = "\n".join(f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses)
+        terms_block = (
+            f"\nOther extracted document terms (for cross-clause arithmetic such as deposit vs "
+            f"monthly rent):\n{fence_document(terms_lines)}\n"
+        )
 
     for finding in findings:
         # 1. Code check: verbatim quote must appear in the document.
@@ -95,7 +104,8 @@ def self_check_findings(
             f"Question: Does the quoted text support this flag under this rule?\n\n"
             f"Flag title: {candidate.title}\n"
             f"Flag explanation: {candidate.explanation}\n"
-            f"Rule: {_matched_rule_summary(candidate)}\n\n"
+            f"Rule: {_matched_rule_summary(candidate)}\n"
+            f"{terms_block}\n"
             f"Quoted text from document:\n{fence_document(quote)}"
         )
         messages = [

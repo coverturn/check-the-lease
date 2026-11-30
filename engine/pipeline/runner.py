@@ -152,7 +152,7 @@ def run_pipeline(
     # 6. Self-check
     checked = _run_llm_step(
         "self_check",
-        lambda: self_check_findings(scored, document, plan, pack, llm),
+        lambda: self_check_findings(scored, document, plan, pack, llm, clauses=clauses),
         traces,
     )
 
