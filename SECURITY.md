@@ -39,7 +39,7 @@ Cloudflare Worker (v1 / future v2 proxy)
 
 CI/CD Boundary:
 GitHub Actions (branch `v2` only) ──OIDC──▶ Workload Identity Federation
-  (attribute condition: assertion.repository == 'coverturn/check-the-lease')
+  (attribute condition: assertion.repository == 'coverturn/check-the-lease' && (assertion.ref == 'refs/heads/main' || assertion.ref == 'refs/heads/v2'))
   ──▶ Artifact Registry push + Cloud Run deploy/migrate (no SA key files)
 ```
 
