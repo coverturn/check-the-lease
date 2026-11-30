@@ -1,0 +1,19 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 2 planted issues (preset penalty late fee, waiver of repair-and-deduct).
+expected_issues:
+  - id: ca-02-late-fee
+    clause_type: fees
+    rule_ids:
+      - us-lease.CA.007
+    severity: high
+    quote: "Tenant shall pay a preset penalty late fee of $350 plus $75 for each additional day rent remains unpaid, regardless of Landlord's actual administrative costs."
+  - id: ca-02-repairs-waiver
+    clause_type: repairs
+    rule_ids:
+      - us-lease.CA.011
+    severity: high
+    quote: "Tenant expressly waives any right under state law to withhold rent or to repair and deduct the cost of major repairs."
