@@ -1,0 +1,41 @@
+- name: CalHFA MyHome Assistance Programme
+  org: California Housing Finance Agency
+  who: First-time homebuyers earning under income limits; priority for renters transitioning to ownership
+  what: Deferred-payment second loan of up to 3.5% of purchase price for down payment. No interest while
+    you live in the home.
+  category: families
+- name: Housing Choice Voucher / Section 8 (HACLA, SHRA, etc.)
+  org: Local Housing Authorities statewide
+  who: Very low-income households (below 50% AMI), seniors, disabled, large families
+  what: Subsidises rent so tenant pays 30% of income. Waiting lists can be long - apply to multiple counties.
+  category: rent-help
+- name: California Dream for All Shared Appreciation Loan
+  org: CalHFA
+  who: First-generation homebuyers, lower-income Californians
+  what: State pays 20% of home purchase price interest-free; you repay when you sell - designed to address
+    generational wealth gaps.
+  category: minorities
+- name: Senior Citizen Rent Stabilisation Exemptions
+  org: Local municipalities (LA, SF, Oakland etc.)
+  who: Low-income renters 62+ or disabled in rent-controlled units
+  what: Freezes rent for qualifying seniors and disabled tenants. Los Angeles SCRIE program is one of
+    the strongest in the country.
+  category: seniors
+- name: LGBTQ+ Housing Assistance (SF, LA, SD programs)
+  org: SF Human Rights Commission, LA LGBT Center, etc.
+  who: LGBTQ+ renters, youth, those fleeing family rejection
+  what: Emergency housing, transitional housing, and rental assistance specifically designed for LGBTQ+
+    individuals and families.
+  category: lgbtq
+- name: UC/CSU Student Emergency Housing Funds
+  org: University of California, Cal State systems
+  who: Enrolled students experiencing housing insecurity
+  what: Emergency micro-grants for rent, deposits, and short-term housing. Most campuses have a Basic
+    Needs Centre - apply there.
+  category: students
+- name: California Veterans Housing & Homelessness Prevention
+  org: CalVet, HUD-VASH
+  who: California veterans, homeless or at risk
+  what: Rental assistance, transitional housing, and rapid rehousing - plus case management through the
+    VA system.
+  category: veterans

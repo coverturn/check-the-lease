@@ -1,0 +1,41 @@
+id: us-lease
+name: US Residential Lease
+contract_type: residential lease
+jurisdictions:
+  CA: California
+clause_types:
+- rent
+- deposit
+- fees
+- term
+- renewal
+- termination
+- entry
+- repairs
+- utilities
+- pets
+- disclosures
+- retaliation
+- eviction
+- other
+required_disclaimers:
+  en: Check the Lease provides legal information, not legal advice. Laws vary by city and state and change
+    over time. For advice about your specific situation, speak with a licensed housing attorney or local
+    legal aid organisation.
+  es: Check the Lease ofrece información legal, no asesoramiento legal. Las leyes varían según la ciudad
+    y el estado y pueden cambiar con el tiempo. Para recibir asesoramiento sobre su situación particular,
+    consulte a un abogado de vivienda con licencia o a una organización local de asistencia legal.
+output_languages:
+- en
+- es
+scoring:
+  confidence_high_min: 0.8
+  confidence_medium_min: 0.5
+  low_confidence_escalate_below: 0.5
+  base_confidence: 0.5
+  retrieval_weight: 0.2
+  citation_bonus: 0.15
+  quote_bonus: 0.15
+  severity_high_min: 0.75
+  severity_medium_min: 0.4
+  min_document_chars: 200
