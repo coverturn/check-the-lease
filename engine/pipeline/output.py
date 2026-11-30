@@ -132,12 +132,18 @@ def build_output(
     )
     sorted_findings: list[Finding] = []
     seen_issue_keys: set[tuple[str | None, str]] = set()
+    seen_quote_keys: set[str] = set()
     for finding in sorted_candidates:
         title_key = finding.title.strip().lower()
         dedup_key = (finding.rule_id, title_key) if finding.rule_id else (None, title_key)
+        quote_key = " ".join((finding.original_quote or "").lower().split())
         if dedup_key in seen_issue_keys:
             continue
+        if quote_key and quote_key in seen_quote_keys:
+            continue
         seen_issue_keys.add(dedup_key)
+        if quote_key:
+            seen_quote_keys.add(quote_key)
         sorted_findings.append(finding)
 
     # Free text from Analyse is checked in code before it is shown or passed on.

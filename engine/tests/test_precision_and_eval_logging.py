@@ -236,3 +236,83 @@ def test_analyse_and_self_check_drop_compliant_and_omission_only_findings() -> N
     )
     checked, _ = self_check_findings(findings, doc, plan, SAMPLE_PACK, llm_check)
     assert checked == []
+
+
+def test_output_dedupes_overlapping_quote_flags_and_plan_keeps_all_types() -> None:
+    from engine.llm import FakeLLM
+    from engine.pipeline.models import Clause, Document, Finding, Intake, Plan
+    from engine.pipeline.output import build_output
+    from engine.pipeline.plan import plan_scan
+
+    quote = "If Tenant reports conditions to city inspectors, Owner may terminate the lease."
+    clause = Clause(
+        clause_type="retaliation",
+        label="Retaliation",
+        value="Termination on complaint",
+        original_quote=quote,
+    )
+    f_high = Finding(
+        clause=clause,
+        rule_id="us-lease.CA.009",
+        title="Retaliatory termination",
+        explanation="This clause may conflict with anti-retaliation protections.",
+        citation="Cal. Civ. Code § 1942.5",
+        original_quote=quote,
+        severity="high",
+        confidence=0.95,
+        verified=True,
+    )
+    f_dup = Finding(
+        clause=clause.model_copy(update={"clause_type": "termination"}),
+        rule_id="us-lease.CA.005",
+        title="Termination notice conflict",
+        explanation="This clause may conflict with termination notice rules.",
+        citation="Cal. Civ. Code § 1946.2",
+        original_quote=quote,
+        severity="high",
+        confidence=0.90,
+        verified=True,
+    )
+    doc = Document(
+        text=quote, pages=1, method="plain_text", quality_score=1.0,
+        char_count=len(quote), sections=[quote],
+    )
+    plan = Plan(is_target_contract=True, jurisdiction="CA", clause_types=["retaliation"])
+    llm_out = FakeLLM(
+        [
+            {
+                "summary": "One retaliatory clause was flagged.",
+                "missing_protections": {"renter": [], "landlord": []},
+                "questions": ["Consider asking about this clause."],
+                "parent_considerations": None,
+            }
+        ]
+    )
+    result, _ = build_output(
+        doc, plan, Intake(state="CA"), [clause], [f_dup, f_high], [], SAMPLE_PACK, llm_out
+    )
+    assert len(result.potential_issues) == 1
+    assert result.potential_issues[0].rule_id == "us-lease.CA.009"
+
+    # Multi-section document keeps all pack clause types even if Plan only listed one.
+    multi_doc = Document(
+        text="Section 1 text.\n\nSection 2 text.",
+        pages=2,
+        method="plain_text",
+        quality_score=1.0,
+        char_count=31,
+        sections=["Section 1 text.", "Section 2 text."],
+    )
+    llm_plan = FakeLLM(
+        [
+            {
+                "is_target_contract": True,
+                "detected_contract_type": "residential lease",
+                "detected_jurisdiction": "CA",
+                "clause_types": ["rent"],
+                "suspected_prompt_injection": False,
+            }
+        ]
+    )
+    multi_plan, _ = plan_scan(multi_doc, Intake(state="CA"), SAMPLE_PACK, llm_plan)
+    assert set(multi_plan.clause_types) == set(SAMPLE_PACK.config.clause_types)

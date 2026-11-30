@@ -105,9 +105,14 @@ def plan_scan(
     effective_jurisdiction = detected_code if mismatch else (user_code or detected_code)
 
     allowed_set = set(pack.config.clause_types)
-    planned_types = [ct for ct in parsed.clause_types if ct in allowed_set]
-    if not planned_types:
+    if len(document.sections) > 1:
+        # Plan only previews the head and tail of multi-section documents, so keep
+        # every pack clause type active to avoid missing issues buried mid-document.
         planned_types = list(pack.config.clause_types)
+    else:
+        planned_types = [ct for ct in parsed.clause_types if ct in allowed_set]
+        if not planned_types:
+            planned_types = list(pack.config.clause_types)
 
     suspected_injection = parsed.suspected_prompt_injection or bool(
         _INJECTION_PATTERNS.search(document.text)
