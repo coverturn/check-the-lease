@@ -1,4 +1,20 @@
 {
+  "us-lease.AS.001": {
+    "en": "Your lease sets the deposit rules. Your landlord must give back unused deposit money when you move out.",
+    "es": "Tu contrato fija las reglas del depósito. Tu dueño debe devolver el dinero no usado al salir."
+  },
+  "us-lease.AS.002": {
+    "en": "Your landlord must keep the home safe and fit to live in.",
+    "es": "Tu dueño debe mantener la casa segura y apta para vivir."
+  },
+  "us-lease.AS.003": {
+    "en": "Your landlord must give fair notice before coming into your home.",
+    "es": "Tu dueño debe dar aviso razonable antes de entrar a tu casa."
+  },
+  "us-lease.AS.004": {
+    "en": "You and your landlord can take lease fights to the American Samoa courts.",
+    "es": "Tú y tu dueño pueden llevar disputas a las cortes de Samoa Americana."
+  },
   "us-lease.CA.002": {
     "en": "Your landlord must give 24 hours' written notice before coming in, unless it is an urgent problem.",
     "es": "Tu dueño debe avisar por escrito 24 horas antes de entrar, salvo en una emergencia."
@@ -38,5 +54,69 @@
   "us-lease.CA.011": {
     "en": "If your landlord will not fix big problems, state law may let you hold back rent or pay for repairs and take it off rent.",
     "es": "Si tu dueño no arregla fallas graves, la ley puede dejarte retener renta o pagar el arreglo y descontarlo."
+  },
+  "us-lease.GU.001": {
+    "en": "Your landlord must return your deposit within 30 days after you move out. They must list any costs kept.",
+    "es": "Tu dueño debe devolver tu depósito en 30 días tras salir y dar una lista de cobros."
+  },
+  "us-lease.GU.002": {
+    "en": "Your landlord must keep the home safe to live in and make needed fixes.",
+    "es": "Tu dueño debe mantener la casa segura para vivir y hacer arreglos necesarios."
+  },
+  "us-lease.GU.003": {
+    "en": "Your landlord must give 24 hours' notice before coming in for checks or fixes, unless it is urgent.",
+    "es": "Tu dueño debe dar 24 horas de aviso antes de entrar para revisiones o arreglos, salvo urgencia."
+  },
+  "us-lease.GU.004": {
+    "en": "You can end your lease if your landlord does not fix unsafe problems after you tell them in writing.",
+    "es": "Puedes terminar el contrato si tu dueño no arregla fallas inseguras tras tu aviso por escrito."
+  },
+  "us-lease.MP.001": {
+    "en": "Your landlord must return your deposit in a fair time after you move out. They must list any costs kept.",
+    "es": "Tu dueño debe devolver tu depósito en un plazo razonable tras salir y dar lista de cobros."
+  },
+  "us-lease.MP.002": {
+    "en": "Your landlord must keep your home safe and fit to live in the whole time you rent it.",
+    "es": "Tu dueño debe mantener tu casa segura y habitable todo el tiempo que la rentes."
+  },
+  "us-lease.MP.003": {
+    "en": "Your landlord must give fair notice before coming into your home, unless it is urgent.",
+    "es": "Tu dueño debe dar aviso razonable antes de entrar a tu casa, salvo en una urgencia."
+  },
+  "us-lease.MP.004": {
+    "en": "To make you leave, your landlord must go to court and follow CNMI court rules.",
+    "es": "Para sacarte, tu dueño debe ir a la corte y seguir las reglas de la corte de CNMI."
+  },
+  "us-lease.PR.001": {
+    "en": "Your landlord must return your deposit within 30 days after you move out. They must list any costs kept.",
+    "es": "Tu dueño debe devolver tu depósito en 30 días tras salir y dar una lista de cobros."
+  },
+  "us-lease.PR.002": {
+    "en": "Your landlord must keep the home fit to live in and make fixes on time.",
+    "es": "Tu dueño debe mantener la casa habitable y hacer arreglos a tiempo."
+  },
+  "us-lease.PR.003": {
+    "en": "Your landlord must give fair notice, often 24 hours, before coming into your home.",
+    "es": "Tu dueño debe dar aviso razonable, por lo general 24 horas, antes de entrar a tu casa."
+  },
+  "us-lease.PR.004": {
+    "en": "You have strong rights to stay in your home. In most cases, your landlord cannot make you leave without a good legal cause.",
+    "es": "Tienes fuertes derechos para quedarte en casa. Por lo general, tu dueño no puede sacarte sin causa legal."
+  },
+  "us-lease.VI.001": {
+    "en": "Your landlord must return your deposit within 30 days after you move out. They must list any costs kept.",
+    "es": "Tu dueño debe devolver tu depósito en 30 días tras salir y dar una lista de cobros."
+  },
+  "us-lease.VI.002": {
+    "en": "Your landlord must keep your home safe and fit to live in the whole time you rent it.",
+    "es": "Tu dueño debe mantener tu casa segura y habitable todo el tiempo que la rentes."
+  },
+  "us-lease.VI.003": {
+    "en": "Your landlord must give fair notice, often 24 hours, before coming in, unless it is urgent.",
+    "es": "Tu dueño debe dar aviso razonable, por lo general 24 horas, antes de entrar, salvo urgencia."
+  },
+  "us-lease.VI.004": {
+    "en": "Your landlord must go to court to make you leave. They cannot force you out without a court order.",
+    "es": "Tu dueño debe ir a la corte para sacarte. No puede echarte sin una orden judicial."
   }
 }
