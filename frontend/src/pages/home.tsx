@@ -121,39 +121,75 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ═══════════════ SCREEN 2: HOW IT WORKS (3 STEPS, FULL-BLEED CONTRASTING COLOUR) ═══════════════ */}
+        {/* ═══════════════ SCREEN 2: HOW IT WORKS (3 BOLD BRAND-COLOURED CARDS, 96PX ICONS, BIG NUMBERS) ═══════════════ */}
         <section
           aria-labelledby="how-heading"
           data-surface="dark"
           className={
             isNavyHero
-              ? "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--forest)] py-14 text-[var(--on-dark)]"
-              : "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--navy)] py-14 text-[var(--on-dark)]"
+              ? "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--forest)] py-14 sm:py-20 text-[var(--on-dark)]"
+              : "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--navy)] py-14 sm:py-20 text-[var(--on-dark)]"
           }
         >
           <div className="ctl-container">
             <h2
               id="how-heading"
-              className="ctl-h2 m-0 mb-10 text-center text-[var(--on-dark)]"
+              className="ctl-display m-0 mb-10 text-center text-[var(--on-dark)]"
             >
               {t("home_how_heading")}
             </h2>
 
-            <ol className="m-0 grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-3">
+            <ol className="m-0 grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-3 md:gap-8">
               {[
-                { n: "1", title: t("home_step1_title"), Icon: IconMapPin },
-                { n: "2", title: t("home_step2_title"), Icon: IconUpload },
-                { n: "3", title: t("home_step3_title"), Icon: IconWarning },
-              ].map(({ n, title, Icon }) => (
+                {
+                  n: "1",
+                  title: t("home_step1_title"),
+                  Icon: IconMapPin,
+                  cardBg: "bg-[var(--sun)] text-[var(--ink)]",
+                  numColor: "text-[var(--ink)]",
+                  iconBg: "bg-[var(--paper)]",
+                  titleColor: "text-[var(--ink)]",
+                  surface: "light" as const,
+                },
+                {
+                  n: "2",
+                  title: t("home_step2_title"),
+                  Icon: IconUpload,
+                  cardBg: "bg-[var(--forest)] text-[var(--on-dark)]",
+                  numColor: "text-[var(--sun)]",
+                  iconBg: "bg-[var(--sun)]",
+                  titleColor: "text-[var(--on-dark)]",
+                  surface: "dark" as const,
+                },
+                {
+                  n: "3",
+                  title: t("home_step3_title"),
+                  Icon: IconWarning,
+                  cardBg: "bg-[var(--burgundy)] text-[var(--on-dark)]",
+                  numColor: "text-[var(--sun)]",
+                  iconBg: "bg-[var(--paper)]",
+                  titleColor: "text-[var(--on-dark)]",
+                  surface: "dark" as const,
+                },
+              ].map(({ n, title, Icon, cardBg, numColor, iconBg, titleColor, surface }) => (
                 <li
                   key={n}
-                  className="flex flex-col items-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-7 text-center text-[var(--ink)] shadow-[var(--shadow-card)]"
+                  data-surface={surface}
+                  className={`flex flex-col items-center justify-between rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-8 sm:p-10 text-center shadow-[var(--shadow-card)] ${cardBg}`}
                 >
-                  <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)]">
-                    <Icon size={36} aria-hidden={true} />
+                  <div className="flex w-full items-start justify-between">
+                    <span
+                      className={`font-display text-[length:var(--text-display)] font-medium leading-none tracking-[-0.04em] tabular-nums ${numColor}`}
+                    >
+                      {n}
+                    </span>
                   </div>
-                  <span className="ctl-label mb-1 text-[var(--action)]">{n}</span>
-                  <h3 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h3>
+                  <div
+                    className={`my-6 flex h-32 w-32 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] shadow-[var(--shadow-control)] ${iconBg}`}
+                  >
+                    <Icon size={96} aria-hidden={true} />
+                  </div>
+                  <h3 className={`ctl-h2 m-0 ${titleColor}`}>{title}</h3>
                 </li>
               ))}
             </ol>
