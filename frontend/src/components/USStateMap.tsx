@@ -260,7 +260,6 @@ export function USStateMap({
                 type="button"
                 onClick={() => onStateClick(abbr)}
                 aria-pressed={isSelected}
-                aria-label={`${abbr} ${name}`}
                 className={cn(
                   "ctl-pressable min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-3.5 py-2 text-left cursor-pointer transition-colors duration-150",
                   isSelected
@@ -275,7 +274,7 @@ export function USStateMap({
                 />
                 <span className="font-mono text-[length:var(--text-label)] font-bold">
                   {abbr}
-                </span>
+                </span>{" "}
                 <span className="font-sans text-[length:var(--text-small)] font-medium">
                   {name}
                 </span>

@@ -194,6 +194,8 @@ export default function Results() {
   const [showAllMissing, setShowAllMissing] = useState(false);
   const [showAllQuestions, setShowAllQuestions] = useState(false);
   const tabLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const tabScrollRef = useRef<HTMLDivElement | null>(null);
+  const tabInitRef = useRef(false);
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
   const stateName = getStateName(stateCode);
@@ -263,9 +265,15 @@ export default function Results() {
   }, [resultId]);
 
   useEffect(() => {
+    if (!tabInitRef.current) {
+      tabInitRef.current = true;
+      return;
+    }
     const el = tabLinkRefs.current[activeTab];
-    if (el && typeof el.scrollIntoView === "function") {
-      el.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    const scroller = tabScrollRef.current;
+    if (el && scroller && typeof scroller.scrollTo === "function") {
+      const targetLeft = el.offsetLeft - scroller.clientWidth / 2 + el.clientWidth / 2;
+      scroller.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
     }
   }, [activeTab]);
 
@@ -629,7 +637,7 @@ export default function Results() {
           }`}
         >
           <div className="relative">
-            <div className="ctl-container flex gap-1 overflow-x-auto py-1 pr-10">
+            <div ref={tabScrollRef} className="ctl-container flex gap-1 overflow-x-auto py-1 pr-10">
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
