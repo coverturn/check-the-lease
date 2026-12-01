@@ -93,28 +93,55 @@ def fingerprint_text(raw: str) -> str:
     return hashlib.sha256(normalize_source_text(raw).encode("utf-8")).hexdigest()
 
 
+def normalize_statute_ref(jurisdiction_code: str, raw_ref: str) -> str:
+    """Normalise either ``prop-92.103.md`` or ``TX/prop-92.103`` to ``TX/prop-92.103``."""
+    trimmed = raw_ref.strip()
+    code = jurisdiction_code.strip().upper()
+    if "/" in trimmed:
+        prefix, rest = trimmed.split("/", 1)
+        stem = rest[:-3] if rest.endswith(".md") else rest
+        return f"{prefix.strip().upper()}/{stem}"
+    stem = trimmed[:-3] if trimmed.endswith(".md") else trimmed
+    return f"{code}/{stem}"
+
+
+def _valid_sha256(value: str | None) -> str | None:
+    if not value:
+        return None
+    cleaned = value.strip().lower()
+    if len(cleaned) == 64 and all(c in "0123456789abcdef" for c in cleaned):
+        return cleaned
+    return None
+
+
 def build_source_register(
     pack: Pack,
     *,
     existing: SourceRegister | None = None,
 ) -> SourceRegister:
-    """Build a ``SourceRegister`` from a pack's statutes and dependent rules."""
+    """Build a ``SourceRegister`` from a pack's statute files (using their sha256 & source_url)."""
     rules_by_ref: dict[str, set[str]] = {}
-    for rules in pack.rules.values():
+    for code, rules in pack.rules.items():
         for rule in rules:
             for ref in rule.statute_refs:
-                rules_by_ref.setdefault(ref, set()).add(rule.id)
+                canonical = normalize_statute_ref(code, ref)
+                rules_by_ref.setdefault(canonical, set()).add(rule.id)
+            for q in rule.quotes:
+                canonical = normalize_statute_ref(code, q.file)
+                rules_by_ref.setdefault(canonical, set()).add(rule.id)
 
     sources: dict[str, SourceEntry] = {}
     for statute_ref in sorted(pack.statutes):
         doc = pack.statutes[statute_ref]
         prev = existing.sources.get(statute_ref) if existing is not None else None
+        # Prefer the statute file's own front-matter sha256 when present, else fingerprint text.
+        stored_sha = _valid_sha256(doc.sha256) or fingerprint_text(doc.text)
         sources[statute_ref] = SourceEntry(
             statute_ref=statute_ref,
             jurisdiction_code=doc.jurisdiction_code,
             citation=doc.citation,
             source_url=doc.source_url,
-            sha256=fingerprint_text(doc.text),
+            sha256=stored_sha,
             date_fetched=doc.date_fetched,
             rule_ids=sorted(rules_by_ref.get(statute_ref, set())),
             consecutive_failures=prev.consecutive_failures if prev is not None else 0,
@@ -152,13 +179,15 @@ def save_source_register(path: Path, register: SourceRegister) -> None:
 
 
 def find_verified_rules_without_sources(pack: Pack, register: SourceRegister) -> list[str]:
-    """Return IDs of checked (verified/corrected) rules that lack any registered source."""
+    """Return IDs of confirmed/checked rules that lack any registered source."""
     missing: list[str] = []
-    for rules in pack.rules.values():
+    for code, rules in pack.rules.items():
         for rule in rules:
-            if not rule.verification.is_checked:
+            if not rule.is_confirmed:
                 continue
-            has_registered_ref = any(ref in register.sources for ref in rule.statute_refs)
+            has_registered_ref = any(
+                normalize_statute_ref(code, ref) in register.sources for ref in rule.statute_refs
+            )
             if not has_registered_ref:
                 missing.append(rule.id)
     return sorted(missing)

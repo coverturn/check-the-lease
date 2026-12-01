@@ -8,6 +8,7 @@ fingerprint changes. Never calls a language model and never upgrades a rule to `
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -21,12 +22,13 @@ from urllib.robotparser import RobotFileParser
 import httpx
 import yaml
 
-from engine.packs import load_pack
+from engine.packs import StatuteDocument, load_pack
 from engine.sources.register import (
     build_source_register,
     fingerprint_text,
     load_source_register,
     normalize_source_text,
+    normalize_statute_ref,
     save_source_register,
 )
 from engine.sources.schema import (
@@ -237,6 +239,77 @@ def _downgrade_rules_in_verification_yaml(
     return downgraded
 
 
+def _downgrade_rules_in_rules_yaml(
+    pack_path: Path,
+    jurisdiction_code: str,
+    statute_ref: str,
+    rule_ids: list[str],
+) -> list[str]:
+    """Downgrade confirmed rules referencing ``statute_ref`` to ``not_confirmed``.
+
+    Matches any rule whose ``statute_refs`` (or ``quotes[].file``) resolve to ``statute_ref``
+    or whose ``id`` is in ``rule_ids``. Never touches retired rules and never upgrades a rule.
+    """
+    rules_file = pack_path / "rules" / f"{jurisdiction_code}.yaml"
+    if not rules_file.is_file():
+        return []
+    raw_rules = yaml.safe_load(rules_file.read_text(encoding="utf-8"))
+    if not isinstance(raw_rules, list):
+        return []
+
+    target_ids = set(rule_ids)
+    downgraded: list[str] = []
+    changed = False
+    for rule_dict in raw_rules:
+        if not isinstance(rule_dict, dict):
+            continue
+        rid = str(rule_dict.get("id") or "")
+        if rule_dict.get("retired") or rule_dict.get("status") == "retired":
+            continue
+        refs = [
+            normalize_statute_ref(jurisdiction_code, str(r))
+            for r in (rule_dict.get("statute_refs") or [])
+        ]
+        quote_refs = [
+            normalize_statute_ref(jurisdiction_code, str(q.get("file") or ""))
+            for q in (rule_dict.get("quotes") or [])
+            if isinstance(q, dict) and q.get("file")
+        ]
+        if rid not in target_ids and statute_ref not in refs and statute_ref not in quote_refs:
+            continue
+        if rule_dict.get("status") == "confirmed":
+            rule_dict["status"] = "not_confirmed"
+            downgraded.append(rid)
+            changed = True
+
+    if changed:
+        rules_file.write_text(
+            yaml.safe_dump(raw_rules, allow_unicode=True, sort_keys=False, width=100),
+            encoding="utf-8",
+        )
+    return downgraded
+
+
+def _matches_stored_fingerprint(
+    raw_fetched: str,
+    stored_sha256: str,
+    statute_doc: StatuteDocument | None,
+) -> bool:
+    """Return True when fetched content matches stored sha256 or is formatting-only identical."""
+    norm_sha = fingerprint_text(raw_fetched)
+    raw_sha = hashlib.sha256(raw_fetched.encode("utf-8")).hexdigest()
+    if norm_sha == stored_sha256 or raw_sha == stored_sha256:
+        return True
+    if statute_doc is not None:
+        doc_norm_sha = fingerprint_text(statute_doc.text)
+        doc_raw_sha = hashlib.sha256(statute_doc.text.encode("utf-8")).hexdigest()
+        # If the statute file's stored sha256 represents its own text (raw or normalised)
+        # and the fetched page normalises to that exact text, ignore HTML/whitespace churn.
+        if stored_sha256 in (doc_norm_sha, doc_raw_sha) and norm_sha == doc_norm_sha:
+            return True
+    return False
+
+
 def check_sources(
     pack_path: Path,
     *,
@@ -251,13 +324,17 @@ def check_sources(
     sleep_fn: Callable[[float], None] = time.sleep,
     today: date | None = None,
 ) -> SourcesCheckReport:
-    """Run plain-code daily fetch and SHA-256 fingerprint diff across registered sources."""
+    """Run plain-code daily fetch and SHA-256 fingerprint diff across registered sources.
+
+    Anchors each source's ``source_url`` and ``sha256`` directly on the statute files' own
+    front matter (preserving failure streaks from ``sources.yaml`` when present). When a
+    fetched page's fingerprint changes, downgrades every rule referencing that statute file
+    to ``not_confirmed`` (and ``unverified`` in ``verification.yaml`` if present).
+    """
     pack = load_pack(pack_path)
     reg_file = register_path or (pack_path / "sources.yaml")
-    if reg_file.is_file():
-        register = load_source_register(reg_file)
-    else:
-        register = build_source_register(pack)
+    existing_reg = load_source_register(reg_file) if reg_file.is_file() else None
+    register = build_source_register(pack, existing=existing_reg)
 
     checked_date = today or datetime.now(UTC).date()
     checked_at = datetime.now(UTC).isoformat()
@@ -329,7 +406,8 @@ def check_sources(
                 saved_path = _save_snapshot(snap_root, entry, raw_text, new_hash, checked_date)
                 saved_path_str = str(saved_path)
 
-            if new_hash == entry.sha256:
+            statute_doc = pack.statutes.get(ref)
+            if _matches_stored_fingerprint(raw_text, entry.sha256, statute_doc):
                 unchanged_count += 1
                 updated_sources[ref] = entry.model_copy(
                     update={
@@ -355,16 +433,25 @@ def check_sources(
                 )
             else:
                 changed_count += 1
-                downgraded = (
-                    _downgrade_rules_in_verification_yaml(
-                        verification_path,
-                        entry.rule_ids,
-                        checked_date=checked_date,
-                        source_url=entry.source_url,
+                downgraded_set: set[str] = set()
+                if update_files:
+                    downgraded_set.update(
+                        _downgrade_rules_in_rules_yaml(
+                            pack_path,
+                            entry.jurisdiction_code,
+                            ref,
+                            entry.rule_ids,
+                        )
                     )
-                    if update_files
-                    else []
-                )
+                    downgraded_set.update(
+                        _downgrade_rules_in_verification_yaml(
+                            verification_path,
+                            entry.rule_ids,
+                            checked_date=checked_date,
+                            source_url=entry.source_url,
+                        )
+                    )
+                downgraded = sorted(downgraded_set)
                 all_downgraded.extend(downgraded)
                 updated_sources[ref] = entry.model_copy(
                     update={
