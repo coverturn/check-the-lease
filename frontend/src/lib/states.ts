@@ -183,7 +183,7 @@ function buildStateList(showUnconfirmed: boolean): StateGuideData[] {
               citation: citationOverrides[id] ?? rule.citation,
               lastChecked: isChecked ? verification?.date.en : undefined,
               status,
-              approvalStage: isChecked ? "final" : undefined,
+              approvalStage: isChecked ? ("final" as const) : undefined,
               checked: isChecked,
               fromAuditedFile: false,
             };
