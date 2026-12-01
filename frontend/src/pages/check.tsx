@@ -215,7 +215,7 @@ export default function CheckPage() {
       if (err instanceof ApiError && err.code === "busy") {
         setIsBusy(true);
       } else {
-        setScanError(err instanceof Error ? err.message : t("state_error_title"));
+        setScanError(err instanceof ApiError && err.code === "network" ? t("err_network") : t("err_server"));
       }
       setStep(3);
     }
@@ -377,6 +377,7 @@ export default function CheckPage() {
                 onErrorChange={setFileError}
                 hideLabel
               />
+              <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">{t("check_s2_keep")}</p>
 
               <div className="mt-8 flex items-center justify-between gap-3">
                 <Button variant="secondary" size="lg" onClick={() => setStep(1)}>

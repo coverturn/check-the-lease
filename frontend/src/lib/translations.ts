@@ -506,6 +506,19 @@ export const T = {
     es: "Prueba en un minuto.",
   },
   state_error_title: { en: "Something went wrong.", es: "Algo salió mal." },
+  err_network: {
+    en: "We could not connect. Check your internet and try again.",
+    es: "No pudimos conectar. Revisa tu internet y prueba otra vez.",
+  },
+  err_server: {
+    en: "Something went wrong. Try again.",
+    es: "Algo salió mal. Prueba otra vez.",
+  },
+  check_s2_keep: { en: "We do not keep your file.", es: "No guardamos tu archivo." },
+  results_save_note: {
+    en: "We do not save this report. Save a copy before you leave.",
+    es: "No guardamos este reporte. Guarda una copia antes de salir.",
+  },
   state_retry: { en: "Try again", es: "Intentar de nuevo" },
 } as const;
 

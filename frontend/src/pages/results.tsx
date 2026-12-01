@@ -521,6 +521,7 @@ export default function Results() {
                 {t("results_print")}
               </Button>
             </div>
+            <p className="ctl-small m-0 mt-3 text-[var(--on-dark-2)] ctl-no-print">{t("results_save_note")}</p>
           </div>
         </section>
 

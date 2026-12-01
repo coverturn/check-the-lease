@@ -67,7 +67,7 @@ export function AskPanel({
       if (err instanceof ApiError && err.code === "busy") {
         setIsBusy(true);
       } else {
-        setError(err instanceof Error ? err.message : t("state_error_title"));
+        setError(err instanceof ApiError && err.code === "network" ? t("err_network") : t("err_server"));
       }
     } finally {
       setLoading(false);
