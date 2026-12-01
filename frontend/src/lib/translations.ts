@@ -112,6 +112,10 @@ export const T = {
 
   /* ── Check Flow (/check, <= 30 words per step) ── */
   check_step_of: { en: "of 3", es: "de 3" },
+  check_step_word: { en: "Step", es: "Paso" },
+  check_step_name_1: { en: "State", es: "Estado" },
+  check_step_name_2: { en: "Upload", es: "Subir" },
+  check_step_name_3: { en: "Details", es: "Detalles" },
   check_s1_heading: { en: "Which state is the home in?", es: "¿En qué estado está la casa?" },
   check_s1_search: { en: "Search state", es: "Buscar estado" },
   check_s1_placeholder: { en: "Type a state name", es: "Escribe un estado" },
@@ -121,7 +125,19 @@ export const T = {
   },
 
   check_s2_heading: { en: "Upload your lease.", es: "Sube tu contrato." },
-  check_s2_hint: { en: "PDF, Word or text. Up to 25 MB.", es: "PDF, Word o texto. Hasta 25 MB." },
+  check_s2_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
+  check_s2_paper_tip: {
+    en: "Paper only? Scan with Notes or Files.",
+    es: "¿Solo en papel? Escanéalo en Notas o Archivos.",
+  },
+  check_s2_sample: {
+    en: "Try our sample lease",
+    es: "Prueba un contrato de ejemplo",
+  },
+  check_unchecked_guide: {
+    en: "We have not confirmed {state}'s rules yet. Use the report as a rough guide.",
+    es: "Todavía no confirmamos las reglas de {state}. Usa el reporte como guía.",
+  },
   check_s2_err_missing: {
     en: "Add your lease first.",
     es: "Sube tu contrato primero.",
@@ -131,6 +147,8 @@ export const T = {
     en: "A bit about you.",
     es: "Un poco sobre ti.",
   },
+  check_s3_role_label: { en: "I am the", es: "Yo soy" },
+  check_s3_stage_label: { en: "The lease is", es: "El contrato está" },
   check_persp_renter: { en: "Renter", es: "Inquilino" },
   check_persp_landlord: { en: "Landlord", es: "Dueño" },
   check_stage_before: {
@@ -172,8 +190,8 @@ export const T = {
 
   /* ── FileDrop ── */
   filedrop_label: { en: "Lease file", es: "Archivo del contrato" },
-  filedrop_prompt: { en: "Drop file here or tap to choose", es: "Suelta tu archivo o toca para elegir" },
-  filedrop_hint: { en: "PDF, Word or text. Up to 25 MB.", es: "PDF, Word o texto. Hasta 25 MB." },
+  filedrop_prompt: { en: "Choose your lease file", es: "Elige el archivo de tu contrato" },
+  filedrop_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
   filedrop_drop_now: { en: "Drop file now", es: "Suelta el archivo" },
   filedrop_remove: { en: "Remove file", es: "Quitar archivo" },
   filedrop_err_type: {

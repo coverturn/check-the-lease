@@ -220,6 +220,19 @@ const appShellRoutes = [
     route: "/check",
     title: "Check my lease · Check the Lease",
     description: "Pick your state, upload your lease, and see what looks risky.",
+    bodyHtml: `
+    <div style="min-height:100vh;background:#FBF8F1;color:#171717;font-family:system-ui,-apple-system,sans-serif;">
+      <header style="border-bottom:2px solid #171717;padding:14px 20px;background:#FBF8F1;">
+        <span style="display:inline-block;border:2px solid #171717;background:#F5C547;padding:4px 12px;font-weight:600;">Check the <em>Lease</em></span>
+      </header>
+      <div style="background:#1E3A5F;color:#FBF8F1;border-bottom:2px solid #171717;padding:12px 20px;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;">
+        Step 1 of 3: State
+      </div>
+      <main style="max-width:720px;margin:0 auto;padding:32px 20px;">
+        <h1 style="margin:0 0 16px;font-size:30px;font-weight:500;">Which state is the home in?</h1>
+        <p style="margin:0;color:#5C5C5C;">Loading state list...</p>
+      </main>
+    </div>`,
   },
   {
     route: "/results/demo",
@@ -265,7 +278,7 @@ for (const item of appShellRoutes) {
     title: item.title,
     description: item.description,
     canonicalUrl: `${SITE_ORIGIN}${item.route}`,
-    bodyHtml: "",
+    bodyHtml: item.bodyHtml ?? "",
   });
   fs.writeFileSync(path.join(dir, "index.html"), html, "utf8");
 }

@@ -121,16 +121,14 @@ export function FileDrop({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <label
-        htmlFor={id}
-        className={
-          hideLabel
-            ? "sr-only"
-            : "font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]"
-        }
-      >
-        {label ?? t("filedrop_label")}
-      </label>
+      {!hideLabel && (
+        <label
+          htmlFor={id}
+          className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]"
+        >
+          {label ?? t("filedrop_label")}
+        </label>
+      )}
 
       <input
         ref={inputRef}
@@ -138,6 +136,7 @@ export function FileDrop({
         type="file"
         accept=".pdf,.docx,.txt,application/pdf"
         disabled={disabled}
+        aria-label={hideLabel ? (label ?? t("filedrop_label")) : undefined}
         onChange={(e) => handleCandidate(e.target.files?.[0])}
         aria-describedby={[hintId, errorId].filter(Boolean).join(" ")}
         className="sr-only"

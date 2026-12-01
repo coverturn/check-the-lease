@@ -6,7 +6,9 @@ import { BusyState, Button, ErrorState, Field, FileDrop, Nav } from "@/component
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
-import { getAllStates, getStateByCode, getStateName } from "@/lib/states";
+import { getAllStates, getStateByCode, getStateDisplayName, matchesStateQuery } from "@/lib/states";
+import { getStateColorTheme } from "@/lib/state-colors";
+import { SAMPLE_LEASE_EXCERPT } from "@/lib/mock-scan";
 import {
   ApiError,
   getApiMode,
@@ -89,12 +91,10 @@ export default function CheckPage() {
 
   const allStates = useMemo(() => getAllStates(), []);
   const filteredStates = useMemo(() => {
-    const q = stateQuery.trim().toLowerCase();
-    if (!q) return allStates;
-    return allStates.filter(
-      (s) => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q),
-    );
+    return allStates.filter((s) => matchesStateQuery(s, stateQuery));
   }, [allStates, stateQuery]);
+  const mainStates = useMemo(() => filteredStates.filter((s) => !s.isTerritory), [filteredStates]);
+  const territoryStates = useMemo(() => filteredStates.filter((s) => s.isTerritory), [filteredStates]);
 
   useEffect(() => {
     setStateError(null);
@@ -221,9 +221,25 @@ export default function CheckPage() {
     }
   };
 
-  const stateName = getStateName(stateCode || "CA");
+  const handleUseSampleLease = () => {
+    const sampleFile = new File([SAMPLE_LEASE_EXCERPT], "sample-lease.txt", {
+      type: "text/plain",
+    });
+    handleFileChange(sampleFile);
+  };
+
+  const selectedStateObj = stateCode ? getStateByCode(stateCode) : null;
+  const stateName = getStateDisplayName(stateCode || "CA", lang);
+  const stateTheme = stateCode ? getStateColorTheme(stateCode) : null;
   const numericStep = typeof step === "number" ? step : 3;
   const progressWidth = step === 1 ? "33.3%" : step === 2 ? "66.6%" : "100%";
+  const stepName =
+    numericStep === 1
+      ? t("check_step_name_1")
+      : numericStep === 2
+        ? t("check_step_name_2")
+        : t("check_step_name_3");
+  const progressText = `${t("check_step_word")} ${numericStep} ${t("check_step_of")}: ${stepName}`;
 
   const progressLabels = [
     t("check_progress_1"),
@@ -237,24 +253,46 @@ export default function CheckPage() {
       <SkipLink />
       <Nav />
 
-      {/* Top progress bar */}
+      {/* Top progress bar with ARIA progress semantics and selected state identity */}
       {step !== "progress" && (
         <div
           data-surface="dark"
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] text-[var(--on-dark)]"
         >
           <div className="ctl-container flex items-center justify-between py-3">
-            <span className="ctl-label text-[var(--sun)]">
-              {numericStep} {t("check_step_of")}
-            </span>
-            {stateCode && step > 1 && (
-              <span className="ctl-label text-[var(--on-dark-2)]">{stateName}</span>
+            <span className="ctl-label text-[var(--sun)]">{progressText}</span>
+            {stateCode && step > 1 && stateTheme && (
+              <span className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={
+                    stateTheme.surface === "dark"
+                      ? "inline-flex h-6 min-w-6 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--ink)] px-1.5 font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
+                      : "inline-flex h-6 min-w-6 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--ink)] px-1.5 font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
+                  }
+                  style={{ backgroundColor: stateTheme.bgVar }}
+                >
+                  {stateCode}
+                </span>
+                <span className="ctl-label text-[var(--on-dark-2)]">{stateName}</span>
+              </span>
             )}
           </div>
-          <div className="h-2 w-full bg-[var(--on-dark-surface)]" aria-hidden="true">
+          <div
+            role="progressbar"
+            aria-label={progressText}
+            aria-valuenow={numericStep}
+            aria-valuemin={1}
+            aria-valuemax={3}
+            aria-valuetext={progressText}
+            className="h-2 w-full bg-[var(--on-dark-surface)]"
+          >
             <div
-              className="h-full bg-[var(--sun)] transition-all duration-300"
-              style={{ width: progressWidth }}
+              className="h-full transition-all duration-300 motion-reduce:transition-none"
+              style={{
+                width: progressWidth,
+                backgroundColor: stateTheme ? stateTheme.bgVar : "var(--sun)",
+              }}
             />
           </div>
         </div>
@@ -265,32 +303,12 @@ export default function CheckPage() {
         {step === 1 && (
           <section
             aria-labelledby="check-step-heading"
-            className="flex-1 bg-[var(--paper)] py-8 sm:py-12"
+            className="flex-1 bg-[var(--paper)] pt-8 pb-28 sm:py-12"
           >
             <div className="ctl-container mx-auto max-w-4xl">
               <h1 id="check-step-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
                 {t("check_s1_heading")}
               </h1>
-
-              {stateError && (
-                <div
-                  role="alert"
-                  className="mb-4 flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-4 py-3 text-[var(--burgundy)]"
-                >
-                  <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M8 2L14.5 13.5H1.5L8 2Z"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinejoin="round"
-                    />
-                    <path d="M8 6.5V9.5M8 11.5V12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                  </svg>
-                  <span className="ctl-small font-semibold text-[var(--burgundy)]">
-                    {stateError}
-                  </span>
-                </div>
-              )}
 
               {/* Desktop: real interactive map */}
               <div className="hidden md:block">
@@ -300,7 +318,7 @@ export default function CheckPage() {
                 />
               </div>
 
-              {/* Phone: searchable list */}
+              {/* Phone: unclipped searchable list with territories grouped at the end */}
               <div className="md:hidden">
                 <Field
                   id="check-state-search"
@@ -310,11 +328,13 @@ export default function CheckPage() {
                     value: stateQuery,
                     onChange: (e) => setStateQuery(e.target.value),
                     placeholder: t("check_s1_placeholder"),
+                    "aria-invalid": Boolean(stateError),
+                    "aria-describedby": stateError ? "check-state-error" : undefined,
                   }}
                 />
 
-                <ul className="m-0 mt-4 flex max-h-[360px] list-none flex-col gap-2 overflow-y-auto p-0 pr-1">
-                  {filteredStates.map((s) => {
+                <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+                  {mainStates.map((s) => {
                     const selected = stateCode === s.code;
                     return (
                       <li key={s.code}>
@@ -328,7 +348,7 @@ export default function CheckPage() {
                               : "flex min-h-[48px] w-full items-center justify-between rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 text-left font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
                           }
                         >
-                          <span>{s.name}</span>
+                          <span>{getStateDisplayName(s.code, lang)}</span>
                           <span className="font-mono text-[length:var(--text-label)] font-bold">
                             {s.code}
                           </span>
@@ -337,22 +357,72 @@ export default function CheckPage() {
                     );
                   })}
                 </ul>
+
+                {territoryStates.length > 0 && (
+                  <div className="mt-6">
+                    <h2 className="ctl-label m-0 mb-2 text-[var(--ink-2)]">
+                      {t("map_territories_label")}
+                    </h2>
+                    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                      {territoryStates.map((s) => {
+                        const selected = stateCode === s.code;
+                        return (
+                          <li key={s.code}>
+                            <button
+                              type="button"
+                              onClick={() => selectState(s.code)}
+                              aria-pressed={selected}
+                              className={
+                                selected
+                                  ? "flex min-h-[48px] w-full items-center justify-between rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 text-left font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] cursor-pointer"
+                                  : "flex min-h-[48px] w-full items-center justify-between rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 text-left font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                              }
+                            >
+                              <span>{getStateDisplayName(s.code, lang)}</span>
+                              <span className="font-mono text-[length:var(--text-label)] font-bold">
+                                {s.code}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </div>
 
-              <div className="mt-8 flex items-center justify-between gap-3">
-                <div>
-                  {stateCode && (
-                    <span className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 py-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
-                      <span>{stateName}</span>
-                      <span className="font-mono text-[length:var(--text-label)] font-bold">
-                        {stateCode}
+              {/* Sticky bottom action bar so error never shifts list or pushes Next off screen */}
+              <div className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-3 md:static md:mt-8 md:border-t-0 md:bg-transparent md:p-0">
+                <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    {stateError ? (
+                      <div
+                        id="check-state-error"
+                        role="alert"
+                        className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-3 py-2 text-[var(--burgundy)]"
+                      >
+                        <span className="ctl-small font-semibold text-[var(--burgundy)]">
+                          {stateError}
+                        </span>
+                      </div>
+                    ) : stateCode ? (
+                      <span className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 py-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+                        <span>{stateName}</span>
+                        <span className="font-mono text-[length:var(--text-label)] font-bold">
+                          {stateCode}
+                        </span>
                       </span>
-                    </span>
-                  )}
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    onClick={goNextFromStep1}
+                    className={!stateCode ? "opacity-75" : undefined}
+                  >
+                    {t("check_next")}
+                  </Button>
                 </div>
-                <Button variant="primary" size="lg" onClick={goNextFromStep1}>
-                  {t("check_next")}
-                </Button>
               </div>
             </div>
           </section>
@@ -370,6 +440,16 @@ export default function CheckPage() {
                 {t("check_s2_heading")}
               </h1>
 
+              {selectedStateObj && !selectedStateObj.lawCheck && (
+                <p
+                  role="note"
+                  data-testid="check-unchecked-guide"
+                  className="ctl-small m-0 mb-4 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[var(--ink)]"
+                >
+                  {t("check_unchecked_guide").replace("{state}", stateName)}
+                </p>
+              )}
+
               <FileDrop
                 file={file}
                 onFileChange={handleFileChange}
@@ -377,13 +457,34 @@ export default function CheckPage() {
                 onErrorChange={setFileError}
                 hideLabel
               />
-              <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">{t("check_s2_keep")}</p>
 
-              <div className="mt-8 flex items-center justify-between gap-3">
+              <p className="ctl-small m-0 mt-3 text-[var(--ink)]">{t("check_s2_keep")}</p>
+              <p className="ctl-small m-0 mt-1 text-[var(--ink)]">
+                {t("check_s2_paper_tip")}
+              </p>
+
+              {!file && (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={handleUseSampleLease}
+                    className="min-h-[44px] bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 cursor-pointer"
+                  >
+                    {t("check_s2_sample")}
+                  </button>
+                </div>
+              )}
+
+              <div className="mt-6 flex items-center justify-between gap-3">
                 <Button variant="secondary" size="lg" onClick={() => setStep(1)}>
                   {t("check_back")}
                 </Button>
-                <Button variant="primary" size="lg" onClick={goNextFromStep2}>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={goNextFromStep2}
+                  className={!file ? "opacity-70" : undefined}
+                >
                   {t("check_next")}
                 </Button>
               </div>
@@ -415,50 +516,60 @@ export default function CheckPage() {
               )}
 
               <div className="flex flex-col gap-5">
-                <div className="grid grid-cols-2 gap-3" role="group" aria-label={lang === "es" ? "Tu rol" : "Role"}>
-                  {(
-                    [
-                      ["renter", t("check_persp_renter")],
-                      ["landlord", t("check_persp_landlord")],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={perspective === val}
-                      onClick={() => setPerspective(val)}
-                      className={
-                        perspective === val
-                          ? "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--paper)] shadow-[var(--shadow-control)] cursor-pointer"
-                          : "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] cursor-pointer"
-                      }
-                    >
-                      {label}
-                    </button>
-                  ))}
+                <div>
+                  <div id="role-group-label" className="ctl-label mb-2 text-[var(--ink-2)]">
+                    {t("check_s3_role_label")}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="role-group-label">
+                    {(
+                      [
+                        ["renter", t("check_persp_renter")],
+                        ["landlord", t("check_persp_landlord")],
+                      ] as const
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={perspective === val}
+                        onClick={() => setPerspective(val)}
+                        className={
+                          perspective === val
+                            ? "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--paper)] shadow-[var(--shadow-control)] cursor-pointer"
+                            : "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] cursor-pointer"
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3" role="group" aria-label={lang === "es" ? "Momento" : "Timing"}>
-                  {(
-                    [
-                      ["before", t("check_stage_before")],
-                      ["already", t("check_stage_already")],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={stage === val}
-                      onClick={() => setStage(val)}
-                      className={
-                        stage === val
-                          ? "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--paper)] shadow-[var(--shadow-control)] cursor-pointer"
-                          : "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] cursor-pointer"
-                      }
-                    >
-                      {label}
-                    </button>
-                  ))}
+                <div>
+                  <div id="stage-group-label" className="ctl-label mb-2 text-[var(--ink-2)]">
+                    {t("check_s3_stage_label")}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="stage-group-label">
+                    {(
+                      [
+                        ["before", t("check_stage_before")],
+                        ["already", t("check_stage_already")],
+                      ] as const
+                    ).map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={stage === val}
+                        onClick={() => setStage(val)}
+                        className={
+                          stage === val
+                            ? "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--paper)] shadow-[var(--shadow-control)] cursor-pointer"
+                            : "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] cursor-pointer"
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
