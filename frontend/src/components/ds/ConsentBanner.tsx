@@ -9,16 +9,36 @@ import {
 } from "@/lib/analytics";
 import { Button } from "./Button";
 
+export const CONSENT_REOPEN_EVENT = "ctl-reopen-consent";
+
+export function reopenConsentBanner(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(CONSENT_REOPEN_EVENT));
+  }
+}
+
 export function ConsentBanner() {
   const { lang } = useLanguage();
   const t = useT(lang);
   const [status, setStatus] = useState<ConsentStatus>(() => getConsentStatus());
+  const [forcedOpen, setForcedOpen] = useState(false);
 
   useEffect(() => subscribeConsent(setStatus), []);
 
-  if (status !== "unset") {
+  useEffect(() => {
+    const onReopen = () => setForcedOpen(true);
+    window.addEventListener(CONSENT_REOPEN_EVENT, onReopen);
+    return () => window.removeEventListener(CONSENT_REOPEN_EVENT, onReopen);
+  }, []);
+
+  if (status !== "unset" && !forcedOpen) {
     return null;
   }
+
+  const choose = (next: "accepted" | "rejected") => {
+    setConsentStatus(next);
+    setForcedOpen(false);
+  };
 
   return (
     <aside
@@ -37,7 +57,7 @@ export function ConsentBanner() {
           <Button
             variant="secondary"
             size="md"
-            onClick={() => setConsentStatus("rejected")}
+            onClick={() => choose("rejected")}
             className="flex-1 sm:flex-initial"
           >
             {t("consent_reject")}
@@ -45,7 +65,7 @@ export function ConsentBanner() {
           <Button
             variant="secondary"
             size="md"
-            onClick={() => setConsentStatus("accepted")}
+            onClick={() => choose("accepted")}
             className="flex-1 sm:flex-initial"
           >
             {t("consent_accept")}

@@ -34,6 +34,7 @@ export const T = {
   footer_about: { en: "About", es: "Acerca de" },
   footer_privacy: { en: "Privacy", es: "Privacidad" },
   footer_terms: { en: "Terms", es: "Términos" },
+  footer_usage_counts: { en: "Usage counts", es: "Conteo de uso" },
   footer_tagline: {
     en: "Check your lease before you sign. Free. No account.",
     es: "Revisa tu contrato antes de firmar. Gratis. Sin cuenta.",

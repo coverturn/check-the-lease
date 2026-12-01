@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-import { ConsentBanner } from "@/components/ds/ConsentBanner";
+import { ConsentBanner, reopenConsentBanner } from "@/components/ds/ConsentBanner";
 import {
   CONSENT_STORAGE_KEY,
   getConsentStatus,
@@ -62,5 +62,18 @@ describe("ConsentBanner and consent logic", () => {
 
     expect(track("landed", { page: "/", state: "CA" })).toBe(true);
     expect(capture).toHaveBeenCalledWith("landed", { page: "/", state: "CA" });
+  });
+
+  it("reopens the consent banner when triggered from Usage counts", () => {
+    wrap(<ConsentBanner />);
+    fireEvent.click(screen.getByRole("button", { name: /no thanks/i }));
+    expect(screen.queryByRole("button", { name: /allow/i })).not.toBeInTheDocument();
+
+    act(() => {
+      reopenConsentBanner();
+    });
+    expect(screen.getByRole("button", { name: /allow/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /allow/i }));
+    expect(getConsentStatus()).toBe("accepted");
   });
 });

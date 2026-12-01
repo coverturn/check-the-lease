@@ -1,14 +1,18 @@
 import { SkipLink } from "@/components/SkipLink";
 import { EmptyState, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 
 export default function NotFound() {
   const { lang } = useLanguage();
+  const t = useT(lang);
 
   usePageMeta(
     lang === "es" ? "Página no encontrada · Check the Lease" : "Page not found · Check the Lease",
-    "We could not find that page on Check the Lease.",
+    lang === "es"
+      ? "No pudimos encontrar esa página en Check the Lease."
+      : "We could not find that page on Check the Lease.",
   );
 
   return (
@@ -25,7 +29,7 @@ export default function NotFound() {
           }
           actionLabel={lang === "es" ? "Ir al inicio" : "Back home"}
           actionHref="/"
-          secondaryLabel={lang === "es" ? "Guías por estado" : "State guides"}
+          secondaryLabel={t("nav_state_guides")}
           secondaryHref="/states"
         />
       </main>

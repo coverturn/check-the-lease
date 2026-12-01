@@ -3,6 +3,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { Wordmark } from "./Nav";
 import { Notice } from "./Notice";
+import { reopenConsentBanner } from "./ConsentBanner";
 
 const SWATCH_CLASSES = [
   "bg-[var(--burgundy)]",
@@ -51,7 +52,7 @@ export function Footer() {
           </div>
         </div>
 
-        {/* One short row of links */}
+        {/* One short row of links + Usage counts choice reopener */}
         <ul className="m-0 mb-5 flex list-none flex-wrap gap-x-5 gap-y-0.5 p-0">
           {links.map((item) => (
             <li key={item.href}>
@@ -63,6 +64,15 @@ export function Footer() {
               </Link>
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              onClick={reopenConsentBanner}
+              className="inline-flex min-h-[44px] cursor-pointer items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] text-[var(--on-dark-2)] hover:text-[var(--on-dark)] hover:underline underline-offset-4"
+            >
+              {t("footer_usage_counts")}
+            </button>
+          </li>
         </ul>
 
         <Notice compact onDark className="mb-4" />
