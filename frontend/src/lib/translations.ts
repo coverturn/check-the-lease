@@ -310,6 +310,10 @@ export const T = {
   rule_quotes_heading: { en: "The law's own words", es: "Palabras exactas de la ley" },
   rule_official_link: { en: "Read the official page", es: "Leer la página oficial" },
   rule_last_checked: { en: "Last checked", es: "Última revisión" },
+  rule_changes_on: {
+    en: "This rule changes on {date}.",
+    es: "Esta regla cambia el {date}.",
+  },
 
   /* ── Results Page ── */
   results_eyebrow: { en: "Your report", es: "Tu reporte" },
@@ -525,6 +529,14 @@ export const T = {
   state_rule_checked: {
     en: "Confirmed",
     es: "Confirmada",
+  },
+  state_rule_provisional_badge: {
+    en: "Provisional",
+    es: "En revisión final",
+  },
+  state_rule_provisional_note: {
+    en: "Checked against the official law text. Final review pending.",
+    es: "Comparada con el texto oficial de la ley. Falta revisión final.",
   },
   state_rule_unchecked: {
     en: "Not confirmed yet",

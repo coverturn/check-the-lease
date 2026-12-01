@@ -18,6 +18,7 @@ import { getPlaceCoverage } from "@/lib/coverage";
 import { getStateByCode, getStateDisplayName, type StateRule } from "@/lib/states";
 import {
   formatRuleDate,
+  getRuleReviewDate,
   getRuleShortDisplay,
   isShowUnconfirmedEnabled,
 } from "@/lib/rule-loader";
@@ -54,14 +55,24 @@ function StateRuleCard({
     : fallbackLastChecked ?? rule.lastChecked;
   const formattedRuleDate =
     rule.status === "confirmed" ? formatRuleDate(rawCheckedDate, lang) : null;
+  const rawReviewDate = getRuleReviewDate(rule);
+  const formattedReviewDate = formatRuleDate(rawReviewDate, lang);
+  const isProvisional = rule.status === "confirmed" && rule.approvalStage === "provisional";
+  const isFinalConfirmed = rule.status === "confirmed" && !isProvisional;
 
-  const statusBadge =
-    rule.status === "confirmed"
+  const statusBadge = isFinalConfirmed
+    ? {
+        label: t("state_rule_checked"),
+        showTick: true,
+        classes:
+          "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-2 py-0.5 text-[var(--ink)]",
+      }
+    : isProvisional
       ? {
-          label: t("state_rule_checked"),
-          showTick: true,
+          label: t("state_rule_provisional_badge"),
+          showTick: false,
           classes:
-            "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-2 py-0.5 text-[var(--ink)]",
+            "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 text-[var(--ink)]",
         }
       : rule.status === "retired"
         ? {
@@ -95,11 +106,21 @@ function StateRuleCard({
         >
           {shortDisplay.text}
         </p>
+        {isProvisional && (
+          <p data-testid="rule-provisional-note" className="ctl-small m-0 mt-2 text-[var(--ink-2)]">
+            {t("state_rule_provisional_note")}
+          </p>
+        )}
         {formattedRuleDate && (
           <p data-testid="rule-last-checked" className="ctl-small m-0 mt-2 text-[var(--ink-2)]">
             {lang === "es"
               ? `${t("rule_last_checked")}: ${formattedRuleDate}`
               : `${t("rule_last_checked")} ${formattedRuleDate}`}
+          </p>
+        )}
+        {formattedReviewDate && (
+          <p data-testid="rule-review-date" className="ctl-small m-0 mt-1 text-[var(--ink-2)]">
+            {t("rule_changes_on").replace("{date}", formattedReviewDate)}
           </p>
         )}
       </div>
@@ -120,10 +141,12 @@ function StateRuleCard({
             <div id={lawPanelId}>
               <RuleLawDetails
                 fullRule={rule.full}
+                fullRuleEs={rule.fullEs}
                 citation={rule.citation}
                 quotes={rule.quotes}
                 sourceUrl={rule.sourceUrl}
                 lastChecked={rawCheckedDate ?? undefined}
+                reviewBy={rawReviewDate ?? undefined}
                 className="mt-2"
               />
             </div>

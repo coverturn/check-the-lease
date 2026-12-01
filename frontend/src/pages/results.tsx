@@ -16,7 +16,8 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
-import { getStateDisplayName } from "@/lib/states";
+import { getStateByCode, getStateDisplayName } from "@/lib/states";
+import { getPlaceCoverage } from "@/lib/coverage";
 import { getStateColorTheme } from "@/lib/state-colors";
 import {
   loadScanFromSession,
@@ -494,11 +495,15 @@ export default function Results() {
               eyebrow: "text-[var(--sun)]",
             };
 
+  const stateObj = getStateByCode(stateCode);
+  const placeCoverage = getPlaceCoverage(stateCode);
+  const placeHasAuditedData = Boolean(stateObj?.hasAuditedFile || placeCoverage.confirmed > 0);
+
   const hasUnconfirmed = sortedIssues.some((issue) => {
     const status =
       issue.verification_status ??
       (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined);
-    return status === "unverified";
+    return status === "unverified" || !placeHasAuditedData;
   });
 
   const handleCopy = async () => {
@@ -882,10 +887,12 @@ export default function Results() {
                         stateCode={stateCode}
                         confidence={issue.confidence}
                         verificationStatus={
-                          issue.verification_status ??
-                          (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
+                          !placeHasAuditedData
+                            ? "unverified"
+                            : issue.verification_status ??
+                              (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
                         }
-                        compactUnverifiedTag={hasUnconfirmed}
+                        compactUnverifiedTag={hasUnconfirmed && placeHasAuditedData}
                         escalated={issue.escalated}
                         defaultOpen={idx === 0}
                         forceOpen={isPrinting}

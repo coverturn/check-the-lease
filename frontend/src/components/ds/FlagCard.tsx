@@ -6,7 +6,7 @@ import { QuoteBlock } from "./QuoteBlock";
 import { CitationChip } from "./CitationChip";
 import { RuleLawDetails } from "./RuleLawDetails";
 import { findRuleById, type StateRule } from "@/lib/states";
-import { getRuleShortDisplay } from "@/lib/rule-loader";
+import { formatRuleDate, getRuleReviewDate, getRuleShortDisplay } from "@/lib/rule-loader";
 import { cn } from "@/lib/utils";
 
 export interface FlagCardProps {
@@ -146,6 +146,10 @@ export function FlagCard({
         (matchedRule.quotes && matchedRule.quotes.length > 0) ||
         matchedRule.sourceUrl),
   );
+  const isRuleProvisional =
+    matchedRule?.status === "confirmed" && matchedRule?.approvalStage === "provisional";
+  const rawReviewDate = getRuleReviewDate(matchedRule);
+  const formattedReviewDate = formatRuleDate(rawReviewDate, lang);
 
   // Day-12 rule: an unconfirmed rule must never show Match: Exact.
   const effectiveConfidence: Confidence | undefined =
@@ -252,14 +256,43 @@ export function FlagCard({
 
         {/* Standalone verification line when compact tag mode is not active, or when superseded/confirmed */}
         {verificationStatus && !(compactUnverifiedTag && verificationStatus === "unverified") && (
-          <p className="ctl-small m-0 mb-3 text-[var(--ink-2)]">
-            {verificationStatus === "unverified"
-              ? t("flag_status_unverified")
-              : verificationStatus === "corrected"
-                ? t("flag_status_corrected")
-                : verificationStatus === "superseded"
-                  ? t("flag_status_superseded")
-                  : t("flag_status_verified")}
+          <p data-testid="flag-verification-line" className="ctl-small m-0 mb-3 text-[var(--ink-2)]">
+            {verificationStatus === "unverified" ? (
+              <>
+                {t("flag_status_unverified")}
+                {stateCode && (
+                  <>
+                    {" "}
+                    <a
+                      href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
+                      className="font-semibold text-[var(--action)] underline underline-offset-4"
+                    >
+                      {t("flag_get_help_link")}
+                    </a>
+                  </>
+                )}
+              </>
+            ) : isRuleProvisional ? (
+              t("state_rule_provisional_note")
+            ) : verificationStatus === "corrected" ? (
+              t("flag_status_corrected")
+            ) : verificationStatus === "superseded" ? (
+              t("flag_status_superseded")
+            ) : (
+              t("flag_status_verified")
+            )}
+          </p>
+        )}
+
+        {!verificationStatus && isRuleProvisional && (
+          <p data-testid="flag-provisional-note" className="ctl-small m-0 mb-3 text-[var(--ink-2)]">
+            {t("state_rule_provisional_note")}
+          </p>
+        )}
+
+        {formattedReviewDate && (
+          <p data-testid="flag-review-date" className="ctl-small m-0 mb-3 text-[var(--ink-2)]">
+            {t("rule_changes_on").replace("{date}", formattedReviewDate)}
           </p>
         )}
 
@@ -335,9 +368,11 @@ export function FlagCard({
                         citation={resolvedCitation}
                         stateCode={stateCode}
                         ruleText={matchedRule?.full ?? matchedRule?.text}
+                        ruleTextEs={matchedRule?.fullEs}
                         quotes={matchedRule?.quotes}
                         sourceUrl={matchedRule?.sourceUrl}
                         lastChecked={matchedRule?.lastChecked}
+                        reviewBy={rawReviewDate ?? undefined}
                       />
                     </div>
                   ) : hasFullLawDetails && matchedRule ? (
@@ -355,10 +390,12 @@ export function FlagCard({
                         <div id={lawPanelId}>
                           <RuleLawDetails
                             fullRule={matchedRule.full}
+                            fullRuleEs={matchedRule.fullEs}
                             citation={matchedRule.citation}
                             quotes={matchedRule.quotes}
                             sourceUrl={matchedRule.sourceUrl}
                             lastChecked={matchedRule.lastChecked}
+                            reviewBy={rawReviewDate ?? undefined}
                             className="mt-2"
                           />
                         </div>

@@ -126,11 +126,14 @@ describe("per-place audited rule loader and helpers", () => {
     const ny = getStateByCode("NY")!;
 
     expect(tx.hasAuditedFile).toBe(true);
-    expect(tx.rights).toHaveLength(4);
+    // Retired rules are kept in allRights for accounting but never shown in visible rights
+    expect(tx.allRights).toHaveLength(4);
+    expect(tx.rights).toHaveLength(3);
     expect(tx.rights[0].status).toBe("confirmed");
     expect(tx.rights[2].status).toBe("not_confirmed");
     expect(tx.rights[2].sourceUrl).toBeUndefined(); // javascript: URL rejected
-    expect(tx.rights[3].status).toBe("retired");
+    expect(tx.allRights[3].status).toBe("retired");
+    expect(tx.rights.some((r) => r.status === "retired")).toBe(false);
 
     // NY has no audited file, so it falls back to legacy dataset cleanly
     expect(ny.hasAuditedFile).toBe(false);
@@ -190,11 +193,12 @@ describe("two-level rule UI on state page and report card (fake sample data)", (
     expect(screen.queryByText(/written list if any money is kept/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /read the official page/i })).not.toBeInTheDocument();
 
-    // Status pills for confirmed, not confirmed, and retired all render in preview mode
+    // Status pills for confirmed and not confirmed render in preview mode; retired rules are never shown
     const statusPills = screen.getAllByTestId("rule-check-status").map((el) => el.textContent);
     expect(statusPills.some((t) => /confirmed/i.test(t ?? ""))).toBe(true);
     expect(statusPills.some((t) => /not confirmed yet/i.test(t ?? ""))).toBe(true);
-    expect(statusPills.some((t) => /retired/i.test(t ?? ""))).toBe(true);
+    expect(statusPills.some((t) => /retired/i.test(t ?? ""))).toBe(false);
+    expect(screen.queryByText(/old rule that no longer applies/i)).not.toBeInTheDocument();
 
     // Tap "See the law" on rule 1 -> reveals full rule, 2 exact quotes with sections, official link, Last checked
     const seeLawButtons = screen.getAllByRole("button", { name: /see the law/i });

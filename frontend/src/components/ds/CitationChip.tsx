@@ -9,9 +9,11 @@ export interface CitationChipProps {
   citation: string;
   stateCode?: string;
   ruleText?: string;
+  ruleTextEs?: string;
   quotes?: RuleQuote[];
   sourceUrl?: string;
   lastChecked?: string;
+  reviewBy?: string;
   onDark?: boolean;
   className?: string;
 }
@@ -20,9 +22,11 @@ export function CitationChip({
   citation,
   stateCode,
   ruleText,
+  ruleTextEs,
   quotes,
   sourceUrl,
   lastChecked,
+  reviewBy,
   onDark = false,
   className,
 }: CitationChipProps) {
@@ -33,9 +37,11 @@ export function CitationChip({
 
   const fallbackRule = stateCode ? findRuleByCitation(stateCode, citation) : null;
   const matchedFull = ruleText ?? fallbackRule?.full ?? fallbackRule?.text;
+  const matchedFullEs = ruleTextEs ?? fallbackRule?.fullEs;
   const matchedQuotes = quotes ?? fallbackRule?.quotes;
   const matchedSourceUrl = sourceUrl ?? fallbackRule?.sourceUrl;
   const matchedLastChecked = lastChecked ?? fallbackRule?.lastChecked;
+  const matchedReviewBy = reviewBy ?? fallbackRule?.reviewBy;
   const hasDetails = Boolean(
     matchedFull || (matchedQuotes && matchedQuotes.length > 0) || matchedSourceUrl,
   );
@@ -84,10 +90,12 @@ export function CitationChip({
         <div id={detailsId} className="w-full max-w-xl">
           <RuleLawDetails
             fullRule={matchedFull}
+            fullRuleEs={matchedFullEs}
             citation={citation}
             quotes={matchedQuotes}
             sourceUrl={matchedSourceUrl}
             lastChecked={matchedLastChecked}
+            reviewBy={matchedReviewBy}
             onDark={onDark}
             className="w-full"
           />

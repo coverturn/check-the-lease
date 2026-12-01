@@ -107,17 +107,24 @@ type RawPlainEntry = { en: string; es: string } | { unsimplified: true; reason: 
 const plainRules = plainRulesData as Record<string, RawPlainEntry>;
 const stateVerification = stateVerificationData as Record<string, RawStateVerification>;
 
-/** Auto-discovered per-place audited rule files dropped into frontend/src/data/rules/<CODE>.json */
-const discoveredAuditedModules = import.meta.glob<AuditedStateRulesFile | AuditedRuleInput[]>(
+/** Auto-discovered per-place audited rule files dropped into frontend/data/audited/<ST>.json (and legacy src/data/rules/) */
+const legacyRuleModules = import.meta.glob<AuditedStateRulesFile | AuditedRuleInput[]>(
   "../data/rules/*.json",
+  { eager: true, import: "default" },
+);
+const auditedDropModules = import.meta.glob<AuditedStateRulesFile | AuditedRuleInput[]>(
+  "../../data/audited/*.json",
   { eager: true, import: "default" },
 );
 
 const DISCOVERED_AUDITED_BY_CODE: Record<string, AuditedStateRulesFile | AuditedRuleInput[]> = {};
-for (const [filePath, payload] of Object.entries(discoveredAuditedModules)) {
-  const match = filePath.match(/\/([A-Za-z]{2})\.json$/);
-  if (match && payload) {
-    DISCOVERED_AUDITED_BY_CODE[match[1].toUpperCase()] = payload;
+for (const modules of [legacyRuleModules, auditedDropModules]) {
+  for (const [filePath, payload] of Object.entries(modules)) {
+    if (/\/coverage\.json$/i.test(filePath)) continue;
+    const match = filePath.match(/\/([A-Za-z][A-Za-z0-9]{1,3})\.json$/);
+    if (match && payload) {
+      DISCOVERED_AUDITED_BY_CODE[match[1].toUpperCase()] = payload;
+    }
   }
 }
 
@@ -176,6 +183,7 @@ function buildStateList(showUnconfirmed: boolean): StateGuideData[] {
               citation: citationOverrides[id] ?? rule.citation,
               lastChecked: isChecked ? verification?.date.en : undefined,
               status,
+              approvalStage: isChecked ? "final" : undefined,
               checked: isChecked,
               fromAuditedFile: false,
             };

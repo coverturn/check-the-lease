@@ -4,8 +4,10 @@ import { formatRuleDate, isSafeSourceUrl, type RuleQuote } from "@/lib/rule-load
 import { cn } from "@/lib/utils";
 
 export interface RuleLawDetailsProps {
-  /** Full rule text (close to the law) */
+  /** Full rule text (close to the law, English) */
   fullRule?: string;
+  /** Optional full rule text in Spanish */
+  fullRuleEs?: string;
   /** Primary legal citation */
   citation?: string;
   /** 1 to 3 exact quotes from the law with optional section labels */
@@ -14,6 +16,8 @@ export interface RuleLawDetailsProps {
   sourceUrl?: string;
   /** Last checked date (ISO YYYY-MM-DD or display string) */
   lastChecked?: string;
+  /** Review date when this rule changes (ISO YYYY-MM-DD) */
+  reviewBy?: string;
   onDark?: boolean;
   className?: string;
 }
@@ -21,14 +25,16 @@ export interface RuleLawDetailsProps {
 /**
  * Second-level rule disclosure shared by StateRuleCard and FlagCard/CitationChip:
  * shows the full rule, then the law's own words as quotes with section labels,
- * plus the official source link and last-checked date.
+ * plus the official source link, review date, and last-checked date.
  */
 export function RuleLawDetails({
   fullRule,
+  fullRuleEs,
   citation,
   quotes,
   sourceUrl,
   lastChecked,
+  reviewBy,
   onDark = false,
   className,
 }: RuleLawDetailsProps) {
@@ -41,8 +47,11 @@ export function RuleLawDetails({
       : `§ ${citation}`
     : "";
   const formattedDate = formatRuleDate(lastChecked, lang);
+  const formattedReviewBy = formatRuleDate(reviewBy, lang);
   const safeUrl = isSafeSourceUrl(sourceUrl) ? sourceUrl : undefined;
   const visibleQuotes = quotes?.filter((q) => q.text.trim().length > 0).slice(0, 3) ?? [];
+  const displayedFullRule = lang === "es" && fullRuleEs ? fullRuleEs : fullRule;
+  const isFullRuleEnglishFallback = lang === "es" && !fullRuleEs;
 
   return (
     <div
@@ -66,7 +75,7 @@ export function RuleLawDetails({
         </div>
       )}
 
-      {fullRule && (
+      {displayedFullRule && (
         <div>
           <div
             className={cn(
@@ -77,13 +86,13 @@ export function RuleLawDetails({
             {t("rule_full_heading")}
           </div>
           <p
-            lang={lang === "es" ? "en" : undefined}
+            lang={isFullRuleEnglishFallback ? "en" : undefined}
             className={cn(
               "m-0",
               onDark ? "text-[var(--on-dark-2)]" : "text-[var(--ink)]",
             )}
           >
-            {fullRule}
+            {displayedFullRule}
           </p>
         </div>
       )}
@@ -123,6 +132,17 @@ export function RuleLawDetails({
             </blockquote>
           ))}
         </div>
+      )}
+
+      {formattedReviewBy && (
+        <p
+          className={cn(
+            "ctl-small m-0",
+            onDark ? "text-[var(--on-dark-2)]" : "text-[var(--ink-2)]",
+          )}
+        >
+          {t("rule_changes_on").replace("{date}", formattedReviewBy)}
+        </p>
       )}
 
       {(safeUrl || formattedDate) && (
