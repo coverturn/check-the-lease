@@ -10,10 +10,12 @@ from engine.packs.exporter import (
 )
 from engine.packs.importer import (
     BatchImportSummary,
+    FinalizeSummary,
     PlaceBatchImportResult,
     RuleImportError,
     RuleImportSummary,
     collapse_whitespace,
+    finalize_rules_for_place,
     format_batch_import_line,
     import_rules_directory,
     import_rules_for_place,
@@ -52,6 +54,7 @@ __all__ = [
     "ExportedPlace",
     "ExportedRule",
     "ExportedRuleQuote",
+    "FinalizeSummary",
     "PLACE_RULES_SCHEMA_PATH",
     "Pack",
     "PackConfig",
@@ -71,6 +74,7 @@ __all__ = [
     "collapse_whitespace",
     "export_coverage_json",
     "export_rules_for_place",
+    "finalize_rules_for_place",
     "format_batch_import_line",
     "import_rules_directory",
     "import_rules_for_place",

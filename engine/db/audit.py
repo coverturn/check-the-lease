@@ -84,7 +84,8 @@ def load_current_rules_from_db(
             if resolved_pack_id:
                 cur.execute(
                     """
-                    SELECT id, text, citation, plain, plain_es, full_es, gaps, status
+                    SELECT id, text, citation, plain, plain_es, full_es, gaps, status,
+                           review_by, review_reason
                     FROM rules
                     WHERE pack_id = %s AND jurisdiction_code = %s
                     ORDER BY id
@@ -94,7 +95,8 @@ def load_current_rules_from_db(
             else:
                 cur.execute(
                     """
-                    SELECT id, text, citation, plain, plain_es, full_es, gaps, status
+                    SELECT id, text, citation, plain, plain_es, full_es, gaps, status,
+                           review_by, review_reason
                     FROM rules
                     WHERE jurisdiction_code = %s
                     ORDER BY id
@@ -115,6 +117,8 @@ def load_current_rules_from_db(
             "full_es": str(row[5]) if len(row) > 5 and row[5] is not None else None,
             "gaps": _norm_gaps(row[6]) if len(row) > 6 else [],
             "status": str(row[7]) if len(row) > 7 and row[7] is not None else "not_confirmed",
+            "review_by": str(row[8]) if len(row) > 8 and row[8] is not None else None,
+            "review_reason": str(row[9]) if len(row) > 9 and row[9] is not None else None,
         }
     return resolved_pack_id, current
 
@@ -152,6 +156,7 @@ def diff_rules_against_db(
     new_items: list[RuleDiffItem] = []
     changed_items: list[RuleDiffItem] = []
     unchanged_items: list[RuleDiffItem] = []
+    explicit_retired_items: list[RuleDiffItem] = []
     seen_ids: set[str] = set()
 
     for idx, item in enumerate(incoming_items):
@@ -162,14 +167,32 @@ def diff_rules_against_db(
             raise RuleImportError(f"Duplicate rule id '{rid}' in {import_file}")
         seen_ids.add(rid)
 
-        new_text = str(item.get("text") or "").strip()
+        raw_text = item.get("text")
+        existing = current_by_id.get(rid)
+        if raw_text is None:
+            # In packs/audited/<ST>/final-rules.yaml, text: null explicitly marks a rule retired.
+            if existing is not None:
+                explicit_retired_items.append(
+                    RuleDiffItem(
+                        rule_id=rid,
+                        kind="retired",
+                        old_text=existing["text"],
+                        new_text=None,
+                        old_citation=existing["citation"],
+                        new_citation=None,
+                    )
+                )
+            continue
+
+        new_text = str(raw_text).strip()
         new_citation = _norm_opt_str(item.get("citation"))
         new_plain = _norm_opt_str(item.get("plain"))
         new_plain_es = _norm_opt_str(item.get("plain_es"))
         new_full_es = _norm_opt_str(item.get("full_es"))
         new_gaps = _norm_gaps(item.get("gaps"))
+        new_review_by = _norm_opt_str(item.get("review_by"))
+        new_review_reason = _norm_opt_str(item.get("review_reason"))
 
-        existing = current_by_id.get(rid)
         if existing is None:
             new_items.append(
                 RuleDiffItem(
@@ -196,6 +219,10 @@ def diff_rules_against_db(
             changed_fields.append("full_es")
         if list(existing["gaps"]) != new_gaps:
             changed_fields.append("gaps")
+        if _norm_opt_str(existing.get("review_by")) != new_review_by:
+            changed_fields.append("review_by")
+        if _norm_opt_str(existing.get("review_reason")) != new_review_reason:
+            changed_fields.append("review_reason")
 
         if changed_fields:
             changed_items.append(
@@ -221,7 +248,7 @@ def diff_rules_against_db(
                 )
             )
 
-    retired_items: list[RuleDiffItem] = []
+    retired_items: list[RuleDiffItem] = list(explicit_retired_items)
     for rid in sorted(current_by_id):
         if rid not in seen_ids:
             existing = current_by_id[rid]
@@ -235,6 +262,7 @@ def diff_rules_against_db(
                     new_citation=None,
                 )
             )
+    retired_items.sort(key=lambda i: i.rule_id)
 
     return RuleDiffReport(
         place=code,
@@ -318,7 +346,7 @@ def format_rule_diff(report: RuleDiffReport, *, col_width: int = 44) -> str:
 
 
 class RuleImportAuditEntry(BaseModel):
-    """One row to append to ``rule_import_audit`` during a real rule import."""
+    """One row to append to ``rule_import_audit`` during a real import or finalize."""
 
     rule_id: str
     place: str
@@ -328,6 +356,8 @@ class RuleImportAuditEntry(BaseModel):
     approved_on: date
     source_file_sha256: str
     imported_at: datetime | None = None
+    action: str = "import"
+    approval_stage: str | None = None
 
 
 class RuleImportAuditRecord(BaseModel):
@@ -342,6 +372,8 @@ class RuleImportAuditRecord(BaseModel):
     approved_on: date
     source_file_sha256: str
     imported_at: datetime
+    action: str = "import"
+    approval_stage: str | None = None
 
 
 def append_import_audit_rows(
@@ -360,9 +392,10 @@ def append_import_audit_rows(
                     """
                     INSERT INTO rule_import_audit (
                         rule_id, place, old_text_hash, new_text_hash,
-                        approved_by, approved_on, source_file_sha256, imported_at
+                        approved_by, approved_on, source_file_sha256, imported_at,
+                        action, approval_stage
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         entry.rule_id,
@@ -373,6 +406,8 @@ def append_import_audit_rows(
                         entry.approved_on,
                         entry.source_file_sha256,
                         ts,
+                        entry.action,
+                        entry.approval_stage,
                     ),
                 )
         conn.commit()
@@ -396,7 +431,8 @@ def get_import_history(
                 cur.execute(
                     """
                     SELECT id, rule_id, place, old_text_hash, new_text_hash,
-                           approved_by, approved_on, source_file_sha256, imported_at
+                           approved_by, approved_on, source_file_sha256, imported_at,
+                           action, approval_stage
                     FROM rule_import_audit
                     WHERE place = %s
                     ORDER BY imported_at DESC, id DESC
@@ -409,7 +445,8 @@ def get_import_history(
                 cur.execute(
                     """
                     SELECT id, rule_id, place, old_text_hash, new_text_hash,
-                           approved_by, approved_on, source_file_sha256, imported_at
+                           approved_by, approved_on, source_file_sha256, imported_at,
+                           action, approval_stage
                     FROM rule_import_audit
                     WHERE place = %s
                     ORDER BY imported_at ASC, id ASC
@@ -430,6 +467,8 @@ def get_import_history(
             if isinstance(raw_ts, datetime)
             else datetime.fromisoformat(str(raw_ts))
         )
+        action = str(row[9]) if len(row) > 9 and row[9] is not None else "import"
+        stage = str(row[10]) if len(row) > 10 and row[10] is not None else None
         records.append(
             RuleImportAuditRecord(
                 id=int(str(row[0])),
@@ -441,6 +480,8 @@ def get_import_history(
                 approved_on=approved_on,
                 source_file_sha256=str(row[7]),
                 imported_at=imported_at,
+                action=action,
+                approval_stage=stage,
             )
         )
     return records
@@ -455,18 +496,19 @@ def format_import_history(place: str, records: Sequence[RuleImportAuditRecord]) 
         f"Import history for {code} ({len(records)} rows):",
         "",
         (
-            "| Time (UTC) | Rule ID | Old Hash | New Hash | "
+            "| Time (UTC) | Action | Stage | Rule ID | Old Hash | New Hash | "
             "Approved By | Approved On | Source SHA-256 |"
         ),
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for rec in records:
         ts_str = rec.imported_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         old_h = rec.old_text_hash[:12] if rec.old_text_hash else "-"
         new_h = rec.new_text_hash[:12] if rec.new_text_hash else "-"
         src_h = rec.source_file_sha256[:12]
+        stage_str = rec.approval_stage or "-"
         lines.append(
-            f"| {ts_str} | {rec.rule_id} | {old_h} | {new_h} | "
+            f"| {ts_str} | {rec.action} | {stage_str} | {rec.rule_id} | {old_h} | {new_h} | "
             f"{rec.approved_by} | {rec.approved_on.isoformat()} | {src_h} |"
         )
     lines.append("")

@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from scripts.law.checks import (
+    build_review_due_rules,
     build_tracker_rows,
     check_completeness,
     check_integrity,
@@ -79,7 +80,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Verify every quote in a rules YAML file is an exact substring of its statute file.",
     )
     p_quotes.add_argument("--rules-file", type=Path, required=True)
-    p_quotes.add_argument("--statutes-dir", type=Path, required=True)
+    p_quotes.add_argument(
+        "--statutes-dir",
+        type=Path,
+        default=None,
+        help="Statutes directory (optional when statutes/ sits beside final-rules.yaml).",
+    )
 
     # 7: tracker
     p_track = subparsers.add_parser(
@@ -242,10 +248,11 @@ def run_law_cli(
             rows = build_tracker_rows(
                 args.pack_path, integrity_report_path=args.integrity_report
             )
+            review_due = build_review_due_rules(args.pack_path)
         except Exception as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
-        print(format_tracker_table(rows), end="")
+        print(format_tracker_table(rows, review_due=review_due), end="")
         return 0
 
     if args.command == "daily":

@@ -26,6 +26,7 @@ from engine.packs import (
     RuleImportError,
     export_coverage_json,
     export_rules_for_place,
+    finalize_rules_for_place,
     format_batch_import_line,
     import_rules_directory,
     import_rules_for_place,
@@ -204,6 +205,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Validate everything and print planned changes without modifying any file.",
     )
     rules_import.add_argument(
+        "--approval-stage",
+        choices=["provisional", "final"],
+        default="provisional",
+        help="Approval stage recorded on imported active rules (default: provisional).",
+    )
+    rules_import.add_argument(
         "--database-url",
         default=None,
         help="Optional PostgreSQL URL for recording the append-only import audit trail.",
@@ -251,9 +258,50 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Per-place approval in PLACE=approver:YYYY-MM-DD form (repeatable).",
     )
     rules_import_dir.add_argument(
+        "--approval-stage",
+        choices=["provisional", "final"],
+        default="provisional",
+        help="Approval stage recorded on imported active rules (default: provisional).",
+    )
+    rules_import_dir.add_argument(
         "--database-url",
         default=None,
         help="Optional PostgreSQL URL for recording the append-only import audit trail.",
+    )
+    rules_finalize = rules_subparsers.add_parser(
+        "finalize",
+        help="Promote a place's confirmed provisional rules to final and log to audit trail.",
+    )
+    rules_finalize.add_argument(
+        "--place",
+        required=True,
+        help="Jurisdiction code to finalize (e.g. TX).",
+    )
+    rules_finalize.add_argument(
+        "--approved-by",
+        required=True,
+        help="Required reviewer/owner name approving finalization.",
+    )
+    rules_finalize.add_argument(
+        "--approved-on",
+        required=True,
+        help="Final approval date in YYYY-MM-DD format.",
+    )
+    rules_finalize.add_argument(
+        "--pack-path",
+        type=Path,
+        default=None,
+        help="Optional pack directory to update alongside the database.",
+    )
+    rules_finalize.add_argument(
+        "--database-url",
+        default=None,
+        help="Override DATABASE_URL environment variable.",
+    )
+    rules_finalize.add_argument(
+        "--pack-id",
+        default=None,
+        help="Optional pack_id in the database (defaults to most recently loaded pack).",
     )
     rules_diff = rules_subparsers.add_parser(
         "diff",
@@ -518,6 +566,7 @@ def run_cli(
                     pack_path=target_pack,
                     dry_run=args.dry_run,
                     database_url=args.database_url,
+                    approval_stage=args.approval_stage,
                 )
             except RuleImportError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -558,6 +607,7 @@ def run_cli(
                     approved_on=args.approved_on,
                     place_approvals=per_place_map or None,
                     database_url=args.database_url,
+                    approval_stage=args.approval_stage,
                 )
             except RuleImportError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -565,6 +615,28 @@ def run_cli(
             for place_res in batch_summary.places:
                 print(format_batch_import_line(place_res, dry_run=batch_summary.dry_run))
             return 1 if batch_summary.has_refusals else 0
+        if args.rules_command == "finalize":
+            raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")
+            opt_pack: Path | None = Path(raw_pack).expanduser() if raw_pack.strip() else None
+            try:
+                fin = finalize_rules_for_place(
+                    place=args.place,
+                    approved_by=args.approved_by,
+                    approved_on=args.approved_on,
+                    pack_path=opt_pack,
+                    database_url=args.database_url,
+                    pack_id=args.pack_id,
+                )
+            except RuleImportError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(
+                f"Finalized {fin.place}: {len(fin.finalized_rule_ids)} rules moved from "
+                f"provisional to final (approved_by={fin.approved_by}, "
+                f"approved_on={fin.approved_on.isoformat()}, "
+                f"audit_rows={fin.audit_rows_recorded})"
+            )
+            return 0
         if args.rules_command == "diff":
             try:
                 diff_report = diff_rules_against_db(

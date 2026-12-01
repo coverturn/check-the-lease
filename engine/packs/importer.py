@@ -21,7 +21,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from engine.packs.loader import PackLoadError, _parse_front_matter_markdown, load_pack
-from engine.packs.schema import Rule, RuleQuote
+from engine.packs.schema import ApprovalStage, Rule, RuleQuote
 
 
 class RuleImportError(Exception):
@@ -40,7 +40,20 @@ class RuleImportSummary(BaseModel):
     updated: list[str] = Field(default_factory=list)
     retired: list[str] = Field(default_factory=list)
     already_retired: list[str] = Field(default_factory=list)
+    approval_stage: ApprovalStage = "provisional"
     source_file_sha256: str | None = None
+    audit_rows_recorded: int = 0
+
+
+class FinalizeSummary(BaseModel):
+    """Summary of promoting a place's provisional rules to final."""
+
+    place: str
+    approved_by: str
+    approved_on: date
+    finalized_rule_ids: list[str] = Field(default_factory=list)
+    pack_updated: bool = False
+    db_updated: bool = False
     audit_rows_recorded: int = 0
 
 
@@ -70,7 +83,8 @@ class BatchImportSummary(BaseModel):
         return any(p.refused > 0 for p in self.places)
 
 
-_FINAL_RULES_FILENAME_RE = re.compile(r"^([A-Za-z]{2})-final-rules\.yaml$")
+_FINAL_RULES_FILENAME_RE = re.compile(r"^([A-Za-z][A-Za-z0-9]{1,3})-final-rules\.yaml$")
+_PLACE_DIR_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]{1,3}$")
 
 
 def collapse_whitespace(text: str) -> str:
@@ -78,10 +92,17 @@ def collapse_whitespace(text: str) -> str:
     return " ".join(text.split())
 
 
-def resolve_statute_file(pack_path: Path, place: str, ref_or_filename: str) -> tuple[Path, str]:
-    """Resolve a statute filename or ``PLACE/stem`` ref inside ``<pack>/statutes/<PLACE>/``.
+def resolve_statute_file(
+    pack_path: Path,
+    place: str,
+    ref_or_filename: str,
+    *,
+    beside_statutes_dir: Path | None = None,
+) -> tuple[Path, str]:
+    """Resolve a statute filename or ``PLACE/stem`` ref for ``place``.
 
-    Returns ``(absolute_md_path, canonical_statute_ref)``. Refuses path traversal.
+    Checks ``beside_statutes_dir`` (e.g. ``packs/audited/<ST>/statutes/``) first when
+    present, then falls back to ``<pack>/statutes/<PLACE>/``. Refuses path traversal.
     """
     raw = ref_or_filename.strip()
     if not raw or ".." in raw or raw.startswith("/") or "\\" in raw:
@@ -98,15 +119,20 @@ def resolve_statute_file(pack_path: Path, place: str, ref_or_filename: str) -> t
     else:
         filename = raw if raw.endswith(".md") else f"{raw}.md"
 
-    statutes_dir = (pack_path / "statutes" / code).resolve()
-    md_path = (statutes_dir / filename).resolve()
-    if statutes_dir not in md_path.parents:
-        raise RuleImportError(f"Statute reference '{ref_or_filename}' escapes statutes/{code}/")
-    if not md_path.is_file():
-        raise RuleImportError(f"Statute file does not exist: statutes/{code}/{filename}")
+    candidate_dirs: list[Path] = []
+    if beside_statutes_dir is not None and beside_statutes_dir.is_dir():
+        candidate_dirs.append(beside_statutes_dir.resolve())
+    candidate_dirs.append((pack_path / "statutes" / code).resolve())
 
-    canonical_ref = f"{code}/{md_path.stem}"
-    return md_path, canonical_ref
+    for statutes_dir in candidate_dirs:
+        md_path = (statutes_dir / filename).resolve()
+        if statutes_dir not in md_path.parents:
+            raise RuleImportError(f"Statute reference '{ref_or_filename}' escapes statutes/{code}/")
+        if md_path.is_file():
+            canonical_ref = f"{code}/{md_path.stem}"
+            return md_path, canonical_ref
+
+    raise RuleImportError(f"Statute file does not exist: statutes/{code}/{filename}")
 
 
 def _load_import_items(import_file: Path) -> list[dict[str, Any]]:
@@ -158,6 +184,12 @@ def _serialize_rule(rule: Rule) -> dict[str, Any]:
     if rule.last_checked is not None:
         data["last_checked"] = rule.last_checked.isoformat()
     data["status"] = rule.status
+    if rule.approval_stage:
+        data["approval_stage"] = rule.approval_stage
+    if rule.review_by is not None:
+        data["review_by"] = rule.review_by.isoformat()
+    if rule.review_reason:
+        data["review_reason"] = rule.review_reason
     if rule.approved_by:
         data["approved_by"] = rule.approved_by
     if rule.note:
@@ -185,6 +217,8 @@ def _validate_rule_item(
     read_statute: Callable[[Path], tuple[dict[str, Any], str, str]],
     approver: str | None,
     approval_date: date | None,
+    approval_stage: ApprovalStage = "provisional",
+    beside_statutes_dir: Path | None = None,
 ) -> Rule:
     """Validate one raw rule mapping from an audited rewrite file and return a ``Rule``."""
     rule_id = str(item.get("id") or "").strip()
@@ -193,6 +227,42 @@ def _validate_rule_item(
     if rule_id in seen_ids:
         raise RuleImportError(f"Duplicate rule id '{rule_id}' in {import_file}")
     seen_ids.add(rule_id)
+
+    existing = existing_by_id.get(rule_id)
+    note_val = str(item["note"]).strip() if item.get("note") else None
+    citation_val = str(item["citation"]).strip() if item.get("citation") is not None else None
+    if citation_val == "":
+        citation_val = None
+
+    # In packs/audited/<ST>/final-rules.yaml, ``text: null`` means this rule is retired.
+    if item.get("text") is None:
+        return Rule(
+            id=rule_id,
+            plain=existing.plain if existing is not None else None,
+            plain_es=existing.plain_es if existing is not None else None,
+            text=existing.text if existing is not None else None,
+            full_es=existing.full_es if existing is not None else None,
+            gaps=list(existing.gaps) if existing is not None else [],
+            citation=citation_val or (existing.citation if existing is not None else None),
+            clause_types=list(existing.clause_types) if existing is not None else [],
+            statute_refs=list(existing.statute_refs) if existing is not None else [],
+            quotes=[],
+            source_url=existing.source_url if existing is not None else None,
+            last_checked=approval_date,
+            status="retired",
+            approval_stage=None,
+            review_by=None,
+            review_reason=None,
+            approved_by=approver,
+            note=note_val or (existing.note if existing is not None else None),
+            applies_to=(
+                list(existing.applies_to) if existing is not None else ["renter", "landlord"]
+            ),
+            retired=True,
+            superseded_by=existing.superseded_by if existing is not None else None,
+            severity_weight=existing.severity_weight if existing is not None else None,
+            template=existing.template if existing is not None else False,
+        )
 
     text = str(item.get("text") or "").strip()
     if not text:
@@ -205,7 +275,9 @@ def _validate_rule_item(
     canonical_refs: list[str] = []
     primary_source_url: str | None = None
     for raw_ref in raw_refs:
-        md_path, canonical_ref = resolve_statute_file(pack_path, code, str(raw_ref))
+        md_path, canonical_ref = resolve_statute_file(
+            pack_path, code, str(raw_ref), beside_statutes_dir=beside_statutes_dir
+        )
         meta, _body, _collapsed = read_statute(md_path)
         if primary_source_url is None and meta.get("source_url"):
             primary_source_url = str(meta["source_url"]).strip()
@@ -232,7 +304,9 @@ def _validate_rule_item(
             raise RuleImportError(
                 f"Rule '{rule_id}' quote #{q_idx} must provide non-empty 'file' and 'quote'"
             )
-        md_path, canonical_ref = resolve_statute_file(pack_path, code, q_file)
+        md_path, canonical_ref = resolve_statute_file(
+            pack_path, code, q_file, beside_statutes_dir=beside_statutes_dir
+        )
         meta, _body, collapsed_body = read_statute(md_path)
         if collapse_whitespace(q_text) not in collapsed_body:
             raise RuleImportError(
@@ -245,7 +319,6 @@ def _validate_rule_item(
             canonical_refs.append(canonical_ref)
         validated_quotes.append(RuleQuote(file=md_path.name, quote=q_text))
 
-    existing = existing_by_id.get(rule_id)
     if "clause_types" in item and item["clause_types"] is not None:
         clause_types = [str(ct).strip() for ct in item["clause_types"]]
     elif existing is not None:
@@ -274,10 +347,21 @@ def _validate_rule_item(
         gaps_val = [str(g).strip() for g in raw_gaps if str(g).strip()]
     else:
         raise RuleImportError(f"Rule '{rule_id}' field 'gaps' must be a list of strings")
-    note_val = str(item["note"]).strip() if item.get("note") else None
-    citation_val = str(item["citation"]).strip() if item.get("citation") is not None else None
-    if citation_val == "":
-        citation_val = None
+
+    raw_review_by = item.get("review_by")
+    review_by_val: date | None = None
+    if raw_review_by is not None and str(raw_review_by).strip():
+        if isinstance(raw_review_by, date):
+            review_by_val = raw_review_by
+        else:
+            try:
+                review_by_val = date.fromisoformat(str(raw_review_by).strip())
+            except ValueError as exc:
+                raise RuleImportError(
+                    f"Rule '{rule_id}' has invalid review_by date '{raw_review_by}' "
+                    "(expected YYYY-MM-DD)"
+                ) from exc
+    review_reason_val = str(item["review_reason"]).strip() if item.get("review_reason") else None
 
     return Rule(
         id=rule_id,
@@ -293,6 +377,9 @@ def _validate_rule_item(
         source_url=resolved_source_url,
         last_checked=approval_date,
         status="confirmed",
+        approval_stage=approval_stage,
+        review_by=review_by_val,
+        review_reason=review_reason_val,
         approved_by=approver,
         note=note_val,
         applies_to=applies_to,
@@ -318,11 +405,17 @@ def import_rules_for_place(
     pack_path: Path,
     dry_run: bool = False,
     database_url: str | None = None,
+    approval_stage: ApprovalStage = "provisional",
 ) -> RuleImportSummary:
     """Validate and import an audited rewrite file for ``place`` into ``pack_path``."""
     approver = (approved_by or "").strip()
     if not approver:
         raise RuleImportError("Refused: --approved-by is required and cannot be blank.")
+
+    if approval_stage not in ("provisional", "final"):
+        raise RuleImportError(
+            f"Invalid --approval-stage '{approval_stage}' (expected 'provisional' or 'final')"
+        )
 
     if isinstance(approved_on, str):
         try:
@@ -351,6 +444,8 @@ def import_rules_for_place(
     existing_by_id = {r.id: r for r in existing_rules}
 
     incoming_items = _load_import_items(import_file)
+    beside_statutes = import_file.parent / "statutes"
+    beside_dir = beside_statutes if beside_statutes.is_dir() else None
     statute_cache: dict[Path, tuple[dict[str, Any], str, str]] = {}
 
     def read_statute(md_path: Path) -> tuple[dict[str, Any], str, str]:
@@ -366,6 +461,7 @@ def import_rules_for_place(
     imported_rules: list[Rule] = []
     added_ids: list[str] = []
     updated_ids: list[str] = []
+    explicit_retired_ids: list[str] = []
 
     for idx, item in enumerate(incoming_items):
         imported_rule = _validate_rule_item(
@@ -380,15 +476,19 @@ def import_rules_for_place(
             read_statute=read_statute,
             approver=approver,
             approval_date=approval_date,
+            approval_stage=approval_stage,
+            beside_statutes_dir=beside_dir,
         )
         imported_rules.append(imported_rule)
-        if imported_rule.id not in existing_by_id:
+        if imported_rule.is_inactive:
+            explicit_retired_ids.append(imported_rule.id)
+        elif imported_rule.id not in existing_by_id:
             added_ids.append(imported_rule.id)
         else:
             updated_ids.append(imported_rule.id)
 
     # Rules currently in the place's file that are NOT in the imported file become retired.
-    retired_ids: list[str] = []
+    retired_ids: list[str] = list(explicit_retired_ids)
     already_retired_ids: list[str] = []
     final_rules: list[Rule] = list(imported_rules)
     for existing in existing_rules:
@@ -404,6 +504,7 @@ def import_rules_for_place(
                     update={
                         "status": "retired",
                         "retired": True,
+                        "approval_stage": None,
                     }
                 )
             )
@@ -419,6 +520,7 @@ def import_rules_for_place(
         updated=updated_ids,
         retired=retired_ids,
         already_retired=already_retired_ids,
+        approval_stage=approval_stage,
         source_file_sha256=source_file_sha256,
     )
 
@@ -453,19 +555,25 @@ def import_rules_for_place(
         audit_entries: list[RuleImportAuditEntry] = []
         for imported_rule in imported_rules:
             prev = existing_by_id.get(imported_rule.id)
+            is_ret = imported_rule.is_inactive
             audit_entries.append(
                 RuleImportAuditEntry(
                     rule_id=imported_rule.id,
                     place=code,
                     old_text_hash=sha256_rule_text(prev.text) if prev is not None else None,
-                    new_text_hash=sha256_rule_text(imported_rule.text),
+                    new_text_hash=None if is_ret else sha256_rule_text(imported_rule.text),
                     approved_by=approver,
                     approved_on=approval_date,
                     source_file_sha256=source_file_sha256,
                     imported_at=now_utc,
+                    action="import",
+                    approval_stage=None if is_ret else approval_stage,
                 )
             )
+        explicit_set = set(explicit_retired_ids)
         for retired_id in retired_ids:
+            if retired_id in explicit_set:
+                continue
             prev = existing_by_id[retired_id]
             audit_entries.append(
                 RuleImportAuditEntry(
@@ -477,6 +585,8 @@ def import_rules_for_place(
                     approved_on=approval_date,
                     source_file_sha256=source_file_sha256,
                     imported_at=now_utc,
+                    action="import",
+                    approval_stage=None,
                 )
             )
         recorded = append_import_audit_rows(audit_entries, database_url=resolved_db_url)
@@ -550,19 +660,34 @@ def format_batch_import_line(result: PlaceBatchImportResult, *, dry_run: bool) -
 
 
 def _discover_final_rule_files(folder: Path) -> list[tuple[str, Path]]:
+    """Discover both ``<folder>/<ST>/final-rules.yaml`` and ``<folder>/<ST>-final-rules.yaml``."""
     if not folder.is_dir():
         raise RuleImportError(f"Import directory not found: {folder}")
-    discovered: list[tuple[str, Path]] = []
-    for path in sorted(folder.iterdir()):
-        if not path.is_file():
-            continue
-        match = _FINAL_RULES_FILENAME_RE.match(path.name)
-        if match:
-            discovered.append((match.group(1).upper(), path))
-    if not discovered:
-        raise RuleImportError(f"No <ST>-final-rules.yaml files found in {folder}")
-    discovered.sort(key=lambda item: item[0])
-    return discovered
+    by_place: dict[str, Path] = {}
+    for entry in sorted(folder.iterdir()):
+        if entry.is_dir() and _PLACE_DIR_RE.match(entry.name):
+            nested = entry / "final-rules.yaml"
+            if nested.is_file():
+                code = entry.name.upper()
+                if code in by_place:
+                    raise RuleImportError(
+                        f"Duplicate final-rules files for '{code}' in {folder}"
+                    )
+                by_place[code] = nested
+        elif entry.is_file():
+            match = _FINAL_RULES_FILENAME_RE.match(entry.name)
+            if match:
+                code = match.group(1).upper()
+                if code in by_place:
+                    raise RuleImportError(
+                        f"Duplicate final-rules files for '{code}' in {folder}"
+                    )
+                by_place[code] = entry
+    if not by_place:
+        raise RuleImportError(
+            f"No <ST>/final-rules.yaml or <ST>-final-rules.yaml files found in {folder}"
+        )
+    return sorted(by_place.items(), key=lambda item: item[0])
 
 
 def import_rules_directory(
@@ -574,6 +699,7 @@ def import_rules_directory(
     approved_on: date | str | None = None,
     place_approvals: Mapping[str, tuple[str, date | str]] | None = None,
     database_url: str | None = None,
+    approval_stage: ApprovalStage = "provisional",
 ) -> BatchImportSummary:
     """Validate (and optionally import) every ``<ST>-final-rules.yaml`` file in ``folder``.
 
@@ -708,6 +834,8 @@ def import_rules_directory(
             continue
 
         existing_by_id = {r.id: r for r in pack.rules.get(code, [])}
+        beside_statutes = file_path.parent / "statutes"
+        beside_dir = beside_statutes if beside_statutes.is_dir() else None
         seen_ids: set[str] = set()
         valid_count = 0
         rule_refused_count = 0
@@ -726,6 +854,8 @@ def import_rules_directory(
                     read_statute=read_statute,
                     approver=approver_for_place,
                     approval_date=eval_date,
+                    approval_stage=approval_stage,
+                    beside_statutes_dir=beside_dir,
                 )
                 valid_count += 1
             except RuleImportError as exc:
@@ -767,6 +897,7 @@ def import_rules_directory(
                 pack_path=pack_path,
                 dry_run=False,
                 database_url=database_url,
+                approval_stage=approval_stage,
             )
 
     return BatchImportSummary(
@@ -774,4 +905,178 @@ def import_rules_directory(
         pack_path=str(pack_path),
         dry_run=dry_run,
         places=place_results,
+    )
+
+
+def finalize_rules_for_place(
+    *,
+    place: str,
+    approved_by: str | None,
+    approved_on: date | str,
+    pack_path: Path | None = None,
+    database_url: str | None = None,
+    pack_id: str | None = None,
+) -> FinalizeSummary:
+    """Promote a place's confirmed ``provisional`` rules to ``final`` and append audit rows."""
+    approver = (approved_by or "").strip()
+    if not approver:
+        raise RuleImportError("Refused: --approved-by is required and cannot be blank.")
+
+    if isinstance(approved_on, str):
+        try:
+            approval_date = date.fromisoformat(approved_on.strip())
+        except ValueError as exc:
+            raise RuleImportError(
+                f"Invalid --approved-on date '{approved_on}' (expected YYYY-MM-DD)"
+            ) from exc
+    else:
+        approval_date = approved_on
+
+    code = place.strip().upper()
+    if not code:
+        raise RuleImportError("--place is required")
+
+    from engine.db.audit import (
+        RuleImportAuditEntry,
+        append_import_audit_rows,
+        sha256_rule_text,
+    )
+    from engine.db.config import get_database_url
+    from engine.db.connection import connect
+
+    resolved_db_url = database_url if database_url is not None else get_database_url()
+    finalized_map: dict[str, str | None] = {}
+    source_sha = hashlib.sha256(f"finalize:{code}:{approval_date.isoformat()}".encode()).hexdigest()
+    pack_updated = False
+    db_updated = False
+
+    if pack_path is not None and (pack_path / "rules" / f"{code}.yaml").is_file():
+        try:
+            pack = load_pack(pack_path)
+        except PackLoadError as exc:
+            raise RuleImportError(f"Could not load target pack {pack_path}: {exc}") from exc
+        if code not in pack.config.jurisdictions:
+            raise RuleImportError(f"Place '{code}' is not declared in {pack_path / 'pack.yaml'}")
+
+        rules_file = pack_path / "rules" / f"{code}.yaml"
+        updated_rules: list[Rule] = []
+        for rule in pack.rules.get(code, []):
+            if rule.is_confirmed and rule.approval_stage == "provisional":
+                finalized_map[rule.id] = rule.text
+                updated_rules.append(
+                    rule.model_copy(
+                        update={
+                            "approval_stage": "final",
+                            "approved_by": approver,
+                            "last_checked": approval_date,
+                        }
+                    )
+                )
+            else:
+                updated_rules.append(rule)
+
+        if finalized_map:
+            serialized = [_serialize_rule(rule) for rule in updated_rules]
+            rules_file.write_text(
+                yaml.safe_dump(serialized, allow_unicode=True, sort_keys=False, width=100),
+                encoding="utf-8",
+            )
+            source_sha = hashlib.sha256(rules_file.read_bytes()).hexdigest()
+            try:
+                load_pack(pack_path)
+            except PackLoadError as exc:
+                raise RuleImportError(
+                    f"Pack validation failed after finalizing {rules_file}: {exc}"
+                ) from exc
+            pack_updated = True
+
+    if resolved_db_url:
+        with connect(resolved_db_url, register_pgvector=False) as conn:
+            with conn.cursor() as cur:
+                resolved_pack_id = pack_id
+                if not resolved_pack_id:
+                    cur.execute(
+                        "SELECT pack_id FROM pack_metadata ORDER BY loaded_at DESC LIMIT 1"
+                    )
+                    meta_row = cur.fetchone()
+                    resolved_pack_id = str(meta_row[0]) if meta_row is not None else ""
+
+                if resolved_pack_id:
+                    cur.execute(
+                        """
+                        SELECT id, text
+                        FROM rules
+                        WHERE pack_id = %s
+                          AND jurisdiction_code = %s
+                          AND status = 'confirmed'
+                          AND approval_stage = 'provisional'
+                        ORDER BY id
+                        """,
+                        (resolved_pack_id, code),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        SELECT id, text
+                        FROM rules
+                        WHERE jurisdiction_code = %s
+                          AND status = 'confirmed'
+                          AND approval_stage = 'provisional'
+                        ORDER BY id
+                        """,
+                        (code,),
+                    )
+                db_rows = cur.fetchall()
+                for row in db_rows:
+                    rid = str(row[0])
+                    finalized_map.setdefault(rid, str(row[1]) if row[1] is not None else None)
+
+                if db_rows:
+                    db_ids = [str(r[0]) for r in db_rows]
+                    cur.execute(
+                        """
+                        UPDATE rules
+                        SET approval_stage = 'final',
+                            last_checked = %s,
+                            updated_at = NOW()
+                        WHERE id = ANY(%s)
+                        """,
+                        (approval_date.isoformat(), db_ids),
+                    )
+                    conn.commit()
+                    db_updated = True
+
+    if not finalized_map:
+        raise RuleImportError(
+            f"No confirmed provisional rules found to finalize for place '{code}'."
+        )
+
+    audit_rows_recorded = 0
+    if resolved_db_url:
+        now_utc = datetime.now(UTC)
+        entries = [
+            RuleImportAuditEntry(
+                rule_id=rid,
+                place=code,
+                old_text_hash=sha256_rule_text(text_val),
+                new_text_hash=sha256_rule_text(text_val),
+                approved_by=approver,
+                approved_on=approval_date,
+                source_file_sha256=source_sha,
+                imported_at=now_utc,
+                action="finalize",
+                approval_stage="final",
+            )
+            for rid, text_val in sorted(finalized_map.items())
+        ]
+        audit_rows_recorded = append_import_audit_rows(entries, database_url=resolved_db_url)
+
+    return FinalizeSummary(
+        place=code,
+        approved_by=approver,
+        approved_on=approval_date,
+        finalized_rule_ids=sorted(finalized_map),
+        pack_updated=pack_updated,
+        db_updated=db_updated,
+        audit_rows_recorded=audit_rows_recorded,
     )

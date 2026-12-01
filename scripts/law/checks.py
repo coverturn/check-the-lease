@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
-from datetime import date
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import yaml
 from pydantic import BaseModel, Field
 
-from engine.packs import load_pack
+from engine.db.coverage import ReviewDueRule
+from engine.packs import REVIEW_DUE_WINDOW_DAYS, load_pack
 from scripts.law.collectors import extract_pdf_text
 from scripts.law.http import PoliteFetchError, PoliteHttpClient, html_to_text, read_statute_file
 
@@ -340,12 +341,31 @@ def check_completeness(statutes_dir: Path) -> CompletenessReport:
     )
 
 
-def check_quotes(rules_file: Path, statutes_dir: Path) -> QuotesCheckReport:
-    """Verify every quote in ``rules_file`` is an exact substring of its statute file."""
+def check_quotes(rules_file: Path, statutes_dir: Path | None = None) -> QuotesCheckReport:
+    """Verify every quote in ``rules_file`` is an exact substring of its statute file.
+
+    Supports the ``packs/audited/<ST>/final-rules.yaml`` layout: when ``statutes_dir``
+    is omitted, automatically checks ``<rules_file.parent>/statutes/``. Rules with
+    ``text: null`` are treated as retired (any quotes they do list are still checked).
+    """
     if not rules_file.is_file():
         raise FileNotFoundError(f"Rules file not found: {rules_file}")
-    if not statutes_dir.is_dir():
-        raise FileNotFoundError(f"Statutes directory not found: {statutes_dir}")
+    if statutes_dir is None:
+        candidate_beside = rules_file.parent / "statutes"
+        if not candidate_beside.is_dir():
+            raise FileNotFoundError(
+                f"Statutes directory not found beside rules file: {candidate_beside}"
+            )
+        resolved_dir = candidate_beside
+    else:
+        if not statutes_dir.is_dir():
+            raise FileNotFoundError(f"Statutes directory not found: {statutes_dir}")
+        beside = rules_file.parent / "statutes"
+        # If caller passed the audited root (e.g. packs/audited), resolve <ST>/statutes.
+        if beside.is_dir() and statutes_dir.resolve() != beside.resolve():
+            resolved_dir = beside
+        else:
+            resolved_dir = statutes_dir
 
     raw = yaml.safe_load(rules_file.read_text(encoding="utf-8"))
     if isinstance(raw, dict) and isinstance(raw.get("rules"), list):
@@ -355,7 +375,7 @@ def check_quotes(rules_file: Path, statutes_dir: Path) -> QuotesCheckReport:
     else:
         raise ValueError(f"Expected list of rules in {rules_file}")
 
-    resolved_root = statutes_dir.resolve()
+    resolved_root = resolved_dir.resolve()
     body_cache: dict[Path, str] = {}
     failures: list[QuoteFailure] = []
     total_quotes = 0
@@ -366,6 +386,9 @@ def check_quotes(rules_file: Path, statutes_dir: Path) -> QuotesCheckReport:
             continue
         rule_id = str(rule.get("id") or f"rule#{idx}")
         quotes = rule.get("quotes") or []
+        if rule.get("text") is None and not quotes:
+            # Retired rule (text: null) with no quotes needs no quote verification.
+            continue
         if not isinstance(quotes, list):
             failures.append(
                 QuoteFailure(
@@ -515,8 +538,38 @@ def build_tracker_rows(
     return rows
 
 
-def format_tracker_table(rows: list[TrackerRow]) -> str:
-    """Render tracker rows as a compact Markdown table with totals."""
+def build_review_due_rules(
+    pack_path: Path,
+    *,
+    today: date | None = None,
+    window_days: int = REVIEW_DUE_WINDOW_DAYS,
+) -> list[ReviewDueRule]:
+    """Return active rules in ``pack_path`` whose ``review_by`` is within 60 days or past."""
+    pack = load_pack(pack_path)
+    ref_date = today if today is not None else datetime.now(UTC).date()
+    due: list[ReviewDueRule] = []
+    for code in sorted(pack.config.jurisdictions):
+        for rule in pack.rules.get(code, []):
+            if rule.is_review_due(today=ref_date, window_days=window_days) and rule.review_by:
+                due.append(
+                    ReviewDueRule(
+                        id=rule.id,
+                        place=code,
+                        review_by=rule.review_by.isoformat(),
+                        review_reason=rule.review_reason,
+                        overdue=rule.review_by < ref_date,
+                    )
+                )
+    due.sort(key=lambda item: (item.review_by, item.place, item.id))
+    return due
+
+
+def format_tracker_table(
+    rows: list[TrackerRow],
+    *,
+    review_due: Sequence[ReviewDueRule] | None = None,
+) -> str:
+    """Render tracker rows as a compact Markdown table with totals and upcoming reviews."""
     header = (
         "| Place | Sections | Integrity Pass | Confirmed "
         "| Not Confirmed | Retired | Last Checked |"
@@ -550,4 +603,16 @@ def format_tracker_table(rows: list[TrackerRow]) -> str:
         f"| **Total ({len(rows)})** | **{tot_sec}** | **{tot_int_str}** | "
         f"**{tot_conf}** | **{tot_unconf}** | **{tot_ret}** | |"
     )
+
+    if review_due:
+        lines.append("")
+        lines.append(f"### Rules due for review (within {REVIEW_DUE_WINDOW_DAYS} days or past)")
+        lines.append("")
+        lines.append("| Place | Rule ID | Review By | Status | Reason |")
+        lines.append("|---|---|---|---|---|")
+        for item in review_due:
+            flag = "OVERDUE" if item.overdue else "DUE SOON"
+            reason = item.review_reason or "—"
+            lines.append(f"| {item.place} | {item.id} | {item.review_by} | {flag} | {reason} |")
+
     return "\n".join(lines) + "\n"
