@@ -1,5 +1,13 @@
 """Database package for PostgreSQL and pgvector storage."""
 
+from engine.db.audit import (
+    RuleDiffItem,
+    RuleDiffReport,
+    diff_rules_against_db,
+    format_rule_diff,
+    load_current_rules_from_db,
+    sha256_rule_text,
+)
 from engine.db.config import (
     DEFAULT_LOCAL_DATABASE_URL,
     get_database_url,
@@ -31,14 +39,20 @@ __all__ = [
     "InMemorySpendTracker",
     "LoadPackSummary",
     "PlaceCoverage",
+    "RuleDiffItem",
+    "RuleDiffReport",
     "SpendTracker",
     "connect",
     "create_spend_tracker",
+    "diff_rules_against_db",
+    "format_rule_diff",
     "get_coverage_from_db",
     "get_coverage_from_pack",
     "get_daily_spend_cap_usd",
     "get_database_url",
+    "load_current_rules_from_db",
     "load_pack_into_db",
     "require_database_url",
     "run_migrations",
+    "sha256_rule_text",
 ]

@@ -10,7 +10,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from engine.db import load_pack_into_db, run_migrations
+from engine.db import (
+    diff_rules_against_db,
+    format_rule_diff,
+    load_pack_into_db,
+    run_migrations,
+)
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import (
     ExportSchemaValidationError,
@@ -237,6 +242,30 @@ def _build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="Per-place approval in PLACE=approver:YYYY-MM-DD form (repeatable).",
+    )
+    rules_diff = rules_subparsers.add_parser(
+        "diff",
+        help="Show rule-by-rule changes an import would make against the database (no writes).",
+    )
+    rules_diff.add_argument(
+        "file",
+        type=Path,
+        help="Path to the audited YAML rule file (e.g. rewrite/TX-final-rules.yaml).",
+    )
+    rules_diff.add_argument(
+        "--place",
+        required=True,
+        help="Jurisdiction code to compare (e.g. TX).",
+    )
+    rules_diff.add_argument(
+        "--database-url",
+        default=None,
+        help="Override DATABASE_URL environment variable.",
+    )
+    rules_diff.add_argument(
+        "--pack-id",
+        default=None,
+        help="Optional pack_id in the database (defaults to most recently loaded pack).",
     )
     rules_export = rules_subparsers.add_parser(
         "export",
@@ -502,6 +531,19 @@ def run_cli(
             for place_res in batch_summary.places:
                 print(format_batch_import_line(place_res, dry_run=batch_summary.dry_run))
             return 1 if batch_summary.has_refusals else 0
+        if args.rules_command == "diff":
+            try:
+                diff_report = diff_rules_against_db(
+                    args.file,
+                    place=args.place,
+                    database_url=args.database_url,
+                    pack_id=args.pack_id,
+                )
+            except Exception as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(format_rule_diff(diff_report), end="")
+            return 0
         if args.rules_command == "export":
             raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")
             target_pack = (
