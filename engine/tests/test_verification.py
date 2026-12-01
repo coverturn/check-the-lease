@@ -135,3 +135,32 @@ def _copy_sample(tmp_path: Path) -> Path:
     target = tmp_path / "pack"
     shutil.copytree(SAMPLE_DIR, target)
     return target
+
+
+class TestTemplateRulesAreMarked:
+    def test_sentences_copied_across_jurisdictions_are_found(self) -> None:
+        from scripts.migrate_rules import TEMPLATE_MIN_JURISDICTIONS, find_template_texts
+
+        copied = "The tenant may repair and deduct under state law."
+        states = {
+            code: {"name": code, "rights": [{"text": copied}, {"text": f"Only in {code}."}]}
+            for code in ["AA", "BB", "CC", "DD", "EE"]
+        }
+        templates = find_template_texts(states)
+        assert TEMPLATE_MIN_JURISDICTIONS == 5
+        assert templates == {copied: ["AA", "BB", "CC", "DD", "EE"]}
+
+    def test_four_jurisdictions_is_not_enough(self) -> None:
+        from scripts.migrate_rules import find_template_texts
+
+        states = {c: {"name": c, "rights": [{"text": "Same."}]} for c in ["AA", "BB", "CC", "DD"]}
+        assert find_template_texts(states) == {}
+
+    def test_sample_pack_marks_its_two_template_rules(self) -> None:
+        templated = {r.id[-3:] for r in SAMPLE_PACK.rules_for("CA") if r.template}
+        assert templated == {"008", "011"}
+
+    def test_a_template_rule_is_not_checked_just_because_it_is_common(self) -> None:
+        rule = _rule("us-lease.CA.008")
+        assert rule.template is True
+        assert rule.verification.is_checked is False
