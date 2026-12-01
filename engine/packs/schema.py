@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -39,6 +39,7 @@ class ScoringThresholds(BaseModel):
 
 
 VerificationStatus = Literal["verified", "unverified", "corrected", "superseded"]
+STALE_CHECK_DAYS = 120
 
 
 class RuleVerification(BaseModel):
@@ -58,6 +59,13 @@ class RuleVerification(BaseModel):
     def is_checked(self) -> bool:
         """True when the rule text was confirmed or corrected against its source."""
         return self.status in ("verified", "corrected")
+
+    def is_stale(self, today: date | None = None) -> bool:
+        """True when a checked rule is older than ``STALE_CHECK_DAYS`` (120 days)."""
+        if not self.is_checked or self.checked_on is None:
+            return False
+        ref_date = today if today is not None else datetime.now(UTC).date()
+        return (ref_date - self.checked_on).days > STALE_CHECK_DAYS
 
 
 class Rule(BaseModel):

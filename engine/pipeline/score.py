@@ -113,9 +113,9 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
         rule_verification: str | None = None
         if matched_rule is not None:
             rule_verification = matched_rule.verification.status
-            if not matched_rule.verification.is_checked:
-                # A finding can be no surer than the rule it rests on. A rule that
-                # has not been checked against the law can never score "high".
+            if not matched_rule.verification.is_checked or matched_rule.verification.is_stale():
+                # A finding can be no surer than the rule it rests on. An unchecked or
+                # stale (>120 days) rule can never score "high".
                 confidence = min(confidence, _unchecked_rule_confidence_cap(pack))
         confidence_label = _label_confidence(confidence, pack)
         severity_score = _rule_severity_score(

@@ -336,6 +336,75 @@ def create_app(
         """
         return {"ok": True}
 
+    @application.get("/v1/coverage")
+    def coverage() -> JSONResponse:
+        """Return per-jurisdiction rule verification counts and last check date."""
+        try:
+            active_pack = get_pack()
+        except PackLoadError:
+            return _error_response(
+                500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
+            )
+
+        totals = {
+            "total_rules": 0,
+            "active_rules": 0,
+            "verified": 0,
+            "corrected": 0,
+            "unverified": 0,
+            "superseded": 0,
+            "due_for_recheck": 0,
+        }
+        jurisdictions_payload: list[dict[str, Any]] = []
+
+        for code in sorted(active_pack.config.jurisdictions):
+            rules = active_pack.rules.get(code, [])
+            verified = sum(1 for r in rules if r.verification.status == "verified")
+            corrected = sum(1 for r in rules if r.verification.status == "corrected")
+            unverified = sum(1 for r in rules if r.verification.status == "unverified")
+            superseded = sum(1 for r in rules if r.verification.status == "superseded")
+            active_count = sum(1 for r in rules if not r.is_inactive)
+            due_for_recheck = sum(1 for r in rules if r.verification.is_stale())
+            checked_dates = [
+                r.verification.checked_on
+                for r in rules
+                if r.verification.is_checked and r.verification.checked_on is not None
+            ]
+            last_checked = max(checked_dates).isoformat() if checked_dates else None
+
+            totals["total_rules"] += len(rules)
+            totals["active_rules"] += active_count
+            totals["verified"] += verified
+            totals["corrected"] += corrected
+            totals["unverified"] += unverified
+            totals["superseded"] += superseded
+            totals["due_for_recheck"] += due_for_recheck
+
+            jurisdictions_payload.append(
+                {
+                    "code": code,
+                    "name": active_pack.jurisdiction_name(code),
+                    "total_rules": len(rules),
+                    "active_rules": active_count,
+                    "verified": verified,
+                    "corrected": corrected,
+                    "unverified": unverified,
+                    "superseded": superseded,
+                    "due_for_recheck": due_for_recheck,
+                    "last_checked": last_checked,
+                }
+            )
+
+        return JSONResponse(
+            content={
+                "pack_id": active_pack.config.id,
+                "pack_version": active_pack.version_tag(),
+                "jurisdiction_count": len(jurisdictions_payload),
+                "totals": totals,
+                "jurisdictions": jurisdictions_payload,
+            }
+        )
+
     @application.post("/v1/scans")
     async def create_scan(
         request: Request,
