@@ -22,6 +22,8 @@ export interface CoverageSummary {
 }
 
 type RawPlaceEntry = {
+  code?: string;
+  name?: string;
   confirmed?: number;
   not_confirmed?: number;
   notConfirmed?: number;
@@ -32,10 +34,16 @@ type RawPlaceEntry = {
 
 type RawCoverageShape = {
   places_with_confirmed?: number;
+  places_with_confirmed_rules?: number;
   placesWithConfirmed?: number;
+  confirmed?: number;
   confirmed_rules?: number;
   confirmedRules?: number;
-  places?: Record<string, RawPlaceEntry>;
+  totals?: {
+    places_with_confirmed_rules?: number;
+    confirmed?: number;
+  };
+  places?: Record<string, RawPlaceEntry> | RawPlaceEntry[];
 };
 
 const EMPTY_PLACE: PlaceCoverage = {
@@ -57,7 +65,13 @@ export function normalizeCoverage(raw: RawCoverageShape | null | undefined): Cov
   let computedPlacesWithConfirmed = 0;
   let computedConfirmedRules = 0;
 
-  for (const [rawCode, entry] of Object.entries(rawPlaces)) {
+  const entries: Array<[string, RawPlaceEntry]> = Array.isArray(rawPlaces)
+    ? rawPlaces
+        .filter((item): item is RawPlaceEntry => Boolean(item && typeof item.code === "string"))
+        .map((item) => [item.code!, item])
+    : Object.entries(rawPlaces);
+
+  for (const [rawCode, entry] of entries) {
     const code = rawCode.trim().toUpperCase();
     if (!code) continue;
     const confirmed = toNonNegInt(entry?.confirmed);
@@ -79,8 +93,16 @@ export function normalizeCoverage(raw: RawCoverageShape | null | undefined): Cov
     };
   }
 
-  const explicitPlaces = raw?.places_with_confirmed ?? raw?.placesWithConfirmed;
-  const explicitRules = raw?.confirmed_rules ?? raw?.confirmedRules;
+  const explicitPlaces =
+    raw?.places_with_confirmed_rules ??
+    raw?.totals?.places_with_confirmed_rules ??
+    raw?.places_with_confirmed ??
+    raw?.placesWithConfirmed;
+  const explicitRules =
+    raw?.confirmed ??
+    raw?.totals?.confirmed ??
+    raw?.confirmed_rules ??
+    raw?.confirmedRules;
 
   return {
     places_with_confirmed:

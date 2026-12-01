@@ -10,6 +10,7 @@ const showUnconfirmed = rawShowUnconfirmed !== "false" && rawShowUnconfirmed !==
 
 const coverageCandidates = [
   process.env.COVERAGE_JSON_PATH ? path.resolve(process.env.COVERAGE_JSON_PATH) : null,
+  path.resolve(import.meta.dirname, "data/audited/coverage.json"),
   path.resolve(import.meta.dirname, "../engine/coverage.json"),
   path.resolve(import.meta.dirname, "../packs/coverage.json"),
   path.resolve(import.meta.dirname, "../coverage.json"),

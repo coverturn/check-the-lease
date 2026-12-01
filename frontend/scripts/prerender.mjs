@@ -71,6 +71,7 @@ const stateVerification = JSON.parse(
 );
 const coverageCandidates = [
   process.env.COVERAGE_JSON_PATH ? path.resolve(process.env.COVERAGE_JSON_PATH) : null,
+  path.join(frontendDir, "data", "audited", "coverage.json"),
   path.join(repoRoot, "engine", "coverage.json"),
   path.join(repoRoot, "packs", "coverage.json"),
   path.join(repoRoot, "coverage.json"),
@@ -80,9 +81,18 @@ const coveragePath =
   coverageCandidates.find((p) => fs.existsSync(p)) ??
   path.join(frontendDir, "src", "data", "coverage.json");
 const coverageData = JSON.parse(fs.readFileSync(coveragePath, "utf8"));
-const coveragePlaces = coverageData.places ?? {};
-const confirmedRulesTotal = Number(coverageData.confirmed_rules ?? 0);
-const placesWithConfirmedTotal = Number(coverageData.places_with_confirmed ?? 0);
+const coveragePlaces = Array.isArray(coverageData.places)
+  ? Object.fromEntries(coverageData.places.map((p) => [String(p.code).toUpperCase(), p]))
+  : (coverageData.places ?? {});
+const confirmedRulesTotal = Number(
+  coverageData.confirmed ?? coverageData.totals?.confirmed ?? coverageData.confirmed_rules ?? 0,
+);
+const placesWithConfirmedTotal = Number(
+  coverageData.places_with_confirmed_rules ??
+    coverageData.totals?.places_with_confirmed_rules ??
+    coverageData.places_with_confirmed ??
+    0,
+);
 
 const omittedRuleIds = new Set(ruleCorrections.omit ?? []);
 const citationOverrides = ruleCorrections.citations ?? {};
@@ -102,14 +112,19 @@ function formatDateEn(raw) {
   return `${MONTHS_EN[monthIdx]} ${day}, ${iso[1]}`;
 }
 
-const auditedRulesDir = path.join(frontendDir, "src", "data", "rules");
+const auditedRulesDirs = [
+  path.join(frontendDir, "src", "data", "rules"),
+  path.join(frontendDir, "data", "audited"),
+];
 const auditedByCode = {};
-if (fs.existsSync(auditedRulesDir)) {
-  for (const file of fs.readdirSync(auditedRulesDir)) {
-    const match = file.match(/^([A-Za-z]{2})\.json$/);
+for (const dir of auditedRulesDirs) {
+  if (!fs.existsSync(dir)) continue;
+  for (const file of fs.readdirSync(dir)) {
+    if (file === "coverage.json") continue;
+    const match = file.match(/^([A-Za-z][A-Za-z0-9]{1,3})\.json$/);
     if (!match) continue;
     auditedByCode[match[1].toUpperCase()] = JSON.parse(
-      fs.readFileSync(path.join(auditedRulesDir, file), "utf8"),
+      fs.readFileSync(path.join(dir, file), "utf8"),
     );
   }
 }
@@ -176,7 +191,9 @@ const states = Object.entries(statePreviews.states)
       dateEn = verification && allRights.some((r) => r.checked) ? verification.date.en : null;
     }
 
-    const rights = showUnconfirmed ? allRights : allRights.filter((r) => r.status === "confirmed");
+    const rights = showUnconfirmed
+      ? allRights.filter((r) => r.status !== "retired")
+      : allRights.filter((r) => r.status === "confirmed");
     const placeCov = coveragePlaces[code] ?? {
       confirmed: allRights.filter((r) => r.status === "confirmed").length,
       not_confirmed: allRights.filter((r) => r.status === "not_confirmed").length,
