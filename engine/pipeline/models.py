@@ -179,8 +179,39 @@ class ScanResult(BaseModel):
     disclaimer: str = ""
 
 
+DecisionStage = Literal["extract", "analyse", "self_check"]
+DecisionReason = Literal[
+    "clause_extracted",
+    "no_conflict_found",
+    "blank_model_text",
+    "model_said_compliant_or_omission",
+    "title_reads_as_compliant_or_omission",
+    "finding_proposed",
+    "quote_not_in_document",
+    "checker_rejected",
+    "checker_unusable_kept_unverified",
+    "finding_verified",
+]
+
+
+class Decision(BaseModel):
+    """One step in the life of a clause or finding, kept so a miss can be explained.
+
+    Without this a missed issue looks the same whether the clause was never
+    extracted, no flag was proposed, a filter removed it, or the second pass
+    rejected it. It holds no lease text: clause type, rule id and a reason only.
+    """
+
+    stage: DecisionStage
+    reason: DecisionReason
+    clause_type: str | None = None
+    rule_id: str | None = None
+    kept: bool
+
+
 class PipelineRunResult(BaseModel):
     """Combined scan result and step-by-step trace list returned by the runner."""
 
     result: ScanResult
     traces: list[TraceEntry] = Field(default_factory=list)
+    decisions: list[Decision] = Field(default_factory=list)

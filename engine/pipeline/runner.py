@@ -16,7 +16,7 @@ from engine.pipeline.errors import PipelineError
 from engine.pipeline.escalate import escalate_findings
 from engine.pipeline.extract import extract_clauses
 from engine.pipeline.ingest import ingest
-from engine.pipeline.models import Intake, PipelineRunResult
+from engine.pipeline.models import Decision, Intake, PipelineRunResult
 from engine.pipeline.output import build_output
 from engine.pipeline.plan import plan_scan
 from engine.pipeline.score import score_findings
@@ -199,6 +199,7 @@ def run_pipeline(
     active_retriever = retriever if retriever is not None else create_retriever(pack)
     collector = UsageCollectorLLM(llm)
     traces: list[TraceEntry] = []
+    decisions: list[Decision] = []
     tracer = get_tracer()
     t0 = time.perf_counter()
 
@@ -231,6 +232,15 @@ def run_pipeline(
                     traces,
                     collector,
                 )
+                decisions.extend(
+                    Decision(
+                        stage="extract",
+                        reason="clause_extracted",
+                        clause_type=clause.clause_type,
+                        kept=True,
+                    )
+                    for clause in clauses
+                )
 
                 # 4. Analyse
                 findings = _run_llm_step(
@@ -243,6 +253,7 @@ def run_pipeline(
                         active_retriever,
                         collector,
                         max_concurrency=max_concurrency,
+                        decisions=decisions,
                     ),
                     traces,
                     collector,
@@ -259,6 +270,7 @@ def run_pipeline(
                         collector,
                         clauses=clauses,
                         max_concurrency=max_concurrency,
+                        decisions=decisions,
                     ),
                     traces,
                     collector,
@@ -314,4 +326,4 @@ def run_pipeline(
         root_span.set_attribute("outcome", "ok")
         root_span.set_attribute("issue_count", len(scan_result.potential_issues))
 
-    return PipelineRunResult(result=scan_result, traces=traces)
+    return PipelineRunResult(result=scan_result, traces=traces, decisions=decisions)
