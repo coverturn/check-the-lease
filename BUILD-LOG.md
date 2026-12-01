@@ -234,3 +234,12 @@
 **Review of the four cloud commits during the wait**
 - Good: the engine key is compared in constant time and fails closed on Cloud Run, CORS is closed by default, trace entries hold no text.
 - Problems found, added to the fix task: the per-IP limit trusts a header the caller controls, the limiter's memory grows without bound, scans share a loose limit with Ask, the spending cap fails open when unset or when the database is down, failed scans are not counted, a chunked upload skips the size check, and both routes are now `async` around blocking work.
+
+## 1 Dec 2026, 00:15 to 00:35: copy audits and the say-less rule
+
+- Owner's rule: reveal as little as is legally needed. No provider or tool names. No explaining the build.
+- Three copy experts audited every string, blind to each other (conversion, brand voice, regulated products). Trust scored 4 to 5 of 10, restraint 4.
+- All three found the same things: the sample report judged a landlord ("Your landlord cannot lock you out"), the clean result read as an all-clear, the consent banner named a vendor, privacy named browser storage and server logs, the footer apologized on every page, and "check" meant three different things.
+- Reviewer applied the merged deck on `v2-frontend-claude`: about 90 strings in both languages, the sample report, privacy, terms, about, footer, how it works (eight screens to four). 52 tests pass. No word-budget or reading-level test was loosened; where new copy went over budget, the copy was cut.
+- Left for the owner: whether to say an AI service reads the lease at upload, and the final privacy and terms text. Left for Neon: `prompts/day-12-copy-deck.md` (Spanish rules use "usted" in 240 rules and "tú" in 216; make it one voice).
+- Lesson for the case study: the honest label I added to the footer a few hours earlier ("we are still checking our rules") was itself the problem. Honesty belongs next to the rule it is about, once.
