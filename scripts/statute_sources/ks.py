@@ -11,16 +11,16 @@ from scripts.statute_sources.html_source import (
     is_non_statutory,
 )
 
-KS_BASE = "https://www.ksrevisor.org/statutes/chapters"
+KS_BASE = "https://ksrevisor.gov/statutes/chapters"
 _KS_RE = re.compile(r"^(?:K\.S\.A\.|Kan\.\s*Stat\.)\s*\u00a7+\s*(.+)$", re.IGNORECASE)
 _KS_SEC_RE = re.compile(r"^(\d+)-(\d{2})(\d{2})([A-Za-z]?)$")
 
 
 class KansasStatuteSource(OfficialHtmlStatuteSource):
-    """Fetches Kansas Statutes Annotated sections from www.ksrevisor.org."""
+    """Fetches Kansas Statutes Annotated sections from ksrevisor.gov."""
 
     jurisdiction_code = "KS"
-    source_name = "Kansas Office of Revisor of Statutes (www.ksrevisor.org)"
+    source_name = "Kansas Office of Revisor of Statutes (ksrevisor.gov)"
 
     def parse_rule_citation(
         self, rule_id: str, citation: str | None
