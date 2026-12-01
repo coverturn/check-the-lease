@@ -39,7 +39,15 @@ class ScoringThresholds(BaseModel):
 
 
 VerificationStatus = Literal["verified", "unverified", "corrected", "superseded"]
+RuleStatus = Literal["confirmed", "not_confirmed", "retired"]
 STALE_CHECK_DAYS = 120
+
+
+class RuleQuote(BaseModel):
+    """A verbatim supporting quote tied to a specific collected statute file."""
+
+    file: str = Field(min_length=1)
+    quote: str = Field(min_length=1)
 
 
 class RuleVerification(BaseModel):
@@ -69,13 +77,20 @@ class RuleVerification(BaseModel):
 
 
 class Rule(BaseModel):
-    """A single jurisdiction rule with optional statutory citation."""
+    """A single jurisdiction rule with optional statutory citation and audit provenance."""
 
     id: str = Field(min_length=1)
+    plain: str | None = None
     text: str = Field(min_length=1)
     citation: str | None = None
     clause_types: list[str] = Field(default_factory=list)
     statute_refs: list[str] = Field(default_factory=list)
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
+    last_checked: date | None = None
+    status: RuleStatus = "not_confirmed"
+    approved_by: str | None = None
+    note: str | None = None
     applies_to: list[str] = Field(default_factory=lambda: ["renter", "landlord"])
     retired: bool = False
     superseded_by: str | None = None
@@ -83,10 +98,45 @@ class Rule(BaseModel):
     verification: RuleVerification = Field(default_factory=RuleVerification)
     template: bool = False
 
+    @model_validator(mode="after")
+    def _sync_retired_status(self) -> Rule:
+        if self.status == "retired":
+            self.retired = True
+        elif self.retired or self.superseded_by:
+            self.status = "retired"
+        return self
+
     @property
     def is_inactive(self) -> bool:
         """True when a rule has been retired or superseded and must not be retrieved or cited."""
-        return self.retired or bool(self.superseded_by)
+        return self.retired or bool(self.superseded_by) or self.status == "retired"
+
+    @property
+    def is_confirmed(self) -> bool:
+        """True when an active rule is confirmed directly or via verification.yaml."""
+        return (not self.is_inactive) and (
+            self.status == "confirmed" or self.verification.is_checked
+        )
+
+    @property
+    def effective_source_url(self) -> str | None:
+        """Return the rule's own source_url or fall back to verification.source_url."""
+        return self.source_url or self.verification.source_url
+
+    @property
+    def effective_last_checked(self) -> date | None:
+        """Return the rule's own last_checked date or fall back to verification.checked_on."""
+        return self.last_checked or self.verification.checked_on
+
+    def is_stale(self, today: date | None = None) -> bool:
+        """True when a confirmed rule was last checked more than ``STALE_CHECK_DAYS`` ago."""
+        if not self.is_confirmed:
+            return False
+        checked = self.effective_last_checked
+        if checked is None:
+            return False
+        ref_date = today if today is not None else datetime.now(UTC).date()
+        return (ref_date - checked).days > STALE_CHECK_DAYS
 
 
 class Program(BaseModel):
@@ -107,6 +157,9 @@ class StatuteDocument(BaseModel):
     citation: str = Field(min_length=1)
     source_url: str = Field(min_length=1)
     date_fetched: date
+    sha256: str | None = None
+    collected_by: str | None = None
+    filename: str | None = None
     text: str = Field(min_length=1)
 
 

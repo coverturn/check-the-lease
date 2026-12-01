@@ -188,6 +188,9 @@ def _load_statutes_dir(
                         "citation": meta.get("citation"),
                         "source_url": meta.get("source_url"),
                         "date_fetched": meta.get("date_fetched"),
+                        "sha256": meta.get("sha256"),
+                        "collected_by": meta.get("collected_by"),
+                        "filename": md_path.name,
                         "text": body,
                     }
                 )
