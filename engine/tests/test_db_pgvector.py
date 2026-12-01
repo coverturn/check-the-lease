@@ -358,3 +358,191 @@ def test_db_coverage_and_spanish_gaps_hydration_from_postgres() -> None:
                 cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (pack_id,))
                 cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", (pack_id,))
             conn.commit()
+
+
+def test_db_rules_diff_and_append_only_import_audit_trigger(tmp_path: Path) -> None:
+    import hashlib
+    import shutil
+    import uuid
+
+    import psycopg
+    import yaml
+
+    from engine.db.audit import (
+        diff_rules_against_db,
+        format_import_history,
+        format_rule_diff,
+        get_import_history,
+    )
+    from engine.packs import import_rules_for_place
+    from scripts.law.http import write_statute_file
+
+    run_migrations(DATABASE_URL)
+
+    # Unique place code per test run because rule_import_audit is strictly append-only.
+    place = f"Z{uuid.uuid4().hex[:3].upper()}"
+    pack_id = f"test-audit-{place.lower()}"
+
+    base = _make_test_pack()
+    base.config.id = pack_id
+    base.config.jurisdictions = {place: f"Audit State {place}"}
+    base.statutes = {}
+    base.programs = {}
+    base.rules = {
+        place: [
+            Rule(
+                id=f"aud.{place}.001",
+                text="Old deposit refund wording.",
+                citation=f"{place} Code § 1",
+                clause_types=["deposit"],
+                status="confirmed",
+                last_checked=date(2026, 12, 1),
+            ),
+            Rule(
+                id=f"aud.{place}.002",
+                text="Unchanged habitability rule.",
+                citation=f"{place} Code § 2",
+                clause_types=["habitability"],
+                status="confirmed",
+                last_checked=date(2026, 12, 1),
+            ),
+            Rule(
+                id=f"aud.{place}.003",
+                text="Old rule to be retired.",
+                citation=f"{place} Code § 3",
+                clause_types=["fees"],
+                status="not_confirmed",
+            ),
+        ]
+    }
+    embedder = FakeEmbedder()
+
+    # Build a small pack directory for real import audit testing.
+    pack_dir = tmp_path / "pack"
+    sample_dir = Path(__file__).resolve().parents[2] / "packs" / "sample"
+    shutil.copytree(sample_dir / "prompts", pack_dir / "prompts")
+    (pack_dir / "rules").mkdir(parents=True)
+    manifest = yaml.safe_load((sample_dir / "pack.yaml").read_text(encoding="utf-8"))
+    manifest["id"] = pack_id
+    manifest["jurisdictions"] = {place: f"Audit State {place}"}
+    (pack_dir / "pack.yaml").write_text(
+        yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8"
+    )
+    statute_body = "Sec. 1. Landlord shall refund deposits within 30 days and keep premises safe."
+    write_statute_file(
+        pack_dir / "statutes" / place / "sec-1.md",
+        citation=f"{place} Code § 1",
+        source_url="https://statutes.example.gov/sec-1",
+        text=statute_body,
+        collected_by="reviewer",
+        date_fetched=date(2026, 12, 1),
+    )
+    (pack_dir / "rules" / f"{place}.yaml").write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "id": r.id,
+                    "text": r.text,
+                    "citation": r.citation,
+                    "clause_types": r.clause_types,
+                    "statute_refs": [f"{place}/sec-1"],
+                }
+                for r in base.rules[place]
+            ],
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    rewrite = tmp_path / f"{place}-final-rules.yaml"
+    rewrite.write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "id": f"aud.{place}.001",
+                    "text": "New deposit refund wording: 30 days.",
+                    "citation": f"{place} Code § 1",
+                    "clause_types": ["deposit"],
+                    "statute_refs": ["sec-1.md"],
+                    "quotes": [{"file": "sec-1.md", "quote": "Landlord shall refund deposits"}],
+                },
+                {
+                    "id": f"aud.{place}.002",
+                    "text": "Unchanged habitability rule.",
+                    "citation": f"{place} Code § 2",
+                    "clause_types": ["habitability"],
+                    "statute_refs": ["sec-1.md"],
+                    "quotes": [{"file": "sec-1.md", "quote": "keep premises safe"}],
+                },
+                {
+                    "id": f"aud.{place}.004",
+                    "text": "Newly added statutory protection.",
+                    "citation": f"{place} Code § 4",
+                    "clause_types": ["deposit"],
+                    "statute_refs": ["sec-1.md"],
+                    "quotes": [{"file": "sec-1.md", "quote": "within 30 days"}],
+                },
+            ],
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    expected_sha = hashlib.sha256(rewrite.read_bytes()).hexdigest()
+
+    try:
+        load_pack_into_db(base, embedder, database_url=DATABASE_URL)
+
+        # 1) Read-only diff against real Postgres.
+        diff = diff_rules_against_db(
+            rewrite, place=place, database_url=DATABASE_URL, pack_id=pack_id
+        )
+        assert [i.rule_id for i in diff.new] == [f"aud.{place}.004"]
+        assert [i.rule_id for i in diff.changed] == [f"aud.{place}.001"]
+        assert [i.rule_id for i in diff.retired] == [f"aud.{place}.003"]
+        assert [i.rule_id for i in diff.unchanged] == [f"aud.{place}.002"]
+        rendered = format_rule_diff(diff)
+        assert "OLD (database)" in rendered and "NEW (import)" in rendered
+
+        # 2) Real import writes append-only audit rows in PostgreSQL.
+        summary = import_rules_for_place(
+            rewrite,
+            place=place,
+            approved_by="owner",
+            approved_on="2026-12-01",
+            pack_path=pack_dir,
+            database_url=DATABASE_URL,
+        )
+        assert summary.audit_rows_recorded == 4
+
+        history = get_import_history(place, database_url=DATABASE_URL)
+        assert len(history) == 4
+        assert all(rec.source_file_sha256 == expected_sha for rec in history)
+        assert all(rec.approved_by == "owner" for rec in history)
+        table_text = format_import_history(place, history)
+        assert f"aud.{place}.001" in table_text
+        assert expected_sha[:12] in table_text
+
+        # 3) PostgreSQL trigger enforces append-only: UPDATE and DELETE MUST fail.
+        target_id = history[0].id
+        with connect(DATABASE_URL, register_pgvector=False) as conn:
+            with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE rule_import_audit SET approved_by = 'tampered' WHERE id = %s",
+                        (target_id,),
+                    )
+            conn.rollback()
+            with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM rule_import_audit WHERE id = %s", (target_id,))
+            conn.rollback()
+    finally:
+        with connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM retired_rules WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM rules WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM programs WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", (pack_id,))
+            conn.commit()

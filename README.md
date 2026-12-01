@@ -99,13 +99,15 @@ python -m scripts.law tracker --pack-path <pack> --integrity-report integrity.js
 # Report-only daily fingerprint check (exit 0=unchanged, 1=changed, 2=unreachable; --apply runs Day-11 downgrades)
 python -m scripts.law daily --pack <pack> --report law-daily-report.md
 
-# Batch dry-run, single-place audited import, and front-end JSON export (+ DB-computed coverage.json)
+# Review diff, batch dry-run, audited import, append-only history, and schema-validated export
+python -m engine rules diff <ST-final-rules.yaml> --place <ST>
 python -m engine rules import-dir <folder> --dry-run --approved-by <name> --approved-on YYYY-MM-DD
 python -m engine rules import <ST-final-rules.yaml> --place <ST> --approved-by <name> --approved-on YYYY-MM-DD
+python -m engine rules history --place <ST>
 python -m engine rules export --place ALL --pack-path <pack> --out-dir <out>
 ```
 
-See [engine/README.md](engine/README.md) for full details, database setup, and API endpoints (`GET /v1/coverage`, `POST /v1/scans`, `POST /v1/ask`).
+Export contracts live in `docs/schemas/place-rules.schema.json` and `docs/schemas/coverage.schema.json` and are validated on every export. See [engine/README.md](engine/README.md) for full details, database setup, and API endpoints (`GET /v1/coverage`, `POST /v1/scans`, `POST /v1/ask`).
 
 ---
 
