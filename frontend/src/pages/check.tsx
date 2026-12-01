@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { USStateMap } from "@/components/USStateMap";
-import { BusyState, Button, ErrorState, Field, FileDrop, Footer, Nav } from "@/components/ds";
+import { BusyState, Button, ErrorState, Field, FileDrop, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
@@ -514,6 +514,14 @@ export default function CheckPage() {
               <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
                 {progressLabels[progressPhase]}
               </div>
+              {file && (
+                <p
+                  data-testid="progress-context"
+                  className="ctl-label m-0 mb-5 break-all text-[var(--on-dark)] opacity-80"
+                >
+                  {[file?.name, stateName].filter(Boolean).join(" · ")}
+                </p>
+              )}
 
               <ol className="m-0 flex list-none flex-col gap-4 p-0">
                 {progressLabels.map((label, idx) => {
@@ -554,8 +562,7 @@ export default function CheckPage() {
           </section>
         )}
       </main>
-
-      <Footer />
+      {/* No site footer here: each step is the only thing on screen. */}
     </div>
   );
 }
