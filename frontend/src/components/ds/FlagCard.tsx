@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import type { Confidence, Severity, VerificationStatus } from "@/lib/api";
@@ -113,8 +113,25 @@ export function FlagCard({
   const meta = SEVERITY_META[severity];
 
   const [detailsOpen, setDetailsOpen] = useState(defaultOpen);
+  const [printing, setPrinting] = useState(false);
   const [lawOpen, setLawOpen] = useState(false);
   const [sureOpen, setSureOpen] = useState(false);
+  const detailsPanelId = useId();
+  const lawPanelId = useId();
+  const sureTipId = useId();
+
+  useEffect(() => {
+    const onBeforePrint = () => setPrinting(true);
+    const onAfterPrint = () => setPrinting(false);
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+    };
+  }, []);
+
+  const showDetails = detailsOpen || printing;
 
   const matchedRule = explicitRule ?? findRuleById(ruleId);
   const resolvedCitation = citation ?? matchedRule?.citation;
@@ -204,6 +221,7 @@ export function FlagCard({
             type="button"
             onClick={() => setSureOpen((v) => !v)}
             aria-expanded={sureOpen}
+            aria-controls={sureTipId}
             className={cn(
               "min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 px-2 font-mono text-[length:var(--text-label)] uppercase tracking-[var(--tracking-label)] underline underline-offset-4 cursor-pointer",
               isHigh ? "text-[var(--on-dark)]" : "text-[var(--ink-2)]",
@@ -218,7 +236,10 @@ export function FlagCard({
 
       <div className="p-5 sm:p-6">
         {sureOpen && sureTip && (
-          <p className="ctl-small m-0 mb-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] px-3.5 py-2.5 text-[var(--ink)]">
+          <p
+            id={sureTipId}
+            className="ctl-small m-0 mb-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] px-3.5 py-2.5 text-[var(--ink)]"
+          >
             {sureTip}
           </p>
         )}
@@ -275,57 +296,60 @@ export function FlagCard({
               type="button"
               onClick={() => setDetailsOpen((v) => !v)}
               aria-expanded={detailsOpen}
+              aria-controls={detailsPanelId}
               className="ctl-pressable min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--tint-sun)] cursor-pointer ctl-no-print"
             >
               <span>{detailsOpen ? t("flag_hide_why") : t("flag_show_why")}</span>
               <span aria-hidden="true">{detailsOpen ? "−" : "+"}</span>
             </button>
 
-            {detailsOpen && (
-              <div className="mt-4 flex flex-col gap-4">
-                <div className={cn("grid gap-4", quote ? "md:grid-cols-2" : "grid-cols-1")}>
-                  {quote && (
-                    <QuoteBlock
-                      quote={quote}
-                      quoteLang={quoteLang}
-                      highlight={matchedPhrase}
-                      label={t("flag_quote_heading")}
-                    />
-                  )}
+            {showDetails && (
+              <div id={detailsPanelId} className="mt-4 flex flex-col gap-4">
+              <div className={cn("grid gap-4", quote ? "md:grid-cols-2" : "grid-cols-1")}>
+                {quote && (
+                  <QuoteBlock
+                    quote={quote}
+                    quoteLang={quoteLang}
+                    highlight={matchedPhrase}
+                    label={t("flag_quote_heading")}
+                  />
+                )}
 
-                  <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] p-4">
-                    <div>
-                      <div className="ctl-label mb-1.5 text-[var(--ink-2)]">{t("flag_law_heading")}</div>
-                      <p
-                        lang={!explanation && shortRuleDisplay?.isEnglishFallback ? "en" : undefined}
-                        className="ctl-body m-0 text-[var(--ink)]"
-                      >
-                        {shortRuleText}
-                      </p>
+                <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] p-4">
+                  <div>
+                    <div className="ctl-label mb-1.5 text-[var(--ink-2)]">{t("flag_law_heading")}</div>
+                    <p
+                      lang={!explanation && shortRuleDisplay?.isEnglishFallback ? "en" : undefined}
+                      className="ctl-body m-0 text-[var(--ink)]"
+                    >
+                      {shortRuleText}
+                    </p>
+                  </div>
+
+                  {resolvedCitation ? (
+                    <div className="pt-1">
+                      <CitationChip
+                        citation={resolvedCitation}
+                        stateCode={stateCode}
+                        ruleText={matchedRule?.full ?? matchedRule?.text}
+                        quotes={matchedRule?.quotes}
+                        sourceUrl={matchedRule?.sourceUrl}
+                        lastChecked={matchedRule?.lastChecked}
+                      />
                     </div>
-
-                    {resolvedCitation ? (
-                      <div className="pt-1">
-                        <CitationChip
-                          citation={resolvedCitation}
-                          stateCode={stateCode}
-                          ruleText={matchedRule?.full ?? matchedRule?.text}
-                          quotes={matchedRule?.quotes}
-                          sourceUrl={matchedRule?.sourceUrl}
-                          lastChecked={matchedRule?.lastChecked}
-                        />
-                      </div>
-                    ) : hasFullLawDetails && matchedRule ? (
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setLawOpen((v) => !v)}
-                          aria-expanded={lawOpen}
-                          className="min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4 cursor-pointer"
-                        >
-                          <span>{lawOpen ? t("citation_hide_rule") : t("citation_view_rule")}</span>
-                        </button>
-                        {lawOpen && (
+                  ) : hasFullLawDetails && matchedRule ? (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setLawOpen((v) => !v)}
+                        aria-expanded={lawOpen}
+                        aria-controls={lawPanelId}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4 cursor-pointer"
+                      >
+                        <span>{lawOpen ? t("citation_hide_rule") : t("citation_view_rule")}</span>
+                      </button>
+                      {lawOpen && (
+                        <div id={lawPanelId}>
                           <RuleLawDetails
                             fullRule={matchedRule.full}
                             citation={matchedRule.citation}
@@ -334,39 +358,40 @@ export function FlagCard({
                             lastChecked={matchedRule.lastChecked}
                             className="mt-2"
                           />
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                {escalated && (
-                  <div
-                    role="note"
-                    className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--paper)] px-4 py-3 text-[var(--ink)]"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="font-mono text-[length:var(--text-small)] font-bold text-[var(--burgundy)]"
-                    >
-                      !
-                    </span>
-                    <p className="m-0 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]">
-                      {t("flag_get_help_note")}
-                      {stateCode && (
-                        <>
-                          {" "}
-                          <a
-                            href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
-                            className="font-semibold text-[var(--ink)] underline underline-offset-4"
-                          >
-                            {t("flag_get_help_link")}
-                          </a>
-                        </>
+                        </div>
                       )}
-                    </p>
-                  </div>
-                )}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              {escalated && (
+                <div
+                  role="note"
+                  className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--paper)] px-4 py-3 text-[var(--ink)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="font-mono text-[length:var(--text-small)] font-bold text-[var(--burgundy)]"
+                  >
+                    !
+                  </span>
+                  <p className="m-0 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]">
+                    {t("flag_get_help_note")}
+                    {stateCode && (
+                      <>
+                        {" "}
+                        <a
+                          href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
+                          className="font-semibold text-[var(--ink)] underline underline-offset-4"
+                        >
+                          {t("flag_get_help_link")}
+                        </a>
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
               </div>
             )}
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import {
@@ -40,6 +40,7 @@ function StateRuleCard({
   const { lang } = useLanguage();
   const t = useT(lang);
   const [lawOpen, setLawOpen] = useState(false);
+  const lawPanelId = useId();
 
   const shortDisplay = getRuleShortDisplay(rule, lang);
   const hasLawPanel = Boolean(
@@ -109,20 +110,23 @@ function StateRuleCard({
             type="button"
             onClick={() => setLawOpen((v) => !v)}
             aria-expanded={lawOpen}
+            aria-controls={lawPanelId}
             className="min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4 cursor-pointer"
           >
             <span>{lawOpen ? t("citation_hide_rule") : t("citation_view_rule")}</span>
           </button>
 
           {lawOpen && (
-            <RuleLawDetails
-              fullRule={rule.full}
-              citation={rule.citation}
-              quotes={rule.quotes}
-              sourceUrl={rule.sourceUrl}
-              lastChecked={rawCheckedDate ?? undefined}
-              className="mt-2"
-            />
+            <div id={lawPanelId}>
+              <RuleLawDetails
+                fullRule={rule.full}
+                citation={rule.citation}
+                quotes={rule.quotes}
+                sourceUrl={rule.sourceUrl}
+                lastChecked={rawCheckedDate ?? undefined}
+                className="mt-2"
+              />
+            </div>
           )}
         </div>
       )}

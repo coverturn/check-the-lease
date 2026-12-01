@@ -194,6 +194,7 @@ export default function Results() {
   const [showAllMissing, setShowAllMissing] = useState(false);
   const [showAllQuestions, setShowAllQuestions] = useState(false);
   const tabLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const desktopTabRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const tabScrollRef = useRef<HTMLDivElement | null>(null);
   const tabInitRef = useRef(false);
 
@@ -551,12 +552,58 @@ export default function Results() {
   };
 
   const tabs = [
-    { id: "section-flags", label: t("results_tab_flags") },
-    { id: "section-terms", label: t("results_tab_terms") },
-    { id: "section-missing", label: t("results_tab_missing") },
-    { id: "section-questions", label: t("results_tab_questions") },
-    { id: "section-ask", label: t("results_tab_ask") },
+    { id: "section-flags", headingId: "flags-heading", label: t("results_tab_flags") },
+    { id: "section-terms", headingId: "terms-heading", label: t("results_tab_terms") },
+    { id: "section-missing", headingId: "missing-heading", label: t("results_tab_missing") },
+    { id: "section-questions", headingId: "questions-heading", label: t("results_tab_questions") },
+    { id: "section-ask", headingId: "section-ask", label: t("results_tab_ask") },
   ];
+
+  const activateSectionTab = (tabId: string, headingId?: string, focusTarget = false) => {
+    setActiveTab(tabId);
+    if (focusTarget) {
+      const target =
+        (headingId ? document.getElementById(headingId) : null) ?? document.getElementById(tabId);
+      if (target) {
+        if (typeof target.scrollIntoView === "function") {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        target.focus({ preventScroll: true });
+      }
+    }
+  };
+
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent<HTMLAnchorElement>,
+    idx: number,
+    orientation: "horizontal" | "vertical",
+  ) => {
+    const prevKey = orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
+    const nextKey = orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
+    const refs = orientation === "horizontal" ? tabLinkRefs.current : desktopTabRefs.current;
+
+    let nextIdx: number | null = null;
+    if (e.key === nextKey) {
+      nextIdx = (idx + 1) % tabs.length;
+    } else if (e.key === prevKey) {
+      nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = tabs.length - 1;
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      activateSectionTab(tabs[idx].id, tabs[idx].headingId, true);
+      return;
+    }
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const targetTab = tabs[nextIdx];
+      setActiveTab(targetTab.id);
+      refs[targetTab.id]?.focus();
+    }
+  };
 
   const countTiles = [
     {
@@ -643,8 +690,14 @@ export default function Results() {
           }`}
         >
           <div className="relative">
-            <div ref={tabScrollRef} className="ctl-container flex gap-1 overflow-x-auto py-1 pr-10">
-              {tabs.map((tab) => {
+            <div
+              ref={tabScrollRef}
+              role="tablist"
+              aria-orientation="horizontal"
+              aria-label={lang === "es" ? "Secciones del reporte" : "Report sections"}
+              className="ctl-container flex gap-1 overflow-x-auto py-1 pr-10"
+            >
+              {tabs.map((tab, idx) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <a
@@ -653,8 +706,12 @@ export default function Results() {
                       tabLinkRefs.current[tab.id] = el;
                     }}
                     href={`#${tab.id}`}
-                    onClick={() => setActiveTab(tab.id)}
-                    aria-current={isActive ? "location" : undefined}
+                    role="tab"
+                    tabIndex={isActive ? 0 : -1}
+                    aria-selected={isActive}
+                    aria-controls={tab.id}
+                    onClick={() => activateSectionTab(tab.id, tab.headingId, false)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx, "horizontal")}
                     className={
                       isActive
                         ? "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
@@ -699,15 +756,27 @@ export default function Results() {
               aria-label={lang === "es" ? "Secciones del reporte en escritorio" : "Report sections sidebar"}
               className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-2"
             >
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                {tabs.map((tab) => {
+              <ul
+                role="tablist"
+                aria-orientation="vertical"
+                aria-label={lang === "es" ? "Secciones del reporte en escritorio" : "Report sections sidebar"}
+                className="m-0 flex list-none flex-col gap-1 p-0"
+              >
+                {tabs.map((tab, idx) => {
                   const isActive = activeTab === tab.id;
                   return (
-                    <li key={tab.id}>
+                    <li key={tab.id} role="none">
                       <a
+                        ref={(el) => {
+                          desktopTabRefs.current[tab.id] = el;
+                        }}
                         href={`#${tab.id}`}
-                        onClick={() => setActiveTab(tab.id)}
-                        aria-current={isActive ? "location" : undefined}
+                        role="tab"
+                        tabIndex={isActive ? 0 : -1}
+                        aria-selected={isActive}
+                        aria-controls={tab.id}
+                        onClick={() => activateSectionTab(tab.id, tab.headingId, false)}
+                        onKeyDown={(e) => handleTabKeyDown(e, idx, "vertical")}
                         className={
                           isActive
                             ? "flex min-h-[44px] items-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
@@ -752,7 +821,7 @@ export default function Results() {
 
             {/* 1. Things to check: first card open immediately on screen 1; show 3 then "Show more" */}
             <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-20">
-              <h2 id="flags-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+              <h2 id="flags-heading" tabIndex={-1} className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
                 {t("results_section_flags")} ({counts.flags})
               </h2>
 
@@ -814,7 +883,7 @@ export default function Results() {
                 aria-labelledby="terms-heading"
                 className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-5 sm:p-7"
               >
-                <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                <h2 id="terms-heading" tabIndex={-1} className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_terms")}
                 </h2>
 
@@ -851,7 +920,7 @@ export default function Results() {
                 aria-labelledby="missing-heading"
                 className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-clay)] p-5 sm:p-7"
               >
-                <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                <h2 id="missing-heading" tabIndex={-1} className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_missing")} ({counts.missing})
                 </h2>
 
@@ -893,7 +962,7 @@ export default function Results() {
                 aria-labelledby="questions-heading"
                 className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-sage)] p-5 sm:p-7"
               >
-                <h2 id="questions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                <h2 id="questions-heading" tabIndex={-1} className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_questions")} ({counts.questions})
                 </h2>
 
@@ -982,7 +1051,7 @@ export default function Results() {
             )}
 
             {/* 5. Ask */}
-            <section id="section-ask" aria-label={t("results_ask_heading")} className="scroll-mt-20 ctl-no-print">
+            <section id="section-ask" tabIndex={-1} aria-label={t("results_ask_heading")} className="scroll-mt-20 ctl-no-print">
               <AskPanel
                 stateCode={stateCode}
                 stateName={stateName}

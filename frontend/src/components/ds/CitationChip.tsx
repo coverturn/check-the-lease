@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { findRuleByCitation, type RuleQuote } from "@/lib/states";
@@ -29,6 +29,7 @@ export function CitationChip({
   const { lang } = useLanguage();
   const t = useT(lang);
   const [open, setOpen] = useState(false);
+  const detailsId = useId();
 
   const fallbackRule = stateCode ? findRuleByCitation(stateCode, citation) : null;
   const matchedFull = ruleText ?? fallbackRule?.full ?? fallbackRule?.text;
@@ -63,6 +64,7 @@ export function CitationChip({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        aria-controls={detailsId}
         className={cn(
           "min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 px-3 py-1.5 font-mono text-[length:var(--text-label)] font-medium cursor-pointer transition-colors duration-150",
           onDark
@@ -79,15 +81,17 @@ export function CitationChip({
       </button>
 
       {open && (
-        <RuleLawDetails
-          fullRule={matchedFull}
-          citation={citation}
-          quotes={matchedQuotes}
-          sourceUrl={matchedSourceUrl}
-          lastChecked={matchedLastChecked}
-          onDark={onDark}
-          className="w-full max-w-xl"
-        />
+        <div id={detailsId} className="w-full max-w-xl">
+          <RuleLawDetails
+            fullRule={matchedFull}
+            citation={citation}
+            quotes={matchedQuotes}
+            sourceUrl={matchedSourceUrl}
+            lastChecked={matchedLastChecked}
+            onDark={onDark}
+            className="w-full"
+          />
+        </div>
       )}
     </div>
   );
