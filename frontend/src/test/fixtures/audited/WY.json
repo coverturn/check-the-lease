@@ -1,0 +1,68 @@
+{
+  "code": "WY",
+  "name": "Wyoming",
+  "last_checked": "2026-12-01",
+  "confirmed_count": 2,
+  "not_confirmed_count": 0,
+  "retired_count": 1,
+  "rules": [
+    {
+      "id": "fake.WY.001",
+      "plain": "Fake final rule short line.",
+      "plain_es": "Línea corta de regla final de prueba.",
+      "full": "Fake final rule full wording sentence one. Fake final rule full wording sentence two.",
+      "full_es": "Texto completo de regla final de prueba uno. Texto completo dos.",
+      "gaps": [],
+      "citation": "Fake Wyo. Stat. § 1-101",
+      "quotes": [
+        {
+          "file": "statutes/WY/fake_sec_1.txt",
+          "quote": "Exact fake statutory quote one for fixture test."
+        }
+      ],
+      "source_url": "https://example.gov/wy/fake-1",
+      "last_checked": "2026-12-01",
+      "status": "confirmed",
+      "approval_stage": "final",
+      "review_by": "2027-07-01",
+      "review_reason": "synthetic test reason never rendered as prose"
+    },
+    {
+      "id": "fake.WY.002",
+      "plain": null,
+      "plain_es": null,
+      "full": "Fake provisional rule first sentence. Fake provisional rule second sentence.",
+      "full_es": "Primera frase de regla provisional de prueba. Segunda frase de prueba.",
+      "gaps": [],
+      "citation": "Fake Wyo. Stat. § 1-202",
+      "quotes": [
+        {
+          "file": "statutes/WY/fake_sec_2.txt",
+          "quote": "Exact fake statutory quote two for provisional test."
+        }
+      ],
+      "source_url": "https://example.gov/wy/fake-2",
+      "last_checked": "2026-11-29",
+      "status": "confirmed",
+      "approval_stage": "provisional",
+      "review_by": null,
+      "review_reason": null
+    },
+    {
+      "id": "fake.WY.003",
+      "plain": "Fake retired placeholder rule that must stay hidden.",
+      "plain_es": "Regla retirada de prueba que debe quedar oculta.",
+      "full": "Fake retired rule full wording.",
+      "full_es": null,
+      "gaps": [],
+      "citation": "Fake Wyo. Stat. § 1-303",
+      "quotes": [],
+      "source_url": null,
+      "last_checked": null,
+      "status": "retired",
+      "approval_stage": "final",
+      "review_by": null,
+      "review_reason": null
+    }
+  ]
+}
