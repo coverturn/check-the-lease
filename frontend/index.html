@@ -5,7 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
     <meta name="theme-color" content="#FBF8F1" />
     <title>Check the Lease · Check your lease before you sign</title>
-    <meta name="description" content="Upload your lease, pick your state, and see what's risky alongside the state law that says so. 527 rules across 56 states and territories. Free, no account, English and Spanish. Information, not legal advice." />
+    <meta name="description" content="Upload your lease, pick your state, and see what looks risky alongside your state's rules. Free, no account, English and Spanish. Information, not legal advice." />
+    <script>
+      try {
+        if (localStorage.getItem("ctl-lang") === "es") {
+          document.documentElement.lang = "es";
+        }
+      } catch (e) {}
+    </script>
 
     <!-- Open Graph -->
     <meta property="og:site_name" content="Check the Lease" />

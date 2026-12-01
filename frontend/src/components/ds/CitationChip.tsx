@@ -74,7 +74,7 @@ export function CitationChip({
           )}
         >
           <div className="ctl-label mb-1">{citation}</div>
-          <p className="m-0">{matchedRule}</p>
+          <p lang={lang === "es" ? "en" : undefined} className="m-0">{matchedRule}</p>
         </div>
       )}
     </div>
