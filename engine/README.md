@@ -108,18 +108,25 @@ python -m scripts.law tracker --pack-path packs/full --integrity-report integrit
 #    Downgrading stays in the Day-11 path and runs only with an explicit --apply flag.
 python -m scripts.law daily --pack packs/sample --report law-daily-report.md
 
-# 4) Review before import, batch dry-run, audited import + audit trail, and JSON export
-python -m engine rules diff rewrite/TX-final-rules.yaml --place TX
-python -m engine rules import-dir rewrite/ --dry-run --approved-by owner --approved-on 2026-12-01
-python -m engine rules import rewrite/TX-final-rules.yaml --place TX --approved-by owner --approved-on 2026-12-01
+# 4) Review before import, batch dry-run, audited import, finalize, audit trail, and JSON export
+#    Supports both packs/audited/<ST>/final-rules.yaml (with beside statutes/*.md) and flat files.
+python -m scripts.law quotes --rules-file packs/audited/TX/final-rules.yaml
+python -m engine rules diff packs/audited/TX/final-rules.yaml --place TX
+python -m engine rules import-dir packs/audited --dry-run --approved-by owner --approved-on 2026-12-01
+python -m engine rules import packs/audited/TX/final-rules.yaml --place TX --approved-by owner --approved-on 2026-12-01 --approval-stage provisional
+python -m engine rules finalize --place TX --approved-by owner --approved-on 2026-12-01
 python -m engine rules history --place TX
 python -m engine rules export --place ALL --pack-path packs/full --out-dir exports/
+
+# 5) Local end-to-end preview on packs/audited with a throwaway local DB (no cloud)
+scripts/audited_preview.sh /tmp/audited-preview-out owner 2026-12-01
 ```
 
 Notes:
+- In `packs/audited/<ST>/final-rules.yaml`, `text: null` marks a rule retired, and quotes are matched after collapsing whitespace against `packs/audited/<ST>/statutes/*.md`.
+- Rules carry `approval_stage` (`provisional` by default on import, promoted to `final` via `rules finalize`), optional `review_by` / `review_reason` for future-effective laws (surfaced in `scripts.law tracker` and `coverage.json` whenever within 60 days or past), optional Spanish text (`plain_es`, `full_es`), and free-text `gaps` notes.
 - Exported `<PLACE>.json` and `coverage.json` files self-validate against [docs/schemas/place-rules.schema.json](../docs/schemas/place-rules.schema.json) and [docs/schemas/coverage.schema.json](../docs/schemas/coverage.schema.json) and fail loudly on any contract violation.
-- Every real rule import appends immutable rows to `rule_import_audit` (enforced append-only by a PostgreSQL trigger; view via `python -m engine rules history --place <ST>`).
-- `GET /v1/coverage` and `coverage.json` compute totals directly from PostgreSQL when `DATABASE_URL` / `--database-url` is configured (`places_with_confirmed_rules`, `confirmed`, `not_confirmed`, `retired`, and per-place counts plus `last_checked`).
-- With `CONFIRMED_ONLY=true`, unconfirmed, retired, and mid-way fingerprint-downgraded rules are blocked across retrieval, analysis, citation grounding, and output.
-- Rules support optional Spanish text (`plain_es`, `full_es`) and free-text `gaps` notes carried through import, export, and `/v1/scans` findings.
+- Every real rule import and `finalize` appends immutable rows to `rule_import_audit` (enforced append-only by a PostgreSQL trigger; view via `python -m engine rules history --place <ST>`).
+- `GET /v1/coverage` and `coverage.json` compute totals directly from PostgreSQL when `DATABASE_URL` / `--database-url` is configured (`places_with_confirmed_rules`, `confirmed`, `not_confirmed`, `retired`, per-place counts plus `last_checked`, and `review_due`).
+- With `CONFIRMED_ONLY=true`, both `provisional` and `final` confirmed rules are included (labeled with `approval_stage`), while unconfirmed, retired, and mid-way fingerprint-downgraded rules are blocked across retrieval, analysis, citation grounding, and output.
 - The GitHub Actions workflow `.github/workflows/law-daily-check.yml` is manual-trigger only (`workflow_dispatch`, no schedule).

@@ -546,3 +546,140 @@ def test_db_rules_diff_and_append_only_import_audit_trigger(tmp_path: Path) -> N
                 cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (pack_id,))
                 cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", (pack_id,))
             conn.commit()
+
+
+def test_db_finalize_provisional_to_final_and_audited_preview_script(tmp_path: Path) -> None:
+    import json
+    import os
+    import shutil
+    import subprocess
+    import uuid
+
+    import yaml
+
+    from engine.db.audit import get_import_history
+    from engine.db.coverage import get_coverage_from_db
+    from engine.packs import (
+        COVERAGE_SCHEMA_PATH,
+        PLACE_RULES_SCHEMA_PATH,
+        finalize_rules_for_place,
+        validate_against_schema,
+    )
+
+    run_migrations(DATABASE_URL)
+
+    # Part A: Real PostgreSQL finalize (provisional -> final) + append-only audit + review_due.
+    place = f"F{uuid.uuid4().hex[:3].upper()}"
+    pack_id = f"test-finalize-{place.lower()}"
+    base = _make_test_pack()
+    base.config.id = pack_id
+    base.config.jurisdictions = {place: f"Finalize State {place}"}
+    base.statutes = {}
+    base.programs = {}
+    base.rules = {
+        place: [
+            Rule(
+                id=f"fin.{place}.001",
+                text="Provisional rule awaiting final approval.",
+                citation=f"{place} Code § 1",
+                clause_types=["deposit"],
+                status="confirmed",
+                approval_stage="provisional",
+                last_checked=date(2026, 12, 1),
+                review_by=date(2026, 12, 20),
+                review_reason="Upcoming statutory amendment.",
+            )
+        ]
+    }
+    embedder = FakeEmbedder()
+    try:
+        load_pack_into_db(base, embedder, database_url=DATABASE_URL)
+        cov = get_coverage_from_db(DATABASE_URL, pack_id=pack_id, today=date(2026, 12, 1))
+        assert [r.id for r in cov.review_due] == [f"fin.{place}.001"]
+
+        fin = finalize_rules_for_place(
+            place=place,
+            approved_by="owner",
+            approved_on="2026-12-01",
+            database_url=DATABASE_URL,
+            pack_id=pack_id,
+        )
+        assert fin.finalized_rule_ids == [f"fin.{place}.001"]
+        assert fin.db_updated is True
+        assert fin.audit_rows_recorded == 1
+
+        with connect(DATABASE_URL, register_pgvector=False) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT approval_stage FROM rules WHERE id = %s", (f"fin.{place}.001",))
+                assert cur.fetchone()[0] == "final"
+
+        hist = get_import_history(place, database_url=DATABASE_URL)
+        assert len(hist) == 1
+        assert hist[0].action == "finalize"
+        assert hist[0].approval_stage == "final"
+    finally:
+        with connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM retired_rules WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM rules WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM programs WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", (pack_id,))
+            conn.commit()
+
+    # Part B: Execute scripts/audited_preview.sh end-to-end on the fake audited fixture.
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / "scripts" / "audited_preview.sh"
+    fake_audited = Path(__file__).resolve().parent / "fixtures" / "fake_audited"
+    out_dir = tmp_path / "preview_out"
+
+    env = dict(os.environ)
+    env["BASE_DATABASE_URL"] = DATABASE_URL
+    proc = subprocess.run(
+        [str(script_path), str(out_dir), "owner", "2026-12-01", str(fake_audited)],
+        cwd=str(repo_root),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+    assert "Audited Preview Coverage Totals" in proc.stdout
+
+    cov_data = json.loads((out_dir / "coverage.json").read_text(encoding="utf-8"))
+    validate_against_schema(cov_data, COVERAGE_SCHEMA_PATH)
+    assert cov_data["source"] == "database"
+    assert cov_data["places_with_confirmed_rules"] == 2
+    assert cov_data["confirmed"] == 2
+    assert cov_data["retired"] == 1
+    assert [r["id"] for r in cov_data["review_due"]] == ["us-lease.TX.001"]
+
+    tx_data = json.loads((out_dir / "TX.json").read_text(encoding="utf-8"))
+    ca_data = json.loads((out_dir / "CA.json").read_text(encoding="utf-8"))
+    validate_against_schema(tx_data, PLACE_RULES_SCHEMA_PATH)
+    validate_against_schema(ca_data, PLACE_RULES_SCHEMA_PATH)
+    assert tx_data["rules"][0]["approval_stage"] == "provisional"
+    assert tx_data["rules"][1]["status"] == "retired"
+    assert tx_data["rules"][1]["full"] is None
+
+    # Part C: audited_preview.sh MUST fail loudly on any refused rule (bad quote).
+    bad_audited = tmp_path / "bad_audited"
+    shutil.copytree(fake_audited, bad_audited)
+    bad_tx_file = bad_audited / "TX" / "final-rules.yaml"
+    bad_rows = yaml.safe_load(bad_tx_file.read_text(encoding="utf-8"))
+    bad_rows[0]["quotes"][0]["quote"] = "totally invented quote not in statute"
+    bad_tx_file.write_text(yaml.safe_dump(bad_rows, sort_keys=False), encoding="utf-8")
+
+    bad_out = tmp_path / "bad_preview_out"
+    bad_proc = subprocess.run(
+        [str(script_path), str(bad_out), "owner", "2026-12-01", str(bad_audited)],
+        cwd=str(repo_root),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad_proc.returncode != 0
+    assert "refused 1" in bad_proc.stdout
+    assert not (bad_out / "coverage.json").exists()

@@ -1,0 +1,14 @@
+- id: us-lease.CA.001
+  plain: Itemized deposit statement due within 21 days.
+  text: Landlord must provide an itemized security deposit statement within 21 calendar days.
+  citation: Cal. Civ. Code § 1950.5
+  clause_types:
+    - deposit
+  statute_refs:
+    - civ-1950.5.md
+  quotes:
+    - file: civ-1950.5.md
+      quote: "No later than 21 calendar days after the tenant has vacated the premises"
+  note: Audited against synthetic CA fixture statute.
+  review_by: '2029-01-01'
+  review_reason: Long-horizon statutory sunset check.
