@@ -263,6 +263,7 @@ def test_db_coverage_and_spanish_gaps_hydration_from_postgres() -> None:
     base.config.id = pack_id
     base.config.jurisdictions = {"Z4": "Confirmed State", "Z5": "Draft State"}
     base.statutes = {}
+    base.programs = {}
     base.rules = {
         "Z4": [
             Rule(
