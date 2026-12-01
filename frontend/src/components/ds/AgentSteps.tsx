@@ -1,18 +1,71 @@
 import { useState, useEffect } from "react";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { useT, type TranslationKey } from "@/lib/translations";
+import { useLanguage, type Lang } from "@/contexts/LanguageContext";
 import type { PipelineStepId, PipelineStepState } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const STEP_COPY: Record<PipelineStepId, { label: TranslationKey; desc: TranslationKey }> = {
-  ingest: { label: "step_ingest_label", desc: "step_ingest_desc" },
-  plan: { label: "step_plan_label", desc: "step_plan_desc" },
-  extract: { label: "step_extract_label", desc: "step_extract_desc" },
-  analyse: { label: "step_analyse_label", desc: "step_analyse_desc" },
-  score: { label: "step_score_label", desc: "step_score_desc" },
-  self_check: { label: "step_self_check_label", desc: "step_self_check_desc" },
-  escalate: { label: "step_escalate_label", desc: "step_escalate_desc" },
-  output: { label: "step_output_label", desc: "step_output_desc" },
+const STEP_COPY: Record<
+  PipelineStepId,
+  { label: Record<Lang, string>; desc: Record<Lang, string> }
+> = {
+  ingest: {
+    label: { en: "Read file", es: "Leer archivo" },
+    desc: { en: "Pull out the text safely.", es: "Sacar el texto de forma segura." },
+  },
+  plan: {
+    label: { en: "Check state", es: "Ver estado" },
+    desc: {
+      en: "Make sure this is a lease and check the state.",
+      es: "Confirmar el contrato y el estado.",
+    },
+  },
+  extract: {
+    label: { en: "Find parts", es: "Buscar partes" },
+    desc: {
+      en: "Pull key dates, fees, and rules with exact quotes.",
+      es: "Sacar rentas, cargos y citas exactas.",
+    },
+  },
+  analyse: {
+    label: { en: "Match rules", es: "Comparar reglas" },
+    desc: {
+      en: "Compare each part to your state's rules.",
+      es: "Comparar con las reglas de tu estado.",
+    },
+  },
+  self_check: {
+    label: { en: "Double-check", es: "Revisar dos veces" },
+    desc: {
+      en: "Check every quote and law in code.",
+      es: "Confirmar cada cita y ley en código.",
+    },
+  },
+  score: {
+    label: { en: "Rank risk", es: "Medir riesgo" },
+    desc: {
+      en: "Mark each item high, medium, or low.",
+      es: "Marcar riesgo alto, medio o bajo.",
+    },
+  },
+  escalate: {
+    label: { en: "Flag for help", es: "Pedir ayuda" },
+    desc: {
+      en: "Mark big issues for a lawyer or legal aid.",
+      es: "Marcar temas graves para ayuda legal.",
+    },
+  },
+  output: {
+    label: { en: "Write report", es: "Crear reporte" },
+    desc: {
+      en: "Put everything in plain words.",
+      es: "Escribir todo en palabras claras.",
+    },
+  },
+};
+
+const STEPS_UI: Record<"done" | "show" | "hide", Record<Lang, string>> = {
+  done: { en: "All 8 steps checked.", es: "Los 8 pasos están listos." },
+  show: { en: "Show steps", es: "Ver pasos" },
+  hide: { en: "Hide steps", es: "Ocultar pasos" },
 };
 
 export interface AgentStepsProps {
@@ -31,7 +84,6 @@ export function AgentSteps({
   className,
 }: AgentStepsProps) {
   const { lang } = useLanguage();
-  const t = useT(lang);
 
   const allDone = steps.length > 0 && steps.every((s) => s.status === "done");
   const activeStep = steps.find((s) => s.status === "active");
@@ -45,7 +97,7 @@ export function AgentSteps({
     }
   }, [allDone, collapsible, defaultCollapsedWhenDone]);
 
-  const activeLabel = activeStep ? t(STEP_COPY[activeStep.id].label) : "";
+  const activeLabel = activeStep ? STEP_COPY[activeStep.id].label[lang] : "";
 
   if (allDone && collapsible && collapsed) {
     return (
@@ -74,7 +126,7 @@ export function AgentSteps({
             </svg>
           </span>
           <span className="font-sans text-[length:var(--text-small)] font-semibold">
-            {t("steps_summary_done")}
+            {STEPS_UI.done[lang]}
           </span>
         </div>
 
@@ -87,7 +139,7 @@ export function AgentSteps({
             onDark ? "text-[var(--sun)]" : "text-[var(--action)]",
           )}
         >
-          {t("steps_show_details")}
+          {STEPS_UI.show[lang]}
         </button>
       </div>
     );
@@ -104,12 +156,12 @@ export function AgentSteps({
       )}
     >
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {allDone ? t("steps_summary_done") : activeStep ? `${activeLabel}: ${t(STEP_COPY[activeStep.id].desc)}` : ""}
+        {allDone ? STEPS_UI.done[lang] : activeStep ? `${activeLabel}: ${STEP_COPY[activeStep.id].desc[lang]}` : ""}
       </div>
 
       {allDone && collapsible && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          <span className="ctl-label">{t("steps_summary_done")}</span>
+          <span className="ctl-label">{STEPS_UI.done[lang]}</span>
           <button
             type="button"
             onClick={() => setCollapsed(true)}
@@ -119,7 +171,7 @@ export function AgentSteps({
               onDark ? "text-[var(--sun)]" : "text-[var(--action)]",
             )}
           >
-            {t("steps_hide_details")}
+            {STEPS_UI.hide[lang]}
           </button>
         </div>
       )}
@@ -176,7 +228,7 @@ export function AgentSteps({
                     onDark ? "text-[var(--on-dark)]" : "text-[var(--ink)]",
                   )}
                 >
-                  {t(copy.label)}
+                  {copy.label[lang]}
                 </div>
                 <div
                   className={cn(
@@ -184,7 +236,7 @@ export function AgentSteps({
                     onDark ? "text-[var(--on-dark-2)]" : "text-[var(--ink-2)]",
                   )}
                 >
-                  {step.detail ?? t(copy.desc)}
+                  {step.detail ?? copy.desc[lang]}
                 </div>
               </div>
             </li>

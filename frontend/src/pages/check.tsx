@@ -667,6 +667,10 @@ export default function CheckPage() {
                   );
                 })}
               </ol>
+
+              <p className="ctl-small m-0 mt-6 text-center text-[var(--on-dark-2)]">
+                {t("check_progress_wait")}
+              </p>
             </div>
           </section>
         )}

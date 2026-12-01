@@ -188,6 +188,10 @@ export const T = {
     en: "Almost done",
     es: "Casi listo",
   },
+  check_progress_wait: {
+    en: "Keep this page open.",
+    es: "Deja esta página abierta.",
+  },
 
   /* ── FileDrop ── */
   filedrop_label: { en: "Lease file", es: "Archivo del contrato" },
@@ -207,30 +211,6 @@ export const T = {
     en: "Add your lease first.",
     es: "Sube tu contrato primero.",
   },
-
-  /* ── Agent Steps (plain words, self-check before score) ── */
-  step_ingest_label: { en: "Read file", es: "Leer archivo" },
-  step_ingest_desc: { en: "Pull out the text safely.", es: "Sacar el texto de forma segura." },
-  step_plan_label: { en: "Check state", es: "Ver estado" },
-  step_plan_desc: { en: "Make sure this is a lease and check the state.", es: "Confirmar el contrato y el estado." },
-  step_extract_label: { en: "Find parts", es: "Buscar partes" },
-  step_extract_desc: { en: "Pull key dates, fees, and rules with exact quotes.", es: "Sacar rentas, cargos y citas exactas." },
-  step_analyse_label: { en: "Match rules", es: "Comparar reglas" },
-  step_analyse_desc: { en: "Compare each part to your state's rules.", es: "Comparar con las reglas de tu estado." },
-  step_self_check_label: { en: "Double-check", es: "Revisar dos veces" },
-  step_self_check_desc: { en: "Check every quote and law in code.", es: "Confirmar cada cita y ley en código." },
-  step_score_label: { en: "Rank risk", es: "Medir riesgo" },
-  step_score_desc: { en: "Mark each item high, medium, or low.", es: "Marcar riesgo alto, medio o bajo." },
-  step_escalate_label: { en: "Flag for help", es: "Pedir ayuda" },
-  step_escalate_desc: { en: "Mark big issues for a lawyer or legal aid.", es: "Marcar temas graves para ayuda legal." },
-  step_output_label: { en: "Write report", es: "Crear reporte" },
-  step_output_desc: { en: "Put everything in plain words.", es: "Escribir todo en palabras claras." },
-  steps_summary_done: {
-    en: "All 8 steps checked.",
-    es: "Los 8 pasos están listos.",
-  },
-  steps_show_details: { en: "Show steps", es: "Ver pasos" },
-  steps_hide_details: { en: "Hide steps", es: "Ocultar pasos" },
 
   /* ── Severity & FlagCard ── */
   sev_high: {
