@@ -288,16 +288,26 @@ export default function StateDetailPage() {
               </Button>
             </div>
 
-            <div
+            <svg
               aria-hidden="true"
-              className={
-                isDark
-                  ? "pointer-events-none hidden shrink-0 select-none font-display text-[clamp(6rem,14vw,10.5rem)] font-semibold leading-none tracking-[-0.06em] text-[var(--on-dark)] opacity-20 sm:block"
-                  : "pointer-events-none hidden shrink-0 select-none font-display text-[clamp(6rem,14vw,10.5rem)] font-semibold leading-none tracking-[-0.06em] text-[var(--ink)] opacity-15 sm:block"
-              }
+              focusable="false"
+              viewBox="0 0 220 150"
+              className="pointer-events-none hidden h-[clamp(6.5rem,13vw,10rem)] w-auto shrink-0 select-none sm:block"
             >
-              {state.code}
-            </div>
+              <text
+                x="110"
+                y="120"
+                textAnchor="middle"
+                fontFamily="Fraunces, Georgia, serif"
+                fontSize="132"
+                fontWeight="600"
+                letterSpacing="-6"
+                fill={isDark ? "var(--on-dark)" : "var(--ink)"}
+                fillOpacity={isDark ? 0.2 : 0.15}
+              >
+                {state.code}
+              </text>
+            </svg>
           </div>
         </section>
 

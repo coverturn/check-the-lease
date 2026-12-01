@@ -321,6 +321,8 @@ export default function CheckPage() {
       {/* Top progress bar with ARIA progress semantics and selected state identity */}
       {step !== "progress" && (
         <div
+          role="region"
+          aria-label={progressText}
           data-surface="dark"
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] text-[var(--on-dark)]"
         >
@@ -493,7 +495,6 @@ export default function CheckPage() {
                     variant="primary"
                     size="lg"
                     onClick={goNextFromStep1}
-                    className={!stateCode ? "opacity-75" : undefined}
                   >
                     {t("check_next")}
                   </Button>
@@ -558,7 +559,6 @@ export default function CheckPage() {
                   variant="primary"
                   size="lg"
                   onClick={goNextFromStep2}
-                  className={!file ? "opacity-70" : undefined}
                 >
                   {t("check_next")}
                 </Button>
@@ -695,10 +695,13 @@ export default function CheckPage() {
         {step === "progress" && (
           <section
             data-surface="dark"
-            aria-label={t("check_progress_1")}
+            aria-labelledby="check-progress-heading"
             className="flex flex-1 items-center bg-[var(--navy)] py-16 text-[var(--on-dark)]"
           >
             <div className="ctl-container max-w-lg">
+              <h1 id="check-progress-heading" className="sr-only">
+                {t("check_progress_1")}
+              </h1>
               <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
                 {progressLabels[progressPhase]}
               </div>

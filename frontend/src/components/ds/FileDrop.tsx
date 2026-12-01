@@ -147,8 +147,7 @@ export function FileDrop({
           role="button"
           tabIndex={disabled ? -1 : 0}
           aria-disabled={disabled || undefined}
-          aria-label={t("filedrop_prompt")}
-          aria-describedby={[hintId, errorId].filter(Boolean).join(" ")}
+          aria-describedby={errorId}
           onClick={openPicker}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
