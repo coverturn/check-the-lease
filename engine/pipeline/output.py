@@ -39,6 +39,19 @@ _FALLBACK_EXPLANATION = {
     "en": "This clause may conflict with this state rule: {rule}",
     "es": "Esta cláusula puede entrar en conflicto con esta norma estatal: {rule}",
 }
+_UNCHECKED_RULE_NOTE = {
+    "en": "We have not yet checked this rule against the law.",
+    "es": "Aún no hemos comparado esta regla con la ley.",
+}
+
+
+def _verification_note(status: str | None, language: str) -> str | None:
+    """Plain note shown with a finding whose rule has not been checked."""
+    if status in ("unverified", "superseded"):
+        return _UNCHECKED_RULE_NOTE.get(language, _UNCHECKED_RULE_NOTE["en"])
+    return None
+
+
 _FALLBACK_SUMMARY = {
     "en": "{count} potential issue(s) were flagged in this document. See each one below.",
     "es": "Se señalaron {count} posible(s) problema(s) en este documento. Vea cada uno abajo.",
@@ -238,6 +251,8 @@ def build_output(
                 confidence=finding.confidence,
                 escalated=finding.escalated,
                 rule_id=finding.rule_id,
+                rule_verification=finding.rule_verification,
+                verification_note=_verification_note(finding.rule_verification, intake.language),
             )
         )
 

@@ -404,7 +404,8 @@ class TestStep5Score:
             value="$9,600",
             original_quote="Tenant shall deposit $9,600 as a security deposit.",
         )
-        rule = SAMPLE_PACK.rules_for("CA")[0]
+        # CA.006 is the current deposit rule and has been checked against the statute.
+        rule = next(r for r in SAMPLE_PACK.rules_for("CA") if r.id == "us-lease.CA.006")
         finding = Finding(
             clause=clause,
             retrieved_rules=[RetrievedRule(rule=rule, score=1.0)],

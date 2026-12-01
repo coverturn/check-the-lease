@@ -5,6 +5,11 @@ from __future__ import annotations
 from engine.packs.schema import Pack
 from engine.pipeline.models import Document, Finding, Plan
 
+UNCHECKED_RULE_REASON = (
+    "We have not yet checked this rule against the law. Consider having this clause "
+    "checked by a qualified professional."
+)
+
 
 def escalate_findings(
     findings: list[Finding],
@@ -31,6 +36,8 @@ def escalate_findings(
                 "This flag could not be double-checked automatically. Consider having "
                 "this clause checked by a qualified professional."
             )
+        if finding.rule_verification in ("unverified", "superseded"):
+            reasons.append(UNCHECKED_RULE_REASON)
         if finding.severity == "high":
             reasons.append(
                 "High-severity issue. Consider having a housing attorney or local legal aid "

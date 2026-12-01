@@ -51,6 +51,11 @@ def _rule_severity_score(
     return round(max(0.0, min(1.0, base)), 2)
 
 
+def _unchecked_rule_confidence_cap(pack: Pack) -> float:
+    """Highest confidence allowed for a finding built on an unchecked rule."""
+    return round(max(0.0, pack.config.scoring.confidence_high_min - 0.01), 2)
+
+
 def _label_confidence(score: float, pack: Pack) -> ConfidenceLabel:
     """Map a numeric confidence score to high/medium/low using pack thresholds."""
     thresholds = pack.config.scoring
@@ -105,6 +110,13 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
             raw_confidence += thresholds.verified_weight
 
         confidence = round(max(0.0, min(1.0, raw_confidence)), 2)
+        rule_verification: str | None = None
+        if matched_rule is not None:
+            rule_verification = matched_rule.verification.status
+            if not matched_rule.verification.is_checked:
+                # A finding can be no surer than the rule it rests on. A rule that
+                # has not been checked against the law can never score "high".
+                confidence = min(confidence, _unchecked_rule_confidence_cap(pack))
         confidence_label = _label_confidence(confidence, pack)
         severity_score = _rule_severity_score(
             matched_rule,
@@ -119,6 +131,7 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
                     "severity": severity,
                     "confidence": confidence,
                     "confidence_label": confidence_label,
+                    "rule_verification": rule_verification,
                 }
             )
         )

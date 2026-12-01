@@ -10,6 +10,7 @@
   - landlord
   retired: true
   superseded_by: us-lease.CA.006
+  template: false
 - id: us-lease.CA.002
   text: Landlord must give 24 hours' written notice before non-emergency entry.
   citation: Cal. Civ. Code § 1954
@@ -22,6 +23,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.003
   text: Deposit must be returned within 21 days of move-out with an itemised statement.
   citation: Cal. Civ. Code § 1950.5
@@ -34,6 +36,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.004
   text: Annual rent increases capped at 5% + local CPI (max 10%) in buildings 15+ years old.
   citation: AB 1482 (Tenant Protection Act)
@@ -45,6 +48,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.005
   text: To end a month-to-month tenancy, the landlord must give 30 days' notice if the tenant has lived
     there under 12 months; at 12 months or more, just cause is required.
@@ -60,6 +64,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.006
   text: Since July 2024, most landlords may charge no more than 1 month's rent as a deposit; small landlords
     (individuals owning up to two properties / four units) may charge up to 2 months.
@@ -73,6 +78,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.007
   text: A late fee must be a reasonable estimate of the landlord's actual damages; preset penalty fees
     may be unenforceable.
@@ -85,6 +91,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.008
   text: State law requires landlords to give tenants specific written disclosures (for example, the owner
     or manager's identity, how the security deposit is held, shared-utility arrangements, and known hazards).
@@ -103,6 +110,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: true
 - id: us-lease.CA.009
   text: A landlord cannot retaliate against a tenant (for example by raising rent, cutting services, or
     evicting) for complaining about conditions or exercising a legal right. Retaliation is presumed if
@@ -118,6 +126,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.010
   text: 'Eviction for unpaid rent: the tenant has 3 days (excluding weekends and court holidays) to pay
     or move.'
@@ -131,6 +140,7 @@
   - landlord
   retired: false
   superseded_by: null
+  template: false
 - id: us-lease.CA.011
   text: If the landlord fails to make major repairs, the tenant may withhold rent or repair and deduct
     the cost under state law.
@@ -146,3 +156,4 @@
   - landlord
   retired: false
   superseded_by: null
+  template: true

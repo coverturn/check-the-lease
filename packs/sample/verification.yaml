@@ -1,0 +1,59 @@
+# What has been checked against the law, rule by rule.
+#
+# Kept apart from rules/ so regenerating the rules cannot erase it.
+# A rule with no entry here is unverified. That is the default on purpose.
+# "verified" and "corrected" need a source_url and a quote that appears word
+# for word in the collected statute text (a test enforces this).
+#
+# Not yet checked in California, and why:
+#   CA.004  cites AB 1482; the statute text (Civ. Code 1947.12) is not collected yet.
+#   CA.007  rests on a court case, not a statute in the collection.
+#   CA.008  one sentence covering six sections; needs checking section by section.
+# CA.002 note: the statute requires reasonable written notice and presumes 24
+# hours is reasonable. The rule's wording is firmer than the statute's.
+
+rules:
+  us-lease.CA.001:
+    status: superseded
+  us-lease.CA.002:
+    checked_by: agent
+    checked_on: '2026-11-30'
+    quote: Twenty-four hours is presumed reasonable notice in the absence of evidence to the contrary.
+    source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#LAW_SECTION_TBL_24816.lob
+    status: verified
+  us-lease.CA.003:
+    checked_by: agent
+    checked_on: '2026-11-30'
+    quote: No later than 21 calendar days after the tenant has vacated the premises
+    source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#LAW_SECTION_TBL_24709.lob
+    status: verified
+  us-lease.CA.005:
+    checked_by: agent
+    checked_on: '2026-11-30'
+    quote: after a tenant has continuously and lawfully occupied a residential real property for 12 months, the owner of the residential real property shall not terminate a tenancy without just cause
+    source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#LAW_SECTION_TBL_24584.lob
+    status: verified
+  us-lease.CA.006:
+    checked_by: agent
+    checked_on: '2026-11-30'
+    quote: a landlord shall not demand or receive security, however denominated, in an amount or value in excess of an amount equal to one month’s rent
+    source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#LAW_SECTION_TBL_24709.lob
+    status: corrected
+  us-lease.CA.009:
+    checked_by: agent
+    checked_on: '2026-11-30'
+    quote: the lessor may not recover possession of a dwelling in any action or proceeding, cause the lessee to quit involuntarily, increase the rent, or decrease any services within 180 days
+    source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#LAW_SECTION_TBL_24580.lob
+    status: verified
+  us-lease.CA.010:
+    checked_by: agent
+    checked_on: '2026-11-30'
+    quote: after default in the payment of rent, pursuant to the lease or agreement under which the property is held, and three days’ notice, excluding Saturdays and Sundays and other judicial holidays
+    source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#LAW_SECTION_TBL_4680.lob
+    status: verified
+  us-lease.CA.011:
+    checked_by: agent
+    checked_on: '2026-11-30'
+    quote: the tenant may repair the same himself where the cost of such repairs does not require an expenditure more than one month’s rent of the premises and deduct the expenses of such repairs from the rent when due
+    source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#LAW_SECTION_TBL_33765.lob
+    status: verified

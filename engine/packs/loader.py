@@ -9,7 +9,14 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from engine.packs.schema import Pack, PackConfig, Program, Rule, StatuteDocument
+from engine.packs.schema import (
+    Pack,
+    PackConfig,
+    Program,
+    Rule,
+    RuleVerification,
+    StatuteDocument,
+)
 
 
 class PackLoadError(Exception):
@@ -191,6 +198,51 @@ def _load_statutes_dir(
     return statutes
 
 
+def _apply_verification_file(
+    path: Path, rules_by_code: dict[str, list[Rule]]
+) -> dict[str, list[Rule]]:
+    """Attach verification records from an optional ``verification.yaml``.
+
+    The file maps rule id to a verification record. It is kept apart from the
+    rule files so a regeneration of the rules can never wipe out the record of
+    what has been checked. A record for an unknown rule id is an error, so a
+    renamed rule cannot silently keep or lose its status.
+    """
+    if not path.is_file():
+        return rules_by_code
+    data = _read_yaml(path)
+    if not isinstance(data, dict) or not isinstance(data.get("rules", {}), dict):
+        raise PackLoadError(f"Expected a 'rules' mapping in {path}")
+    records: dict[str, Any] = data.get("rules", {})
+    known_ids = {rule.id for rules in rules_by_code.values() for rule in rules}
+    unknown = sorted(set(records) - known_ids)
+    if unknown:
+        raise PackLoadError(f"{path} has verification records for unknown rules: {unknown}")
+
+    updated: dict[str, list[Rule]] = {}
+    for code, rules in rules_by_code.items():
+        new_rules: list[Rule] = []
+        for rule in rules:
+            record = records.get(rule.id)
+            if record is None:
+                new_rules.append(rule)
+                continue
+            try:
+                verification = RuleVerification.model_validate(record)
+            except ValidationError as exc:
+                raise PackLoadError(
+                    f"Invalid verification record for '{rule.id}' in {path}: {exc}"
+                ) from exc
+            if verification.is_checked and not verification.source_url:
+                raise PackLoadError(
+                    f"Rule '{rule.id}' is marked {verification.status} in {path} "
+                    "without a source_url"
+                )
+            new_rules.append(rule.model_copy(update={"verification": verification}))
+        updated[code] = new_rules
+    return updated
+
+
 def load_pack(pack_path: Path | str | None = None) -> Pack:
     """Load and validate a pack from pack_path or the PACK_PATH environment variable."""
     raw_path = str(pack_path) if pack_path is not None else os.environ.get("PACK_PATH", "")
@@ -212,6 +264,7 @@ def load_pack(pack_path: Path | str | None = None) -> Pack:
         raise PackLoadError(f"Invalid pack.yaml at {manifest_path}: {exc}") from exc
 
     rules = _load_rules_dir(root / "rules", config)
+    rules = _apply_verification_file(root / "verification.yaml", rules)
     programs = _load_programs_dir(root / "programs", config)
     prompts = _load_prompts_dir(root / "prompts")
     statutes = _load_statutes_dir(root / "statutes", config)
