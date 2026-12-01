@@ -1,9 +1,17 @@
 {
   "CA": {
-    "checked": true,
     "date": {
       "en": "30 November 2026",
       "es": "30 de noviembre de 2026"
-    }
+    },
+    "checked_rules": [
+      "us-lease.CA.002",
+      "us-lease.CA.003",
+      "us-lease.CA.005",
+      "us-lease.CA.006",
+      "us-lease.CA.009",
+      "us-lease.CA.010",
+      "us-lease.CA.011"
+    ]
   }
 }

@@ -301,6 +301,12 @@ export const T = {
   state_legalaid_heading: { en: "Free legal help", es: "Ayuda legal gratis" },
   state_programs_heading: { en: "Housing help", es: "Ayuda de vivienda" },
   state_law_checked_prefix: { en: "Checked against the law", es: "Revisado contra la ley" },
+  state_law_checked_count: {
+    en: "{checked} of {total} rules checked against the law",
+    es: "{checked} de {total} reglas revisadas contra la ley",
+  },
+  state_rule_checked: { en: "Checked", es: "Revisada" },
+  state_rule_unchecked: { en: "Not yet checked", es: "Aún sin revisar" },
   state_law_unchecked: {
     en: "We have not yet checked these rules against the law.",
     es: "Todavía no hemos revisado estas reglas contra la ley.",

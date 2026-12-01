@@ -30,8 +30,21 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
   return (
     <Card padding="md" shadow="ink" className="flex flex-col justify-between gap-3">
       <div>
-        <div className="ctl-label mb-1.5 text-[var(--ink-2)]">
-          {String(index + 1).padStart(2, "0")}
+        <div className="mb-1.5 flex items-center justify-between gap-3">
+          <span className="ctl-label text-[var(--ink-2)]">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <span
+            data-testid="rule-check-status"
+            className={
+              rule.checked
+                ? "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-2 py-0.5 text-[var(--ink)]"
+                : "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink-2)] bg-transparent px-2 py-0.5 text-[var(--ink-2)]"
+            }
+          >
+            {rule.checked && <span aria-hidden="true">✓</span>}
+            {rule.checked ? t("state_rule_checked") : t("state_rule_unchecked")}
+          </span>
         </div>
         <p className="ctl-body m-0 text-[var(--ink)]">{displayRuleText}</p>
       </div>
@@ -207,7 +220,9 @@ export default function StateDetailPage() {
             </h2>
             <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">
               {state.lawCheck
-                ? `${t("state_law_checked_prefix")} · ${state.lawCheck.date[lang]}`
+                ? `${t("state_law_checked_count")
+                    .replace("{checked}", String(state.lawCheck.checkedCount))
+                    .replace("{total}", String(state.lawCheck.totalCount))} · ${state.lawCheck.date[lang]}`
                 : t("state_law_unchecked")}
             </p>
             {lang === "es" && !state.rights.every((r) => Boolean(r.plain)) && (

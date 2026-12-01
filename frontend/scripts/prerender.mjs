@@ -76,6 +76,8 @@ const rawRuleCount = Object.values(statePreviews.states).reduce(
 
 const states = Object.entries(statePreviews.states)
   .map(([code, entry]) => {
+    const verification = stateVerification[code];
+    const checkedIds = new Set(verification?.checked_rules ?? []);
     const rights = (entry.rights ?? [])
       .map((r, idx) => {
         const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
@@ -85,6 +87,7 @@ const states = Object.entries(statePreviews.states)
           text: r.text,
           plain: plainEntry && plainEntry.en ? plainEntry.en : null,
           citation: citationOverrides[id] ?? r.citation,
+          checked: checkedIds.has(id),
         };
       })
       .filter((r) => !omittedRuleIds.has(r.id));
@@ -96,7 +99,14 @@ const states = Object.entries(statePreviews.states)
       rights,
       programs: entry.programs ?? [],
       legalAid: resourcesHub.states[code]?.legal_aid ?? [],
-      lawCheck: stateVerification[code]?.checked ? stateVerification[code] : null,
+      lawCheck:
+        verification && rights.some((r) => r.checked)
+          ? {
+              date: verification.date,
+              checkedCount: rights.filter((r) => r.checked).length,
+              totalCount: rights.length,
+            }
+          : null,
     };
   })
   .sort((a, b) => a.name.localeCompare(b.name));
@@ -149,14 +159,14 @@ for (const state of states) {
         <h2>Main rules (${state.rights.length})</h2>
         <p>${
           state.lawCheck
-            ? `Checked against the law · ${escapeHtml(state.lawCheck.date.en)}`
+            ? `${state.lawCheck.checkedCount} of ${state.lawCheck.totalCount} rules checked against the law · ${escapeHtml(state.lawCheck.date.en)}`
             : "We have not yet checked these rules against the law."
         }</p>
         <ul>
           ${state.rights
             .map(
               (r) =>
-                `<li><p>${escapeHtml(r.plain ?? r.text)}</p>${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`,
+                `<li><p>${escapeHtml(r.plain ?? r.text)}</p><p>${r.checked ? "Checked" : "Not yet checked"}</p>${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`,
             )
             .join("\n          ")}
         </ul>

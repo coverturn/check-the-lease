@@ -9,12 +9,21 @@ export interface StateRule {
   text: string;
   plain?: { en: string; es: string };
   citation?: string;
+  /** True only when this rule has a supporting quote from the law on file. */
+  checked: boolean;
 }
 
+/** Present only for states where at least one rule has been checked. */
 export interface StateLawCheck {
-  checked: true;
   date: { en: string; es: string };
+  checkedCount: number;
+  totalCount: number;
 }
+
+type RawStateVerification = {
+  date: { en: string; es: string };
+  checked_rules: string[];
+};
 
 export interface StateProgram {
   name: string;
@@ -70,7 +79,7 @@ const REGION_BY_CODE: Record<string, StateRegion> = {
 
 type RawStateEntry = {
   name: string;
-  rights?: StateRule[];
+  rights?: { text: string; citation?: string }[];
   programs?: StateProgram[];
 };
 
@@ -80,7 +89,7 @@ const omittedRuleIds = new Set<string>(ruleCorrections.omit ?? []);
 const citationOverrides: Record<string, string> = ruleCorrections.citations ?? {};
 type RawPlainEntry = { en: string; es: string } | { unsimplified: true; reason: string };
 const plainRules = plainRulesData as Record<string, RawPlainEntry>;
-const stateVerification = stateVerificationData as Record<string, StateLawCheck>;
+const stateVerification = stateVerificationData as Record<string, RawStateVerification>;
 
 export const NATIONAL_LEGAL_AID: LegalAidOrg[] = resourcesHub.national;
 
@@ -91,6 +100,8 @@ const RAW_RULE_COUNT = Object.values(rawStates).reduce(
 
 const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
   .map(([code, entry]) => {
+    const verification = stateVerification[code];
+    const checkedIds = new Set<string>(verification?.checked_rules ?? []);
     const rights: StateRule[] = (entry.rights ?? [])
       .map((rule, idx) => {
         const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
@@ -101,6 +112,7 @@ const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
           text: rule.text,
           plain,
           citation: citationOverrides[id] ?? rule.citation,
+          checked: checkedIds.has(id),
         };
       })
       .filter((rule) => !omittedRuleIds.has(rule.id));
@@ -113,7 +125,14 @@ const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
       rights,
       programs: entry.programs ?? [],
       legalAid: legalAidByCode[code]?.legal_aid ?? [],
-      lawCheck: stateVerification[code]?.checked ? stateVerification[code] : null,
+      lawCheck:
+        verification && rights.some((rule) => rule.checked)
+          ? {
+              date: verification.date,
+              checkedCount: rights.filter((rule) => rule.checked).length,
+              totalCount: rights.length,
+            }
+          : null,
     };
   })
   .sort((a, b) => a.name.localeCompare(b.name));
