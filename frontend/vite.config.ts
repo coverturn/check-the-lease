@@ -3,8 +3,15 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
+const rawShowUnconfirmed =
+  process.env.SHOW_UNCONFIRMED ?? process.env.VITE_SHOW_UNCONFIRMED ?? "true";
+const showUnconfirmed = rawShowUnconfirmed !== "false" && rawShowUnconfirmed !== "0";
+
 export default defineConfig({
   base: "/",
+  define: {
+    __SHOW_UNCONFIRMED__: JSON.stringify(showUnconfirmed),
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

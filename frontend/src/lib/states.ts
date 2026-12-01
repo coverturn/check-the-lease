@@ -4,19 +4,25 @@ import ruleCorrections from "@/data/rule-corrections.json";
 import plainRulesData from "@/data/plain-rules.json";
 import stateVerificationData from "@/data/state-verification.json";
 import { getSpanishStateName, matchesStateQuery } from "@/lib/state-names";
+import {
+  filterVisibleRules,
+  formatRuleDate,
+  getLatestLastChecked,
+  isShowUnconfirmedEnabled,
+  normalizeAuditedFile,
+  type AuditedRuleInput,
+  type AuditedStateRulesFile,
+  type LoadedStateRule,
+  type RuleQuote,
+  type RuleStatus,
+} from "@/lib/rule-loader";
 
 export { matchesStateQuery };
+export type { RuleQuote, RuleStatus };
 
-export interface StateRule {
-  id?: string;
-  text: string;
-  plain?: { en: string; es: string };
-  citation?: string;
-  /** True only when this rule has a supporting quote from the law on file. */
-  checked: boolean;
-}
+export type StateRule = LoadedStateRule;
 
-/** Present only for states where at least one rule has been checked. */
+/** Present only for states where at least one rule has been confirmed. */
 export interface StateLawCheck {
   date: { en: string; es: string };
   checkedCount: number;
@@ -47,7 +53,14 @@ export interface StateGuideData {
   name: string;
   isTerritory: boolean;
   region: StateRegion;
+  /** Visible rules after applying SHOW_UNCONFIRMED build flag */
   rights: StateRule[];
+  /** All loaded rules before SHOW_UNCONFIRMED filtering */
+  allRights: StateRule[];
+  /** True when this place's rules came from a per-place audited JSON file */
+  hasAuditedFile: boolean;
+  /** Latest confirmed last_checked date (ISO or formatted) */
+  lastChecked: string | null;
   programs: StateProgram[];
   legalAid: LegalAidOrg[];
   lawCheck: StateLawCheck | null;
@@ -94,6 +107,33 @@ type RawPlainEntry = { en: string; es: string } | { unsimplified: true; reason: 
 const plainRules = plainRulesData as Record<string, RawPlainEntry>;
 const stateVerification = stateVerificationData as Record<string, RawStateVerification>;
 
+/** Auto-discovered per-place audited rule files dropped into frontend/src/data/rules/<CODE>.json */
+const discoveredAuditedModules = import.meta.glob<AuditedStateRulesFile | AuditedRuleInput[]>(
+  "../data/rules/*.json",
+  { eager: true, import: "default" },
+);
+
+const DISCOVERED_AUDITED_BY_CODE: Record<string, AuditedStateRulesFile | AuditedRuleInput[]> = {};
+for (const [filePath, payload] of Object.entries(discoveredAuditedModules)) {
+  const match = filePath.match(/\/([A-Za-z]{2})\.json$/);
+  if (match && payload) {
+    DISCOVERED_AUDITED_BY_CODE[match[1].toUpperCase()] = payload;
+  }
+}
+
+let testAuditedFilesOverride: Record<string, AuditedStateRulesFile | AuditedRuleInput[]> | null = null;
+let cachedKey = "";
+let cachedList: StateGuideData[] = [];
+let cachedMap: Record<string, StateGuideData> = {};
+
+/** Test-only hook to inject fake sample per-place audited JSON files without touching real data. */
+export function _setAuditedRuleFilesForTest(
+  files: Record<string, AuditedStateRulesFile | AuditedRuleInput[]> | null,
+): void {
+  testAuditedFilesOverride = files;
+  cachedKey = "";
+}
+
 export const NATIONAL_LEGAL_AID: LegalAidOrg[] = resourcesHub.national;
 
 const RAW_RULE_COUNT = Object.values(rawStates).reduce(
@@ -101,58 +141,108 @@ const RAW_RULE_COUNT = Object.values(rawStates).reduce(
   0,
 );
 
-const STATE_LIST: StateGuideData[] = Object.entries(rawStates)
-  .map(([code, entry]) => {
-    const verification = stateVerification[code];
-    const checkedIds = new Set<string>(verification?.checked_rules ?? []);
-    const rights: StateRule[] = (entry.rights ?? [])
-      .map((rule, idx) => {
-        const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
-        const rawPlain = plainRules[id];
-        const plain = rawPlain && "en" in rawPlain ? { en: rawPlain.en, es: rawPlain.es } : undefined;
-        return {
-          id,
-          text: rule.text,
-          plain,
-          citation: citationOverrides[id] ?? rule.citation,
-          checked: checkedIds.has(id),
-        };
-      })
-      .filter((rule) => !omittedRuleIds.has(rule.id));
+function buildStateList(showUnconfirmed: boolean): StateGuideData[] {
+  const auditedByCode = testAuditedFilesOverride ?? DISCOVERED_AUDITED_BY_CODE;
 
-    return {
-      code,
-      name: entry.name,
-      isTerritory: TERRITORY_CODES.has(code),
-      region: REGION_BY_CODE[code] ?? "Territories",
-      rights,
-      programs: entry.programs ?? [],
-      legalAid: legalAidByCode[code]?.legal_aid ?? [],
-      lawCheck:
-        verification && rights.some((rule) => rule.checked)
-          ? {
-              date: verification.date,
-              checkedCount: rights.filter((rule) => rule.checked).length,
-              totalCount: rights.length,
-            }
-          : null,
-    };
-  })
-  .sort((a, b) => a.name.localeCompare(b.name));
+  return Object.entries(rawStates)
+    .map(([code, entry]) => {
+      const auditedPayload = auditedByCode[code];
+      let allRights: StateRule[];
+      let hasAuditedFile = false;
+      let latestDateRaw: string | null = null;
+      let legacyDate: { en: string; es: string } | null = null;
 
-const STATE_MAP: Record<string, StateGuideData> = Object.fromEntries(
-  STATE_LIST.map((s) => [s.code, s]),
-);
+      if (auditedPayload) {
+        hasAuditedFile = true;
+        const normalized = normalizeAuditedFile(auditedPayload);
+        allRights = normalized.rules;
+        latestDateRaw = getLatestLastChecked(allRights, normalized.lastChecked);
+      } else {
+        const verification = stateVerification[code];
+        const checkedIds = new Set<string>(verification?.checked_rules ?? []);
+        legacyDate = verification?.date ?? null;
+        allRights = (entry.rights ?? [])
+          .map((rule, idx) => {
+            const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
+            const rawPlain = plainRules[id];
+            const plain = rawPlain && "en" in rawPlain ? { en: rawPlain.en, es: rawPlain.es } : undefined;
+            const isChecked = checkedIds.has(id);
+            const status: RuleStatus = isChecked ? "confirmed" : "not_confirmed";
+            return {
+              id,
+              text: rule.text,
+              full: rule.text,
+              plain,
+              citation: citationOverrides[id] ?? rule.citation,
+              lastChecked: isChecked ? verification?.date.en : undefined,
+              status,
+              checked: isChecked,
+              fromAuditedFile: false,
+            };
+          })
+          .filter((rule) => !omittedRuleIds.has(rule.id!));
+        latestDateRaw = allRights.some((r) => r.checked) ? verification?.date.en ?? null : null;
+      }
+
+      const visibleRights = filterVisibleRules(allRights, showUnconfirmed);
+      const confirmedCount = allRights.filter((r) => r.status === "confirmed").length;
+      const nonRetiredCount = allRights.filter((r) => r.status !== "retired").length;
+
+      const dateObj: { en: string; es: string } | null =
+        legacyDate && !hasAuditedFile
+          ? legacyDate
+          : latestDateRaw
+            ? {
+                en: formatRuleDate(latestDateRaw, "en") ?? latestDateRaw,
+                es: formatRuleDate(latestDateRaw, "es") ?? latestDateRaw,
+              }
+            : null;
+
+      return {
+        code,
+        name: entry.name,
+        isTerritory: TERRITORY_CODES.has(code),
+        region: REGION_BY_CODE[code] ?? "Territories",
+        rights: visibleRights,
+        allRights,
+        hasAuditedFile,
+        lastChecked: latestDateRaw,
+        programs: entry.programs ?? [],
+        legalAid: legalAidByCode[code]?.legal_aid ?? [],
+        lawCheck:
+          confirmedCount > 0 && dateObj
+            ? {
+                date: dateObj,
+                checkedCount: confirmedCount,
+                totalCount: showUnconfirmed ? nonRetiredCount : confirmedCount,
+              }
+            : null,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function ensureCache(): { list: StateGuideData[]; map: Record<string, StateGuideData> } {
+  const showUnconfirmed = isShowUnconfirmedEnabled();
+  const key = `${showUnconfirmed ? "1" : "0"}:${testAuditedFilesOverride ? "test" : "prod"}`;
+  if (cachedKey !== key || cachedList.length === 0) {
+    cachedList = buildStateList(showUnconfirmed);
+    cachedMap = Object.fromEntries(cachedList.map((s) => [s.code, s]));
+    cachedKey = key;
+  }
+  return { list: cachedList, map: cachedMap };
+}
 
 export function getAllStates(): StateGuideData[] {
-  return STATE_LIST;
+  return ensureCache().list;
 }
 
 export function getStateByCode(input?: string | null): StateGuideData | null {
   if (!input) return null;
+  const { list, map } = ensureCache();
   const upper = input.trim().toUpperCase();
-  if (STATE_MAP[upper]) return STATE_MAP[upper];
-  const byName = STATE_LIST.find((s) => s.name.toLowerCase() === input.trim().toLowerCase());
+  if (map[upper]) return map[upper];
+  const byName = list.find((s) => s.name.toLowerCase() === input.trim().toLowerCase());
   return byName ?? null;
 }
 
@@ -174,7 +264,12 @@ export function findRuleById(ruleId?: string | null): StateRule | null {
   if (!ruleId) return null;
   const code = ruleId.split(".")[1];
   const state = getStateByCode(code);
-  return state?.rights.find((r) => r.id === ruleId) ?? null;
+  if (!state) return null;
+  return (
+    state.rights.find((r) => r.id === ruleId) ??
+    state.allRights.find((r) => r.id === ruleId) ??
+    null
+  );
 }
 
 export function findRuleByCitation(stateCode: string, citation?: string): StateRule | null {
@@ -192,7 +287,7 @@ export function findRuleByCitation(stateCode: string, citation?: string): StateR
 }
 
 export const STATE_TOTALS = {
-  jurisdictions: STATE_LIST.length,
+  jurisdictions: Object.keys(rawStates).length,
   rules: RAW_RULE_COUNT,
-  programs: STATE_LIST.reduce((sum, s) => sum + s.programs.length, 0),
+  programs: Object.values(rawStates).reduce((sum, s) => sum + (s.programs?.length ?? 0), 0),
 };

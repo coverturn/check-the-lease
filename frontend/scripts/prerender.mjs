@@ -9,6 +9,8 @@ const distDir = path.join(frontendDir, "dist", "public");
 
 const SITE_ORIGIN = "https://checkthelease.com";
 const isPreviewNoIndex = process.env.PREVIEW_NOINDEX === "1";
+const rawShowUnconfirmed = process.env.SHOW_UNCONFIRMED ?? process.env.VITE_SHOW_UNCONFIRMED ?? "true";
+const showUnconfirmed = rawShowUnconfirmed !== "false" && rawShowUnconfirmed !== "0";
 
 function escapeHtml(str) {
   return String(str)
@@ -74,23 +76,83 @@ const rawRuleCount = Object.values(statePreviews.states).reduce(
   0,
 );
 
+const auditedRulesDir = path.join(frontendDir, "src", "data", "rules");
+const auditedByCode = {};
+if (fs.existsSync(auditedRulesDir)) {
+  for (const file of fs.readdirSync(auditedRulesDir)) {
+    const match = file.match(/^([A-Za-z]{2})\.json$/);
+    if (!match) continue;
+    auditedByCode[match[1].toUpperCase()] = JSON.parse(
+      fs.readFileSync(path.join(auditedRulesDir, file), "utf8"),
+    );
+  }
+}
+
+function normalizeStatus(raw) {
+  const cleaned = String(raw ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (cleaned === "confirmed" || cleaned === "verified" || cleaned === "corrected") return "confirmed";
+  if (cleaned === "retired" || cleaned === "superseded" || cleaned === "omitted") return "retired";
+  return "not_confirmed";
+}
+
+function firstSentence(text) {
+  const trimmed = String(text ?? "").trim().replace(/\s+/g, " ");
+  const idx = trimmed.search(/[.!?](?:\s|$)/);
+  return idx >= 0 ? trimmed.slice(0, idx + 1) : trimmed;
+}
+
 const states = Object.entries(statePreviews.states)
   .map(([code, entry]) => {
-    const verification = stateVerification[code];
-    const checkedIds = new Set(verification?.checked_rules ?? []);
-    const rights = (entry.rights ?? [])
-      .map((r, idx) => {
-        const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
-        const plainEntry = plainRules[id];
+    const audited = auditedByCode[code];
+    let allRights;
+    let dateEn = null;
+
+    if (audited) {
+      const rawList = Array.isArray(audited) ? audited : audited.rules ?? [];
+      allRights = rawList.map((r) => {
+        const status = normalizeStatus(r.status);
+        const plainEn =
+          typeof r.plain === "string"
+            ? r.plain
+            : r.plain && typeof r.plain.en === "string"
+              ? r.plain.en
+              : null;
         return {
-          id,
-          text: r.text,
-          plain: plainEntry && plainEntry.en ? plainEntry.en : null,
-          citation: citationOverrides[id] ?? r.citation,
-          checked: checkedIds.has(id),
+          id: r.id,
+          text: r.full,
+          plain: plainEn || firstSentence(r.full),
+          citation: r.citation,
+          status,
+          checked: status === "confirmed",
+          lastChecked: r.last_checked ?? (!Array.isArray(audited) ? audited.last_checked : null),
         };
-      })
-      .filter((r) => !omittedRuleIds.has(r.id));
+      });
+      const confirmedDates = allRights.filter((r) => r.checked && r.lastChecked).map((r) => r.lastChecked).sort();
+      dateEn = confirmedDates[confirmedDates.length - 1] ?? (!Array.isArray(audited) ? audited.last_checked : null);
+    } else {
+      const verification = stateVerification[code];
+      const checkedIds = new Set(verification?.checked_rules ?? []);
+      allRights = (entry.rights ?? [])
+        .map((r, idx) => {
+          const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
+          const plainEntry = plainRules[id];
+          const checked = checkedIds.has(id);
+          return {
+            id,
+            text: r.text,
+            plain: plainEntry && plainEntry.en ? plainEntry.en : null,
+            citation: citationOverrides[id] ?? r.citation,
+            status: checked ? "confirmed" : "not_confirmed",
+            checked,
+          };
+        })
+        .filter((r) => !omittedRuleIds.has(r.id));
+      dateEn = verification && allRights.some((r) => r.checked) ? verification.date.en : null;
+    }
+
+    const rights = showUnconfirmed ? allRights : allRights.filter((r) => r.status === "confirmed");
+    const confirmedCount = allRights.filter((r) => r.status === "confirmed").length;
+    const nonRetiredCount = allRights.filter((r) => r.status !== "retired").length;
 
     return {
       code,
@@ -100,11 +162,11 @@ const states = Object.entries(statePreviews.states)
       programs: entry.programs ?? [],
       legalAid: resourcesHub.states[code]?.legal_aid ?? [],
       lawCheck:
-        verification && rights.some((r) => r.checked)
+        confirmedCount > 0 && dateEn
           ? {
-              date: verification.date,
-              checkedCount: rights.filter((r) => r.checked).length,
-              totalCount: rights.length,
+              date: { en: dateEn },
+              checkedCount: confirmedCount,
+              totalCount: showUnconfirmed ? nonRetiredCount : confirmedCount,
             }
           : null,
     };
