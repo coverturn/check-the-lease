@@ -30,6 +30,8 @@ GROQ_MODEL_PRICING_PER_MILLION: dict[str, tuple[float, float]] = {
 
 DEFAULT_MAX_RATE_LIMIT_RETRIES = 4
 DEFAULT_MAX_RATE_LIMIT_WAIT_SECONDS = 30.0
+DEFAULT_MAX_PROVIDER_RETRIES = 1
+DEFAULT_PROVIDER_RETRY_BACKOFF_SECONDS = 2.0
 
 _RETRY_MINUTES_SECONDS = re.compile(
     r"try again in\s+(?:(\d+(?:\.\d+)?)m)?(\d+(?:\.\d+)?)(ms|s)", re.IGNORECASE
@@ -112,6 +114,8 @@ class GroqLLM(LLMClient):
         client: httpx.Client | None = None,
         max_rate_limit_retries: int = DEFAULT_MAX_RATE_LIMIT_RETRIES,
         max_rate_limit_wait_seconds: float = DEFAULT_MAX_RATE_LIMIT_WAIT_SECONDS,
+        max_provider_retries: int = DEFAULT_MAX_PROVIDER_RETRIES,
+        provider_retry_backoff_seconds: float = DEFAULT_PROVIDER_RETRY_BACKOFF_SECONDS,
         sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         resolved_key = api_key if api_key is not None else os.environ.get("GROQ_API_KEY", "")
@@ -124,6 +128,8 @@ class GroqLLM(LLMClient):
         self._client = client if client is not None else httpx.Client(timeout=timeout)
         self._max_rate_limit_retries = max_rate_limit_retries
         self._max_rate_limit_wait_seconds = max_rate_limit_wait_seconds
+        self._max_provider_retries = max(0, max_provider_retries)
+        self._provider_retry_backoff_seconds = max(0.0, provider_retry_backoff_seconds)
         self._sleep = sleep_fn
 
     def close(self) -> None:
@@ -169,27 +175,44 @@ class GroqLLM(LLMClient):
 
         started = time.perf_counter()
         total_waited = 0.0
+        rate_limit_attempts = 0
+        provider_attempts = 0
         response: httpx.Response | None = None
 
-        for attempt in range(self._max_rate_limit_retries + 1):
+        while True:
             try:
                 response = self._post_once(headers, payload)
             except httpx.HTTPError as exc:
+                if provider_attempts < self._max_provider_retries:
+                    provider_attempts += 1
+                    wait = self._provider_retry_backoff_seconds * provider_attempts
+                    if wait > 0:
+                        self._sleep(wait)
+                    continue
                 raise LLMProviderError("Model provider request failed", detail=str(exc)) from exc
 
-            if response.status_code != 429:
-                break
+            if response.status_code == 429:
+                wait_seconds = max(0.25, parse_retry_after_seconds(response, rate_limit_attempts))
+                if (
+                    rate_limit_attempts >= self._max_rate_limit_retries
+                    or total_waited + wait_seconds > self._max_rate_limit_wait_seconds
+                ):
+                    raise LLMRateLimitError(
+                        "Model provider is busy right now. Please try again in about a minute."
+                    )
+                self._sleep(wait_seconds)
+                total_waited += wait_seconds
+                rate_limit_attempts += 1
+                continue
 
-            wait_seconds = max(0.25, parse_retry_after_seconds(response, attempt))
-            if (
-                attempt >= self._max_rate_limit_retries
-                or total_waited + wait_seconds > self._max_rate_limit_wait_seconds
-            ):
-                raise LLMRateLimitError(
-                    "Model provider is busy right now. Please try again in about a minute."
-                )
-            self._sleep(wait_seconds)
-            total_waited += wait_seconds
+            if response.status_code >= 500 and provider_attempts < self._max_provider_retries:
+                provider_attempts += 1
+                wait = self._provider_retry_backoff_seconds * provider_attempts
+                if wait > 0:
+                    self._sleep(wait)
+                continue
+
+            break
 
         assert response is not None
         duration_ms = (time.perf_counter() - started) * 1000.0

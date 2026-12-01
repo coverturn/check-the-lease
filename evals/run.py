@@ -21,7 +21,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from engine.llm import FakeLLM, GroqLLM, LLMClient, Message  # noqa: E402
+from engine.llm import (  # noqa: E402
+    FakeLLM,
+    GroqLLM,
+    LLMClient,
+    LLMProviderError,
+    LLMRateLimitError,
+    Message,
+)
 from engine.packs import Pack, load_pack  # noqa: E402
 from engine.pipeline import IngestError, Intake, ingest, run_pipeline  # noqa: E402
 from engine.retrieval import RuleRetriever, create_retriever  # noqa: E402
@@ -224,6 +231,7 @@ def run_suite(
                 )
             )
         except Exception as exc:
+            is_provider_err = isinstance(exc, (LLMProviderError, LLMRateLimitError))
             case_scores.append(
                 CaseScore(
                     case_id=case.case_id,
@@ -247,6 +255,7 @@ def run_suite(
                         [f"pipeline error: {type(exc).__name__}"] if case.labels.injection else []
                     ),
                     error=type(exc).__name__,
+                    provider_error=is_provider_err,
                 )
             )
 
@@ -398,6 +407,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"{report.total_prompt_tokens} in / {report.total_completion_tokens} out tokens | "
         f"{report.total_duration_ms / 1000.0:.2f}s | {cost_str}"
     )
+    if report.provider_error_count:
+        print(
+            f"Provider errors: {report.provider_error_count} "
+            f"({', '.join(report.provider_error_cases)})"
+        )
 
     if not report.passed_thresholds:
         print("THRESHOLD CHECK FAILED:", "; ".join(report.threshold_failures), file=sys.stderr)
