@@ -3,6 +3,7 @@ import { useLanguage, type Lang } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { askQuestion, ApiError, getApiMode, type AskResponse } from "@/lib/api";
 import { getStateByCode, type StateRule } from "@/lib/states";
+import { getRuleShortDisplay } from "@/lib/rule-loader";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { CitationChip } from "./CitationChip";
@@ -142,10 +143,12 @@ export function AskPanel({
     setError(null);
     setIsBusy(false);
     setLoading(false);
-    const plainAnswer = rule.plain ? rule.plain[lang] : rule.text;
+    const shortDisplay = getRuleShortDisplay(rule, lang);
     setResponse({
-      answer: plainAnswer,
-      citations: rule.citation ? [{ citation: rule.citation, ruleText: rule.text }] : [],
+      answer: shortDisplay.text,
+      citations: rule.citation
+        ? [{ citation: rule.citation, ruleText: rule.full || rule.text }]
+        : [],
       grounded: true,
       unconfirmed: !rule.checked,
     });

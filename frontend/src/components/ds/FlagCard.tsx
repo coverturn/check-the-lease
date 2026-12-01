@@ -4,7 +4,9 @@ import { useT } from "@/lib/translations";
 import type { Confidence, Severity, VerificationStatus } from "@/lib/api";
 import { QuoteBlock } from "./QuoteBlock";
 import { CitationChip } from "./CitationChip";
-import { findRuleById } from "@/lib/states";
+import { RuleLawDetails } from "./RuleLawDetails";
+import { findRuleById, type StateRule } from "@/lib/states";
+import { getRuleShortDisplay } from "@/lib/rule-loader";
 import { cn } from "@/lib/utils";
 
 export interface FlagCardProps {
@@ -12,13 +14,15 @@ export interface FlagCardProps {
   title: string;
   whatThisMeans?: string;
   whatYouCanDo?: string;
-  explanation: string;
+  explanation?: string;
   quote?: string;
   quoteLang?: string;
   matchedPhrase?: string;
   citation?: string;
   /** The rule this flag rests on. Used to show that rule's own text, not another rule that shares the statute. */
   ruleId?: string;
+  /** Optional explicit rule object (useful in tests or when passed directly from an audited rule). */
+  rule?: StateRule;
   stateCode?: string;
   confidence?: Confidence;
   verificationStatus?: VerificationStatus;
@@ -95,6 +99,7 @@ export function FlagCard({
   matchedPhrase,
   citation,
   ruleId,
+  rule: explicitRule,
   stateCode,
   confidence,
   verificationStatus,
@@ -108,7 +113,19 @@ export function FlagCard({
   const meta = SEVERITY_META[severity];
 
   const [detailsOpen, setDetailsOpen] = useState(defaultOpen);
+  const [lawOpen, setLawOpen] = useState(false);
   const [sureOpen, setSureOpen] = useState(false);
+
+  const matchedRule = explicitRule ?? findRuleById(ruleId);
+  const resolvedCitation = citation ?? matchedRule?.citation;
+  const shortRuleDisplay = matchedRule ? getRuleShortDisplay(matchedRule, lang) : null;
+  const shortRuleText = explanation || shortRuleDisplay?.text || "";
+  const hasFullLawDetails = Boolean(
+    matchedRule &&
+      (matchedRule.full ||
+        (matchedRule.quotes && matchedRule.quotes.length > 0) ||
+        matchedRule.sourceUrl),
+  );
 
   // Day-12 rule: an unconfirmed rule must never show Match: Exact.
   const effectiveConfidence: Confidence | undefined =
@@ -133,7 +150,7 @@ export function FlagCard({
           : null;
 
   const isHigh = severity === "high";
-  const hasDetails = Boolean(quote || citation || explanation);
+  const hasDetails = Boolean(quote || resolvedCitation || shortRuleText || hasFullLawDetails);
 
   return (
     <article
@@ -279,18 +296,47 @@ export function FlagCard({
                   <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] p-4">
                     <div>
                       <div className="ctl-label mb-1.5 text-[var(--ink-2)]">{t("flag_law_heading")}</div>
-                      <p className="ctl-body m-0 text-[var(--ink)]">{explanation}</p>
+                      <p
+                        lang={!explanation && shortRuleDisplay?.isEnglishFallback ? "en" : undefined}
+                        className="ctl-body m-0 text-[var(--ink)]"
+                      >
+                        {shortRuleText}
+                      </p>
                     </div>
 
-                    {citation && (
+                    {resolvedCitation ? (
                       <div className="pt-1">
                         <CitationChip
-                          citation={citation}
+                          citation={resolvedCitation}
                           stateCode={stateCode}
-                          ruleText={findRuleById(ruleId)?.text}
+                          ruleText={matchedRule?.full ?? matchedRule?.text}
+                          quotes={matchedRule?.quotes}
+                          sourceUrl={matchedRule?.sourceUrl}
+                          lastChecked={matchedRule?.lastChecked}
                         />
                       </div>
-                    )}
+                    ) : hasFullLawDetails && matchedRule ? (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setLawOpen((v) => !v)}
+                          aria-expanded={lawOpen}
+                          className="min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4 cursor-pointer"
+                        >
+                          <span>{lawOpen ? t("citation_hide_rule") : t("citation_view_rule")}</span>
+                        </button>
+                        {lawOpen && (
+                          <RuleLawDetails
+                            fullRule={matchedRule.full}
+                            citation={matchedRule.citation}
+                            quotes={matchedRule.quotes}
+                            sourceUrl={matchedRule.sourceUrl}
+                            lastChecked={matchedRule.lastChecked}
+                            className="mt-2"
+                          />
+                        )}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 

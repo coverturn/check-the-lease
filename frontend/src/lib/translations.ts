@@ -285,6 +285,10 @@ export const T = {
   },
   citation_view_rule: { en: "See the law", es: "Ver la ley" },
   citation_hide_rule: { en: "Hide the law", es: "Ocultar la ley" },
+  rule_full_heading: { en: "Full rule", es: "Regla completa" },
+  rule_quotes_heading: { en: "The law's own words", es: "Palabras exactas de la ley" },
+  rule_official_link: { en: "Read the official page", es: "Leer la página oficial" },
+  rule_last_checked: { en: "Last checked", es: "Última revisión" },
 
   /* ── Results Page ── */
   results_eyebrow: { en: "Your report", es: "Tu reporte" },
@@ -496,6 +500,22 @@ export const T = {
   state_rule_unchecked: {
     en: "Not confirmed yet",
     es: "Sin confirmar",
+  },
+  state_rule_retired: {
+    en: "Retired",
+    es: "Retirada",
+  },
+  state_confirmed_only_count: {
+    en: "{count} rules confirmed",
+    es: "{count} reglas confirmadas",
+  },
+  state_confirmed_only_one: {
+    en: "1 rule confirmed",
+    es: "1 regla confirmada",
+  },
+  state_confirmed_none: {
+    en: "No confirmed rules yet for this place.",
+    es: "Todavía no hay reglas confirmadas para este lugar.",
   },
   state_law_unchecked: {
     en: "We have not matched these rules to the law yet. Get free legal help before you act.",

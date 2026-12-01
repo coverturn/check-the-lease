@@ -10,10 +10,16 @@ import {
   Nav,
   Notice,
 } from "@/components/ds";
+import { RuleLawDetails } from "@/components/ds/RuleLawDetails";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import { getStateByCode, getStateDisplayName, type StateRule } from "@/lib/states";
+import {
+  formatRuleDate,
+  getRuleShortDisplay,
+  isShowUnconfirmedEnabled,
+} from "@/lib/rule-loader";
 import { getStateColorTheme } from "@/lib/state-colors";
 import { track } from "@/lib/analytics";
 
@@ -26,10 +32,35 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
   const t = useT(lang);
   const [lawOpen, setLawOpen] = useState(false);
 
-  const citationText = rule.citation ?? "";
-  const formattedLaw = citationText.includes("§") ? citationText : citationText ? `§ ${citationText}` : "";
-  const hasPlain = Boolean(rule.plain);
-  const displayRuleText = rule.plain ? rule.plain[lang] : rule.text;
+  const shortDisplay = getRuleShortDisplay(rule, lang);
+  const hasLawPanel = Boolean(
+    rule.citation ||
+      rule.full ||
+      (rule.quotes && rule.quotes.length > 0) ||
+      rule.sourceUrl,
+  );
+
+  const statusBadge =
+    rule.status === "confirmed"
+      ? {
+          label: t("state_rule_checked"),
+          showTick: true,
+          classes:
+            "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-2 py-0.5 text-[var(--ink)]",
+        }
+      : rule.status === "retired"
+        ? {
+            label: t("state_rule_retired"),
+            showTick: false,
+            classes:
+              "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-2 py-0.5 text-[var(--burgundy)]",
+          }
+        : {
+            label: t("state_rule_unchecked"),
+            showTick: false,
+            classes:
+              "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink-2)] bg-transparent px-2 py-0.5 text-[var(--ink-2)]",
+          };
 
   return (
     <Card padding="md" shadow="none" className="flex flex-col justify-between gap-3">
@@ -38,22 +69,20 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
           <span className="ctl-label text-[var(--ink-2)]">
             {String(index + 1).padStart(2, "0")}
           </span>
-          <span
-            data-testid="rule-check-status"
-            className={
-              rule.checked
-                ? "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-2 py-0.5 text-[var(--ink)]"
-                : "ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink-2)] bg-transparent px-2 py-0.5 text-[var(--ink-2)]"
-            }
-          >
-            {rule.checked && <span aria-hidden="true">✓</span>}
-            {rule.checked ? t("state_rule_checked") : t("state_rule_unchecked")}
+          <span data-testid="rule-check-status" className={statusBadge.classes}>
+            {statusBadge.showTick && <span aria-hidden="true">✓</span>}
+            {statusBadge.label}
           </span>
         </div>
-        <p className="ctl-body m-0 text-[var(--ink)]">{displayRuleText}</p>
+        <p
+          lang={shortDisplay.isEnglishFallback ? "en" : undefined}
+          className="ctl-body m-0 text-[var(--ink)]"
+        >
+          {shortDisplay.text}
+        </p>
       </div>
 
-      {(formattedLaw || hasPlain) && (
+      {hasLawPanel && (
         <div>
           <button
             type="button"
@@ -65,18 +94,14 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
           </button>
 
           {lawOpen && (
-            <div className="mt-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 text-[var(--ink)]">
-              {formattedLaw && (
-                <div className="font-mono text-[length:var(--text-label)] font-semibold text-[var(--ink)]">
-                  {formattedLaw}
-                </div>
-              )}
-              {hasPlain && (
-                <p lang={lang === "es" ? "en" : undefined} className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">
-                  {rule.text}
-                </p>
-              )}
-            </div>
+            <RuleLawDetails
+              fullRule={rule.full}
+              citation={rule.citation}
+              quotes={rule.quotes}
+              sourceUrl={rule.sourceUrl}
+              lastChecked={rule.lastChecked}
+              className="mt-2"
+            />
           )}
         </div>
       )}
@@ -143,8 +168,12 @@ export default function StateDetailPage() {
 
   const theme = getStateColorTheme(state.code);
   const isDark = theme.surface === "dark";
+  const showUnconfirmed = isShowUnconfirmedEnabled();
   const visibleRules = showAllRules ? state.rights : state.rights.slice(0, 5);
   const hasMoreRules = state.rights.length > 5;
+  const formattedLastChecked = state.lawCheck
+    ? state.lawCheck.date[lang]
+    : formatRuleDate(state.lastChecked, lang);
 
   const checkLabel =
     lang === "es"
@@ -246,7 +275,39 @@ export default function StateDetailPage() {
             <h2 id="rules-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
               {t("state_rules_heading")} ({state.rights.length})
             </h2>
-            {state.lawCheck ? (
+            {!showUnconfirmed ? (
+              state.rights.length > 0 ? (
+                <div className="mb-6 flex flex-col items-start gap-1.5">
+                  <p
+                    data-testid="law-check-status"
+                    className="ctl-small m-0 inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-semibold text-[var(--ink)]"
+                  >
+                    <span aria-hidden="true">✓</span>
+                    <span>
+                      {state.rights.length === 1
+                        ? t("state_confirmed_only_one")
+                        : t("state_confirmed_only_count").replace(
+                            "{count}",
+                            String(state.rights.length),
+                          )}
+                    </span>
+                    {formattedLastChecked && (
+                      <span>
+                        · {t("rule_last_checked")}: {formattedLastChecked}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div
+                  data-testid="law-check-status"
+                  role="note"
+                  className="mb-6 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-3 text-[var(--ink)]"
+                >
+                  <p className="ctl-body m-0 font-semibold">{t("state_confirmed_none")}</p>
+                </div>
+              )
+            ) : state.lawCheck ? (
               <div className="mb-6 flex flex-col items-start gap-1.5">
                 <p
                   data-testid="law-check-status"

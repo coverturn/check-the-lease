@@ -5,6 +5,7 @@ export { FileDrop, type FileDropProps, validateLeaseFile, formatFileSize, MAX_LE
 export { AgentSteps, type AgentStepsProps } from "./AgentSteps";
 export { QuoteBlock, type QuoteBlockProps } from "./QuoteBlock";
 export { CitationChip, type CitationChipProps } from "./CitationChip";
+export { RuleLawDetails, type RuleLawDetailsProps } from "./RuleLawDetails";
 export { FlagCard, type FlagCardProps } from "./FlagCard";
 export { Card, type CardProps, type CardShadow } from "./Card";
 export { ColorBlock, type ColorBlockProps, type ColorBlockTone, type ColorBlockShadow } from "./ColorBlock";

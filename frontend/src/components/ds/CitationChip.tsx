@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
-import { findRuleByCitation } from "@/lib/states";
+import { findRuleByCitation, type RuleQuote } from "@/lib/states";
+import { RuleLawDetails } from "./RuleLawDetails";
 import { cn } from "@/lib/utils";
 
 export interface CitationChipProps {
   citation: string;
   stateCode?: string;
   ruleText?: string;
+  quotes?: RuleQuote[];
+  sourceUrl?: string;
+  lastChecked?: string;
   onDark?: boolean;
   className?: string;
 }
@@ -16,6 +20,9 @@ export function CitationChip({
   citation,
   stateCode,
   ruleText,
+  quotes,
+  sourceUrl,
+  lastChecked,
   onDark = false,
   className,
 }: CitationChipProps) {
@@ -23,10 +30,17 @@ export function CitationChip({
   const t = useT(lang);
   const [open, setOpen] = useState(false);
 
-  const matchedRule = ruleText ?? (stateCode ? findRuleByCitation(stateCode, citation)?.text : undefined);
+  const fallbackRule = stateCode ? findRuleByCitation(stateCode, citation) : null;
+  const matchedFull = ruleText ?? fallbackRule?.full ?? fallbackRule?.text;
+  const matchedQuotes = quotes ?? fallbackRule?.quotes;
+  const matchedSourceUrl = sourceUrl ?? fallbackRule?.sourceUrl;
+  const matchedLastChecked = lastChecked ?? fallbackRule?.lastChecked;
+  const hasDetails = Boolean(
+    matchedFull || (matchedQuotes && matchedQuotes.length > 0) || matchedSourceUrl,
+  );
   const needsSectionPrefix = !citation.includes("§");
 
-  if (!matchedRule) {
+  if (!hasDetails) {
     return (
       <span
         className={cn(
@@ -44,7 +58,7 @@ export function CitationChip({
   }
 
   return (
-    <div className={cn("inline-flex flex-col items-start gap-2", className)}>
+    <div className={cn("inline-flex w-full flex-col items-start gap-2", className)}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -65,17 +79,15 @@ export function CitationChip({
       </button>
 
       {open && (
-        <div
-          className={cn(
-            "w-full max-w-xl rounded-[var(--radius-sm)] border p-3 font-sans text-[length:var(--text-small)] leading-relaxed",
-            onDark
-              ? "border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] text-[var(--on-dark-2)]"
-              : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)]",
-          )}
-        >
-          <div className="ctl-label mb-1">{citation}</div>
-          <p lang={lang === "es" ? "en" : undefined} className="m-0">{matchedRule}</p>
-        </div>
+        <RuleLawDetails
+          fullRule={matchedFull}
+          citation={citation}
+          quotes={matchedQuotes}
+          sourceUrl={matchedSourceUrl}
+          lastChecked={matchedLastChecked}
+          onDark={onDark}
+          className="w-full max-w-xl"
+        />
       )}
     </div>
   );
