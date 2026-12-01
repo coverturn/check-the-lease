@@ -12,7 +12,13 @@ from typing import Any
 
 from engine.db import load_pack_into_db, run_migrations
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
-from engine.packs import Pack, PackLoadError, load_pack
+from engine.packs import (
+    Pack,
+    PackLoadError,
+    RuleImportError,
+    import_rules_for_place,
+    load_pack,
+)
 from engine.pipeline import Intake, PipelineError, PipelineRunResult, run_pipeline
 from engine.retrieval import LocalEmbedder, create_retriever
 from engine.sources import (
@@ -139,6 +145,44 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-update",
         action="store_true",
         help="Dry run: write report without modifying sources.yaml or verification.yaml.",
+    )
+
+    rules_parser = subparsers.add_parser("rules", help="Manage audited rules inside a pack.")
+    rules_subparsers = rules_parser.add_subparsers(dest="rules_command", required=True)
+    rules_import = rules_subparsers.add_parser(
+        "import",
+        help="Validate and import an audited rule file for one place, marking rules confirmed.",
+    )
+    rules_import.add_argument(
+        "file",
+        type=Path,
+        help="Path to the audited YAML rule file (e.g. rewrite/TX-final-rules.yaml).",
+    )
+    rules_import.add_argument(
+        "--place",
+        required=True,
+        help="Jurisdiction code to update (e.g. TX).",
+    )
+    rules_import.add_argument(
+        "--approved-by",
+        default=None,
+        help="Required reviewer/owner name approving the import.",
+    )
+    rules_import.add_argument(
+        "--approved-on",
+        required=True,
+        help="Approval date in YYYY-MM-DD format.",
+    )
+    rules_import.add_argument(
+        "--pack-path",
+        type=Path,
+        default=None,
+        help="Target pack directory (overrides PACK_PATH; defaults to packs/full when unset).",
+    )
+    rules_import.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate everything and print planned changes without modifying any file.",
     )
     return parser
 
@@ -300,6 +344,45 @@ def run_cli(
                 f"unreachable={report.unreachable}, "
                 f"downgraded_rules={len(report.downgraded_rules)}"
             )
+            return 0
+        parser.print_help()
+        return 2
+
+    if args.command == "rules":
+        import os
+
+        if args.rules_command == "import":
+            raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")
+            target_pack = (
+                Path(raw_pack).expanduser() if raw_pack.strip() else Path("packs/full")
+            )
+            try:
+                import_summary = import_rules_for_place(
+                    args.file,
+                    place=args.place,
+                    approved_by=args.approved_by,
+                    approved_on=args.approved_on,
+                    pack_path=target_pack,
+                    dry_run=args.dry_run,
+                )
+            except RuleImportError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            prefix = "[DRY RUN] " if import_summary.dry_run else ""
+            print(
+                f"{prefix}{import_summary.place}: "
+                f"added={len(import_summary.added)}, "
+                f"updated/confirmed={len(import_summary.updated)}, "
+                f"retired={len(import_summary.retired)} "
+                f"(approved_by={import_summary.approved_by}, "
+                f"approved_on={import_summary.approved_on.isoformat()})"
+            )
+            if import_summary.added:
+                print(f"  + add/confirm: {', '.join(import_summary.added)}")
+            if import_summary.updated:
+                print(f"  ~ update/confirm: {', '.join(import_summary.updated)}")
+            if import_summary.retired:
+                print(f"  - retire: {', '.join(import_summary.retired)}")
             return 0
         parser.print_help()
         return 2
