@@ -125,9 +125,13 @@ export interface FeedbackResponse {
 
 export class ApiError extends Error {
   status: number;
-  code: "busy" | "invalid" | "network" | "server";
+  code: "busy" | "invalid" | "network" | "server" | "aborted";
 
-  constructor(message: string, status: number, code: "busy" | "invalid" | "network" | "server") {
+  constructor(
+    message: string,
+    status: number,
+    code: "busy" | "invalid" | "network" | "server" | "aborted",
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -140,8 +144,21 @@ export function getApiMode(): "mock" | "live" {
   return mode === "live" || mode === "real" ? "live" : "mock";
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new ApiError("Scan cancelled.", 0, "aborted"));
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new ApiError("Scan cancelled.", 0, "aborted"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 export function createInitialSteps(): PipelineStepState[] {
@@ -154,17 +171,23 @@ export async function runScan(
   options?: {
     onProgress?: (steps: PipelineStepState[]) => void;
     stepDelayMs?: number;
+    signal?: AbortSignal;
   },
 ): Promise<ScanResult> {
   const mode = getApiMode();
   const stepDelay = options?.stepDelayMs ?? 190;
+  const signal = options?.signal;
+
+  if (signal?.aborted) {
+    throw new ApiError("Scan cancelled.", 0, "aborted");
+  }
 
   if (mode === "mock") {
     const steps = createInitialSteps();
     for (let i = 0; i < steps.length; i++) {
       steps[i] = { ...steps[i], status: "active" };
       options?.onProgress?.([...steps]);
-      await delay(stepDelay);
+      await delay(stepDelay, signal);
       steps[i] = { ...steps[i], status: "done" };
       options?.onProgress?.([...steps]);
     }
@@ -181,8 +204,12 @@ export async function runScan(
     response = await fetch("/api/v1/scans", {
       method: "POST",
       body: formData,
+      signal,
     });
-  } catch {
+  } catch (err) {
+    if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+      throw new ApiError("Scan cancelled.", 0, "aborted");
+    }
     throw new ApiError("We could not connect. Check your internet and try again.", 0, "network");
   }
 

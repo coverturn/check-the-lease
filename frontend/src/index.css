@@ -314,33 +314,76 @@
   stroke-width: 2.2 !important;
 }
 
-/* ── Print stylesheet for PDF export of Results ── */
+/* ── Print stylesheet for A4 and US Letter PDF export of Results ── */
 @media print {
   @page {
-    margin: 0.6in;
+    margin: 14mm;
   }
 
+  html,
   body {
-    background-color: var(--paper);
-    color: var(--ink);
-    font-size: 12pt;
+    background: #ffffff !important;
+    color: #171717 !important;
+    font-size: 11pt;
+    line-height: 1.45;
+    overflow: visible !important;
   }
 
   .ctl-no-print,
   header,
   footer,
   nav,
-  .ctl-skip-link {
-    display: none;
+  button,
+  .ctl-skip-link,
+  aside[role="region"],
+  input[type="checkbox"],
+  textarea {
+    display: none !important;
   }
 
+  main,
+  section,
+  article {
+    background: #ffffff !important;
+    color: #171717 !important;
+    box-shadow: none !important;
+  }
+
+  [data-surface="dark"],
+  [data-surface="dark"] * {
+    color: #171717 !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  article,
   .ctl-print-break-avoid {
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  a[href]::after {
-    content: "";
+  a {
+    color: #171717 !important;
+    text-decoration: none !important;
+  }
+
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    font-weight: 400;
+    word-break: break-all;
+  }
+
+  a[href^="/"]::after {
+    content: " (https://checkthelease.com" attr(href) ")";
+    font-size: 0.85em;
+    font-weight: 400;
+    word-break: break-all;
   }
 }
 

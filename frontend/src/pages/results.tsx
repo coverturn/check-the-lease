@@ -30,7 +30,14 @@ import { track } from "@/lib/analytics";
 
 const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
-type FailureView = "clean" | "not-a-lease" | "wrong-state" | "error" | "unreadable" | null;
+type FailureView =
+  | "clean"
+  | "not-a-lease"
+  | "wrong-state"
+  | "unsupported-place"
+  | "error"
+  | "unreadable"
+  | null;
 
 const DEFAULT_DEMO_INTAKE: ScanIntake = {
   state: "CA",
@@ -50,6 +57,7 @@ function readFailureParam(): FailureView {
       val === "clean" ||
       val === "not-a-lease" ||
       val === "wrong-state" ||
+      val === "unsupported-place" ||
       val === "error" ||
       val === "unreadable"
     ) {
@@ -64,7 +72,7 @@ function readFailureParam(): FailureView {
 function ReportStateVisual({
   kind,
 }: {
-  kind: "clean" | "not-a-lease" | "wrong-state" | "error" | "unreadable" | "empty";
+  kind: "clean" | "not-a-lease" | "wrong-state" | "unsupported-place" | "error" | "unreadable" | "empty";
 }) {
   if (kind === "clean") {
     return (
@@ -79,7 +87,7 @@ function ReportStateVisual({
       </div>
     );
   }
-  if (kind === "wrong-state") {
+  if (kind === "wrong-state" || kind === "unsupported-place") {
     return (
       <div
         aria-hidden="true"
@@ -193,10 +201,22 @@ export default function Results() {
   const [showAllTerms, setShowAllTerms] = useState(false);
   const [showAllMissing, setShowAllMissing] = useState(false);
   const [showAllQuestions, setShowAllQuestions] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
   const tabLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const desktopTabRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const tabScrollRef = useRef<HTMLDivElement | null>(null);
   const tabInitRef = useRef(false);
+
+  useEffect(() => {
+    const onBeforePrint = () => setIsPrinting(true);
+    const onAfterPrint = () => setIsPrinting(false);
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+    };
+  }, []);
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
   const stateName = getStateDisplayName(stateCode, lang);
@@ -316,6 +336,7 @@ export default function Results() {
     failureView === "clean" ||
     failureView === "not-a-lease" ||
     failureView === "wrong-state" ||
+    failureView === "unsupported-place" ||
     failureView === "unreadable" ||
     failureView === "error"
   ) {
@@ -343,6 +364,15 @@ export default function Results() {
         surface: "light" as const,
         title: t("results_wrong_state_title"),
         body: t("results_wrong_state_body"),
+        cta: t("results_wrong_state_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+      "unsupported-place": {
+        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("results_unsupported_place_title"),
+        body: t("results_unsupported_place_body"),
         cta: t("results_wrong_state_cta"),
         href: "/check",
         isAlert: true,
@@ -516,7 +546,10 @@ export default function Results() {
 
   const handlePrint = () => {
     track("exported_or_copied", { state: stateCode, language: lang, action: "print" });
-    window.print();
+    setIsPrinting(true);
+    window.setTimeout(() => {
+      window.print();
+    }, 0);
   };
 
   const handleRating = async (next: "up" | "down") => {
@@ -731,7 +764,7 @@ export default function Results() {
         </nav>
 
         {/* Two-column desktop layout (sticky summary + nav left, 720px cards right) */}
-        <div className="ctl-container py-6 sm:py-10 lg:grid lg:grid-cols-[280px_minmax(0,720px)] lg:items-start lg:gap-10">
+        <div className="ctl-container py-6 sm:py-10 lg:grid lg:grid-cols-[280px_minmax(0,720px)] lg:items-start lg:gap-10 print:block">
           {/* Desktop sticky left rail */}
           <aside className="hidden lg:sticky lg:top-20 lg:flex lg:flex-col lg:gap-6 ctl-no-print">
             <div className="grid grid-cols-3 gap-2">
@@ -833,7 +866,7 @@ export default function Results() {
               ) : (
                 <>
                   <div className="flex flex-col gap-5">
-                    {(showAllFlags ? sortedIssues : sortedIssues.slice(0, 3)).map((issue, idx) => (
+                    {(showAllFlags || isPrinting ? sortedIssues : sortedIssues.slice(0, 3)).map((issue, idx) => (
                       <FlagCard
                         key={issue.id}
                         severity={issue.severity}
@@ -855,6 +888,7 @@ export default function Results() {
                         compactUnverifiedTag={hasUnconfirmed}
                         escalated={issue.escalated}
                         defaultOpen={idx === 0}
+                        forceOpen={isPrinting}
                       />
                     ))}
                   </div>
@@ -888,7 +922,7 @@ export default function Results() {
                 </h2>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {(showAllTerms ? result.key_terms : result.key_terms.slice(0, 4)).map((term, idx) => (
+                  {(showAllTerms || isPrinting ? result.key_terms : result.key_terms.slice(0, 4)).map((term, idx) => (
                     <Card key={`${term.label}-${idx}`} padding="sm" shadow="none" surface="paper">
                       <div className="ctl-label mb-1 text-[var(--action)]">{term.label}</div>
                       <div className="ctl-h3 text-[var(--ink)]">{term.value}</div>
@@ -925,7 +959,7 @@ export default function Results() {
                 </h2>
 
                 <div className="flex flex-col gap-3">
-                  {(showAllMissing ? allProts : allProts.slice(0, 2)).map((item, idx) => (
+                  {(showAllMissing || isPrinting ? allProts : allProts.slice(0, 2)).map((item, idx) => (
                     <Card
                       key={idx}
                       padding="md"
@@ -968,7 +1002,7 @@ export default function Results() {
 
                 <Card padding="sm" shadow="none">
                   <ol className="m-0 list-none divide-y divide-[var(--border-quiet)] p-0">
-                    {(showAllQuestions ? questions : questions.slice(0, 3)).map((q, idx) => {
+                    {(showAllQuestions || isPrinting ? questions : questions.slice(0, 3)).map((q, idx) => {
                       const checked = Boolean(checkedQuestions[idx]);
                       return (
                         <li key={idx} className="py-3 first:pt-1 last:pb-1">

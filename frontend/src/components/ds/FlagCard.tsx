@@ -30,6 +30,8 @@ export interface FlagCardProps {
   compactUnverifiedTag?: boolean;
   escalated?: boolean;
   defaultOpen?: boolean;
+  /** Force details open (e.g. during print mode). */
+  forceOpen?: boolean;
   className?: string;
 }
 
@@ -106,6 +108,7 @@ export function FlagCard({
   compactUnverifiedTag = false,
   escalated = false,
   defaultOpen = false,
+  forceOpen = false,
   className,
 }: FlagCardProps) {
   const { lang } = useLanguage();
@@ -131,7 +134,7 @@ export function FlagCard({
     };
   }, []);
 
-  const showDetails = detailsOpen || printing;
+  const showDetails = detailsOpen || printing || forceOpen;
 
   const matchedRule = explicitRule ?? findRuleById(ruleId);
   const resolvedCitation = citation ?? matchedRule?.citation;

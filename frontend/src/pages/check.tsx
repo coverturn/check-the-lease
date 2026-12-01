@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { USStateMap } from "@/components/USStateMap";
@@ -22,18 +22,27 @@ import { bucketFileSize, classifyFileType, track } from "@/lib/analytics";
 
 type CheckStep = 1 | 2 | 3 | "progress";
 
-function readInitialState(): string {
+function readInitialStateInfo(): { code: string; unsupported: boolean } {
   try {
     const params = new URLSearchParams(window.location.search);
-    const code = params.get("state");
+    const code = params.get("state")?.trim();
     if (code) {
       const match = getStateByCode(code);
-      if (match) return match.code;
+      if (match) return { code: match.code, unsupported: false };
+      return { code: "", unsupported: true };
     }
   } catch {
     /* ignore */
   }
-  return "";
+  return { code: "", unsupported: false };
+}
+
+function readSlowOverride(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("slow") === "1";
+  } catch {
+    return false;
+  }
 }
 
 function readInitialStepOverride(): CheckStep | null {
@@ -64,8 +73,10 @@ export default function CheckPage() {
       : "Pick your state, upload your lease, and see what looks risky.",
   );
 
-  const initialState = useMemo(() => readInitialState(), []);
+  const initialStateInfo = useMemo(() => readInitialStateInfo(), []);
+  const initialState = initialStateInfo.code;
   const stepOverride = useMemo(() => readInitialStepOverride(), []);
+  const slowOverride = useMemo(() => readSlowOverride(), []);
 
   const [step, setStep] = useState<CheckStep>(() => {
     if (stepOverride) return stepOverride;
@@ -73,7 +84,9 @@ export default function CheckPage() {
   });
   const [stateCode, setStateCode] = useState<string>(initialState);
   const [stateQuery, setStateQuery] = useState("");
-  const [stateError, setStateError] = useState<string | null>(null);
+  const [stateError, setStateError] = useState<string | null>(() =>
+    initialStateInfo.unsupported ? t("check_place_unsupported") : null,
+  );
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -86,8 +99,11 @@ export default function CheckPage() {
   const [reviewingForSomeoneElse, setReviewingForSomeoneElse] = useState(false);
 
   const [progressPhase, setProgressPhase] = useState(0);
+  const [isSlow, setIsSlow] = useState(slowOverride);
   const [scanError, setScanError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const initialStepRef = useRef(true);
 
   const allStates = useMemo(() => getAllStates(), []);
   const filteredStates = useMemo(() => {
@@ -97,10 +113,45 @@ export default function CheckPage() {
   const territoryStates = useMemo(() => filteredStates.filter((s) => s.isTerritory), [filteredStates]);
 
   useEffect(() => {
+    if (initialStepRef.current) {
+      initialStepRef.current = false;
+      window.scrollTo(0, 0);
+      return;
+    }
     setStateError(null);
     setFileError(null);
     window.scrollTo(0, 0);
   }, [step]);
+
+  useEffect(() => {
+    return () => {
+      scanAbortRef.current?.abort();
+    };
+  }, []);
+
+  // Show a calm slow-engine notice if scanning takes longer than 8 seconds (or ?slow=1)
+  useEffect(() => {
+    if (step !== "progress") {
+      setIsSlow(false);
+      return;
+    }
+    if (slowOverride) {
+      setIsSlow(true);
+      return;
+    }
+    setIsSlow(false);
+    const timer = window.setTimeout(() => setIsSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [step, slowOverride]);
+
+  const handleCancelScan = () => {
+    scanAbortRef.current?.abort();
+    scanAbortRef.current = null;
+    setIsSlow(false);
+    setScanError(null);
+    setIsBusy(false);
+    setStep(file ? 3 : stateCode ? 2 : 1);
+  };
 
   // When previewing ?step=progress without an active upload, tick through the 4 plain-word steps cleanly
   useEffect(() => {
@@ -185,8 +236,13 @@ export default function CheckPage() {
       mode: getApiMode(),
     });
 
+    scanAbortRef.current?.abort();
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+
     try {
       const result = await runScan(file, intake, {
+        signal: controller.signal,
         onProgress: (steps) => {
           const activeIdx = steps.findIndex((s) => s.status === "active");
           const doneCount = steps.filter((s) => s.status === "done").length;
@@ -194,6 +250,7 @@ export default function CheckPage() {
           setProgressPhase(Math.min(3, Math.floor(idx / 2)));
         },
       });
+      if (controller.signal.aborted) return;
       saveScanToSession(intake, result);
       track("scan_completed", {
         state: result.state,
@@ -212,12 +269,20 @@ export default function CheckPage() {
       });
       navigate(`/results/${result.id}`);
     } catch (err) {
+      if (controller.signal.aborted || (err instanceof ApiError && err.code === "aborted")) {
+        setStep(3);
+        return;
+      }
       if (err instanceof ApiError && err.code === "busy") {
         setIsBusy(true);
       } else {
         setScanError(err instanceof ApiError && err.code === "network" ? t("err_network") : t("err_server"));
       }
       setStep(3);
+    } finally {
+      if (scanAbortRef.current === controller) {
+        scanAbortRef.current = null;
+      }
     }
   };
 
@@ -332,6 +397,16 @@ export default function CheckPage() {
                     "aria-describedby": stateError ? "check-state-error" : undefined,
                   }}
                 />
+
+                {filteredStates.length === 0 && stateQuery.trim().length > 0 && (
+                  <p
+                    role="status"
+                    data-testid="check-state-no-match"
+                    className="ctl-body mt-4 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 text-[var(--ink)]"
+                  >
+                    {t("check_place_unsupported")}
+                  </p>
+                )}
 
                 <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
                   {mainStates.map((s) => {
@@ -511,7 +586,11 @@ export default function CheckPage() {
 
               {scanError && (
                 <div className="mb-4">
-                  <ErrorState message={scanError} onDismiss={() => setScanError(null)} />
+                  <ErrorState
+                    message={scanError}
+                    onRetry={() => void startScan(false)}
+                    onDismiss={() => setScanError(null)}
+                  />
                 </div>
               )}
 
@@ -669,8 +748,19 @@ export default function CheckPage() {
               </ol>
 
               <p className="ctl-small m-0 mt-6 text-center text-[var(--on-dark-2)]">
-                {t("check_progress_wait")}
+                {isSlow ? t("check_progress_slow") : t("check_progress_wait")}
               </p>
+
+              <div className="mt-6 flex justify-center">
+                <Button
+                  variant="onDarkOutline"
+                  size="md"
+                  onClick={handleCancelScan}
+                  data-testid="scan-cancel-btn"
+                >
+                  {t("check_cancel")}
+                </Button>
+              </div>
             </div>
           </section>
         )}
