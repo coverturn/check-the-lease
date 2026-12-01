@@ -3,7 +3,7 @@ import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { getStateColorTheme } from "@/lib/state-colors";
-import { getStateDisplayName } from "@/lib/states";
+import { getSpanishStateName } from "@/lib/state-names";
 import { cn } from "@/lib/utils";
 
 const GEO_URL = "/us-states.json";
@@ -114,7 +114,7 @@ export function USStateMap({
 
   const active = hovered ?? selectedState ?? null;
   const labelFor = (abbr: string) =>
-    lang === "es" ? getStateDisplayName(abbr, "es") || STATE_NAMES[abbr] || abbr : STATE_NAMES[abbr] || abbr;
+    lang === "es" ? getSpanishStateName(abbr) || STATE_NAMES[abbr] || abbr : STATE_NAMES[abbr] || abbr;
 
   return (
     <div ref={wrapperRef} className="relative w-full">

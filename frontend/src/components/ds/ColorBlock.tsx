@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 export type ColorBlockTone = "navy" | "forest" | "burgundy";
-export type ColorBlockShadow = "ink" | "clay" | "sage";
+export type ColorBlockShadow = "none" | "ink" | "clay" | "sage";
 
 export interface ColorBlockProps extends React.HTMLAttributes<HTMLDivElement> {
   tone?: ColorBlockTone;
@@ -17,6 +17,7 @@ const TONE_MAP: Record<ColorBlockTone, string> = {
 };
 
 const SHADOW_MAP: Record<ColorBlockShadow, string> = {
+  none: "",
   ink: "shadow-[var(--shadow-card)]",
   clay: "shadow-[var(--shadow-clay)]",
   sage: "shadow-[var(--shadow-sage)]",
