@@ -7,6 +7,12 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import {
+  formatConfirmedCoverageLine,
+  getCoverageSummary,
+  getPlaceCoverage,
+  getPlaceCoverageStatus,
+} from "@/lib/coverage";
+import {
   ALL_REGIONS,
   getAllStates,
   getStateDisplayName,
@@ -30,13 +36,14 @@ export default function StatesPage() {
   const { lang } = useLanguage();
   const t = useT(lang);
 
+  const coverageSummary = getCoverageSummary();
+  const coverageLead = formatConfirmedCoverageLine(lang, coverageSummary);
+
   usePageMeta(
     lang === "es"
       ? "Reglas por estado y ayuda gratis · Check the Lease"
       : "State rules and free legal help · Check the Lease",
-    lang === "es"
-      ? "Reglas para inquilinos y ayuda legal gratis en cada estado."
-      : "Renter rules and free legal help for every US state.",
+    coverageLead,
   );
 
   const [query, setQuery] = useState("");
@@ -71,7 +78,9 @@ export default function StatesPage() {
             <h1 id="states-heading" className="ctl-display m-0 mb-3 text-[var(--on-dark)]">
               {t("states_title")}
             </h1>
-            <p className="ctl-lead m-0 max-w-xl text-[var(--on-dark-2)]">{t("states_lead")}</p>
+            <p data-testid="states-coverage-lead" className="ctl-lead m-0 max-w-xl text-[var(--on-dark-2)]">
+              {coverageLead}
+            </p>
           </div>
         </section>
 
@@ -87,7 +96,7 @@ export default function StatesPage() {
             </div>
           </section>
 
-          {/* Search + 56 state list */}
+          {/* Search + place list */}
           <section
             aria-labelledby="directory-heading"
             className="order-1 bg-[var(--paper)] pt-10 pb-8 md:order-2 md:pt-0 md:pb-14"
@@ -130,10 +139,36 @@ export default function StatesPage() {
                 </div>
               </div>
 
-              <h2 id="directory-heading" className="ctl-label mb-4 text-[var(--ink-2)]">
-                {filtered.length}{" "}
-                {lang === "es" ? "lugares" : filtered.length === 1 ? "place" : "places"}
-              </h2>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 id="directory-heading" className="ctl-label m-0 text-[var(--ink-2)]">
+                  {filtered.length}{" "}
+                  {lang === "es" ? "lugares" : filtered.length === 1 ? "place" : "places"}
+                </h2>
+
+                <div
+                  data-testid="states-status-legend"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--sun)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+                    >
+                      ✓
+                    </span>
+                    <span>{t("coverage_status_confirmed")}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+                    >
+                      ·
+                    </span>
+                    <span>{t("coverage_status_checking")}</span>
+                  </span>
+                </div>
+              </div>
 
               {filtered.length === 0 ? (
                 <Card padding="lg" shadow="none" surface="paper-2">
@@ -148,26 +183,51 @@ export default function StatesPage() {
                   {filtered.map((state) => {
                     const theme = getStateColorTheme(state.code);
                     const displayName = getStateDisplayName(state.code, lang);
+                    const cov = getPlaceCoverage(state.code);
+                    const status = getPlaceCoverageStatus(state.code);
+                    const isConfirmed = status === "confirmed";
                     return (
                       <Link
                         key={state.code}
                         href={`/states/${state.code.toLowerCase()}`}
-                        className="ctl-card-interactive flex min-h-[68px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                        data-coverage-status={status}
+                        className={
+                          isConfirmed
+                            ? "ctl-card-interactive flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-solid border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                            : "ctl-card-interactive flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                        }
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
                             className={
-                              theme.surface === "dark"
-                                ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
-                                : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
+                              isConfirmed
+                                ? theme.surface === "dark"
+                                  ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
+                                  : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
+                                : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
                             }
-                            style={{ backgroundColor: theme.bgVar }}
+                            style={isConfirmed ? { backgroundColor: theme.bgVar } : undefined}
                           >
                             {state.code}
                           </span>
                           <div className="min-w-0">
                             <div className="truncate font-display text-[length:var(--text-lead)] font-medium leading-tight text-[var(--ink)]">
                               {displayName}
+                            </div>
+                            <div className="mt-1">
+                              {isConfirmed ? (
+                                <span className="ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-2 py-0.5 text-[var(--ink)]">
+                                  <span aria-hidden="true">✓</span>
+                                  <span>
+                                    {t("coverage_status_confirmed")} · {cov.confirmed}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="ctl-label inline-flex items-center gap-1 text-[var(--ink-2)]">
+                                  <span aria-hidden="true">·</span>
+                                  <span>{t("coverage_status_checking")}</span>
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>

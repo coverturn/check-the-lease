@@ -110,6 +110,18 @@ export const T = {
     en: "Tap to see rules",
     es: "Toca para ver reglas",
   },
+  map_legend_label: {
+    en: "Map key",
+    es: "Clave del mapa",
+  },
+  coverage_status_confirmed: {
+    en: "Confirmed",
+    es: "Confirmado",
+  },
+  coverage_status_checking: {
+    en: "Being checked",
+    es: "En revisión",
+  },
 
   /* ── Check Flow (/check, <= 30 words per step) ── */
   check_step_of: { en: "of 3", es: "de 3" },
@@ -514,8 +526,12 @@ export const T = {
     es: "1 regla confirmada",
   },
   state_confirmed_none: {
-    en: "No confirmed rules yet for this place.",
-    es: "Todavía no hay reglas confirmadas para este lugar.",
+    en: "We are still checking the rules for {place}.",
+    es: "Todavía estamos revisando las reglas de {place}.",
+  },
+  state_see_legal_help: {
+    en: "See free legal help",
+    es: "Ver ayuda legal gratis",
   },
   state_law_unchecked: {
     en: "We have not matched these rules to the law yet. Get free legal help before you act.",

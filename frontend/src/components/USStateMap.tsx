@@ -2,6 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
+import { getPlaceCoverageStatus } from "@/lib/coverage";
 import { getStateColorTheme } from "@/lib/state-colors";
 import { getSpanishStateName } from "@/lib/state-names";
 import { cn } from "@/lib/utils";
@@ -115,6 +116,10 @@ export function USStateMap({
   const active = hovered ?? selectedState ?? null;
   const labelFor = (abbr: string) =>
     lang === "es" ? getSpanishStateName(abbr) || STATE_NAMES[abbr] || abbr : STATE_NAMES[abbr] || abbr;
+  const statusLabelFor = (abbr: string) =>
+    getPlaceCoverageStatus(abbr) === "confirmed"
+      ? t("coverage_status_confirmed")
+      : t("coverage_status_checking");
 
   return (
     <div ref={wrapperRef} className="relative w-full">
@@ -124,6 +129,36 @@ export function USStateMap({
       >
         {lang === "es" ? "Saltar el mapa" : "Skip the map"}
       </a>
+
+      {/* Visible status legend (colour + border style + symbol + text) */}
+      <div
+        data-testid="map-status-legend"
+        role="group"
+        aria-label={t("map_legend_label")}
+        className={cn(
+          "mb-3 flex flex-wrap items-center gap-x-5 gap-y-2",
+          fullBleedMobile && "px-4 sm:px-0",
+        )}
+      >
+        <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--sun)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+          >
+            ✓
+          </span>
+          <span>{t("coverage_status_confirmed")}</span>
+        </span>
+        <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+          >
+            ·
+          </span>
+          <span>{t("coverage_status_checking")}</span>
+        </span>
+      </div>
 
       <div
         className={cn(
@@ -153,7 +188,9 @@ export function USStateMap({
                 geographies.map((geo) => {
                   const abbr = FIPS_TO_ABBR[geo.id as string];
                   if (!abbr) return null;
-                  const fill = getStateColorTheme(abbr).bgVar;
+                  const status = getPlaceCoverageStatus(abbr);
+                  const isConfirmed = status === "confirmed";
+                  const fill = isConfirmed ? getStateColorTheme(abbr).bgVar : "var(--paper-2)";
                   const isSelected = selectedState === abbr;
                   const isHov = hovered === abbr;
                   return (
@@ -161,9 +198,10 @@ export function USStateMap({
                       key={geo.rsmKey}
                       geography={geo}
                       className="ctl-map-geo"
+                      data-coverage-status={status}
                       role="button"
                       tabIndex={0}
-                      aria-label={`${abbr} · ${labelFor(abbr)}`}
+                      aria-label={`${abbr} · ${labelFor(abbr)} · ${statusLabelFor(abbr)}`}
                       aria-pressed={isSelected}
                       onClick={handleClick(abbr)}
                       onKeyDown={(e) => {
@@ -178,13 +216,15 @@ export function USStateMap({
                         default: {
                           fill: isSelected ? "var(--sun)" : fill,
                           stroke: "var(--ink)",
-                          strokeWidth: isSelected ? 1.6 : isHov ? 1.1 : 0.6,
+                          strokeWidth: isSelected ? 1.8 : isConfirmed ? (isHov ? 1.8 : 1.4) : isHov ? 1.2 : 0.8,
+                          strokeDasharray: isConfirmed || isSelected ? undefined : "3 2",
                           cursor: "pointer",
                         },
                         hover: {
-                          fill: isSelected ? "var(--sun)" : fill,
+                          fill: isSelected ? "var(--sun)" : isConfirmed ? fill : "var(--paper)",
                           stroke: "var(--ink)",
-                          strokeWidth: 1.2,
+                          strokeWidth: isConfirmed ? 1.8 : 1.3,
+                          strokeDasharray: isConfirmed || isSelected ? undefined : "3 2",
                           cursor: "pointer",
                         },
                         pressed: {
@@ -213,6 +253,10 @@ export function USStateMap({
               <div className="font-display text-[length:var(--text-body)] italic leading-tight">
                 {labelFor(active)}
               </div>
+              <div className="ctl-label mt-0.5 text-[var(--sun)]">
+                {getPlaceCoverageStatus(active) === "confirmed" ? "✓ " : ""}
+                {statusLabelFor(active)}
+              </div>
               <div className="ctl-label mt-0.5 text-[var(--on-dark-2)]">
                 {t("map_hover_hint")}
               </div>
@@ -224,20 +268,26 @@ export function USStateMap({
         <div className="absolute bottom-3 right-3 flex gap-1.5">
           {(["AK", "HI"] as const).map((abbr) => {
             const isSelected = selectedState === abbr;
+            const isConfirmed = getPlaceCoverageStatus(abbr) === "confirmed";
             return (
               <button
                 key={abbr}
                 type="button"
                 onClick={() => onStateClick(abbr)}
-                aria-label={`${abbr} · ${labelFor(abbr)}`}
+                aria-label={`${abbr} · ${labelFor(abbr)} · ${statusLabelFor(abbr)}`}
                 aria-pressed={isSelected}
+                data-coverage-status={isConfirmed ? "confirmed" : "being_checked"}
                 className={cn(
-                  "min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold cursor-pointer transition-colors duration-150",
+                  "min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold cursor-pointer transition-colors duration-150",
+                  !isConfirmed && !isSelected && "border-dashed",
                   isSelected
                     ? "bg-[var(--sun)] text-[var(--ink)]"
-                    : "bg-[var(--ink)] text-[var(--paper)] hover:bg-[var(--navy)]",
+                    : isConfirmed
+                      ? "bg-[var(--navy)] text-[var(--paper)] hover:bg-[var(--ink)]"
+                      : "bg-[var(--ink)] text-[var(--paper)] hover:bg-[var(--navy)]",
                 )}
               >
+                {isConfirmed && <span aria-hidden="true">✓</span>}
                 {abbr}
               </button>
             );
@@ -252,6 +302,7 @@ export function USStateMap({
         <div className="flex flex-wrap gap-2">
           {TERRITORY_CODES.map((abbr) => {
             const isSelected = selectedState === abbr;
+            const isConfirmed = getPlaceCoverageStatus(abbr) === "confirmed";
             const name = labelFor(abbr);
             const fillVar = getStateColorTheme(abbr).bgVar;
             return (
@@ -260,8 +311,10 @@ export function USStateMap({
                 type="button"
                 onClick={() => onStateClick(abbr)}
                 aria-pressed={isSelected}
+                data-coverage-status={isConfirmed ? "confirmed" : "being_checked"}
                 className={cn(
                   "ctl-pressable min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-3.5 py-2 text-left cursor-pointer transition-colors duration-150",
+                  !isConfirmed && !isSelected && "border-dashed",
                   isSelected
                     ? "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)] shadow-[var(--shadow-control)]"
                     : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--paper-2)]",
@@ -269,9 +322,16 @@ export function USStateMap({
               >
                 <span
                   aria-hidden="true"
-                  className="h-3 w-3 shrink-0 rounded-full border border-[var(--ink)]"
-                  style={{ backgroundColor: fillVar }}
-                />
+                  className={cn(
+                    "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold leading-none",
+                    isConfirmed
+                      ? "border-solid border-[var(--ink)] text-[var(--ink)]"
+                      : "border-dashed border-[var(--ink)] bg-[var(--paper-2)] text-[var(--ink)]",
+                  )}
+                  style={isConfirmed ? { backgroundColor: fillVar } : undefined}
+                >
+                  {isConfirmed ? "✓" : "·"}
+                </span>
                 <span className="font-mono text-[length:var(--text-label)] font-bold">
                   {abbr}
                 </span>{" "}

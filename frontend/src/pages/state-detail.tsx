@@ -14,6 +14,7 @@ import { RuleLawDetails } from "@/components/ds/RuleLawDetails";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
+import { getPlaceCoverage } from "@/lib/coverage";
 import { getStateByCode, getStateDisplayName, type StateRule } from "@/lib/states";
 import {
   formatRuleDate,
@@ -27,7 +28,15 @@ import { track } from "@/lib/analytics";
 // wrong and out-of-date entries), so they stay hidden until each one is checked.
 const SHOW_HOUSING_PROGRAMS = false;
 
-function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
+function StateRuleCard({
+  rule,
+  index,
+  fallbackLastChecked,
+}: {
+  rule: StateRule;
+  index: number;
+  fallbackLastChecked?: string | null;
+}) {
   const { lang } = useLanguage();
   const t = useT(lang);
   const [lawOpen, setLawOpen] = useState(false);
@@ -39,6 +48,11 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
       (rule.quotes && rule.quotes.length > 0) ||
       rule.sourceUrl,
   );
+  const rawCheckedDate = rule.fromAuditedFile
+    ? rule.lastChecked ?? fallbackLastChecked
+    : fallbackLastChecked ?? rule.lastChecked;
+  const formattedRuleDate =
+    rule.status === "confirmed" ? formatRuleDate(rawCheckedDate, lang) : null;
 
   const statusBadge =
     rule.status === "confirmed"
@@ -80,6 +94,13 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
         >
           {shortDisplay.text}
         </p>
+        {formattedRuleDate && (
+          <p data-testid="rule-last-checked" className="ctl-small m-0 mt-2 text-[var(--ink-2)]">
+            {lang === "es"
+              ? `${t("rule_last_checked")}: ${formattedRuleDate}`
+              : `${t("rule_last_checked")} ${formattedRuleDate}`}
+          </p>
+        )}
       </div>
 
       {hasLawPanel && (
@@ -99,7 +120,7 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
               citation={rule.citation}
               quotes={rule.quotes}
               sourceUrl={rule.sourceUrl}
-              lastChecked={rule.lastChecked}
+              lastChecked={rawCheckedDate ?? undefined}
               className="mt-2"
             />
           )}
@@ -169,24 +190,35 @@ export default function StateDetailPage() {
   const theme = getStateColorTheme(state.code);
   const isDark = theme.surface === "dark";
   const showUnconfirmed = isShowUnconfirmedEnabled();
-  const visibleRules = showAllRules ? state.rights : state.rights.slice(0, 5);
-  const hasMoreRules = state.rights.length > 5;
-  const formattedLastChecked = state.lawCheck
-    ? state.lawCheck.date[lang]
-    : formatRuleDate(state.lastChecked, lang);
+  const placeCoverage = getPlaceCoverage(state.code);
+  const confirmedCount = state.hasAuditedFile
+    ? state.allRights.filter((r) => r.status === "confirmed").length
+    : placeCoverage.confirmed;
+  const isZeroConfirmed = confirmedCount === 0;
+  const hideRuleList = isZeroConfirmed && !showUnconfirmed;
+  const displayRules = hideRuleList ? [] : state.rights;
+  const visibleRules = showAllRules ? displayRules : displayRules.slice(0, 5);
+  const hasMoreRules = displayRules.length > 5;
+  const rawPlaceLastChecked = state.hasAuditedFile
+    ? state.lastChecked ?? placeCoverage.last_checked
+    : placeCoverage.last_checked ?? state.lastChecked;
+  const formattedLastChecked =
+    formatRuleDate(rawPlaceLastChecked, lang) ?? (state.lawCheck ? state.lawCheck.date[lang] : null);
+  const legalHelpHref = state.legalAid.length > 0 ? "#legalaid-heading" : "/states#national-help-heading";
 
   const checkLabel =
     lang === "es"
       ? `Revisar un contrato de ${displayName}`
       : `Check a ${displayName} lease`;
 
-  const subtitle = state.lawCheck
-    ? lang === "es"
-      ? `Ve las reglas principales para inquilinos en ${displayName}.`
-      : `See the main renter rules in ${displayName}.`
-    : lang === "es"
-      ? `Guía inicial de reglas para inquilinos en ${displayName}.`
-      : `Early guide to renter rules in ${displayName}.`;
+  const subtitle =
+    !isZeroConfirmed
+      ? lang === "es"
+        ? `Ve las reglas principales para inquilinos en ${displayName}.`
+        : `See the main renter rules in ${displayName}.`
+      : lang === "es"
+        ? `Guía inicial de reglas para inquilinos en ${displayName}.`
+        : `Early guide to renter rules in ${displayName}.`;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
@@ -273,10 +305,12 @@ export default function StateDetailPage() {
         <section aria-labelledby="rules-heading" className="bg-[var(--paper)] py-12 sm:py-16">
           <div className="ctl-container">
             <h2 id="rules-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
-              {t("state_rules_heading")} ({state.rights.length})
+              {hideRuleList
+                ? t("state_rules_heading")
+                : `${t("state_rules_heading")} (${displayRules.length})`}
             </h2>
             {!showUnconfirmed ? (
-              state.rights.length > 0 ? (
+              !hideRuleList && displayRules.length > 0 ? (
                 <div className="mb-6 flex flex-col items-start gap-1.5">
                   <p
                     data-testid="law-check-status"
@@ -284,11 +318,11 @@ export default function StateDetailPage() {
                   >
                     <span aria-hidden="true">✓</span>
                     <span>
-                      {state.rights.length === 1
+                      {displayRules.length === 1
                         ? t("state_confirmed_only_one")
                         : t("state_confirmed_only_count").replace(
                             "{count}",
-                            String(state.rights.length),
+                            String(displayRules.length),
                           )}
                     </span>
                     {formattedLastChecked && (
@@ -302,12 +336,22 @@ export default function StateDetailPage() {
                 <div
                   data-testid="law-check-status"
                   role="note"
-                  className="mb-6 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-3 text-[var(--ink)]"
+                  className="mb-6 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-4 text-[var(--ink)]"
                 >
-                  <p className="ctl-body m-0 font-semibold">{t("state_confirmed_none")}</p>
+                  <p className="ctl-body m-0 font-semibold">
+                    {t("state_confirmed_none").replace("{place}", displayName)}
+                  </p>
+                  <p className="m-0 mt-2">
+                    <a
+                      href={legalHelpHref}
+                      className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                    >
+                      {t("state_see_legal_help")} →
+                    </a>
+                  </p>
                 </div>
               )
-            ) : state.lawCheck ? (
+            ) : state.lawCheck && !isZeroConfirmed ? (
               <div className="mb-6 flex flex-col items-start gap-1.5">
                 <p
                   data-testid="law-check-status"
@@ -337,19 +381,34 @@ export default function StateDetailPage() {
                   {t("state_law_unchecked_title")}
                 </p>
                 <p className="ctl-small m-0 mt-1">{t("state_law_unchecked")}</p>
+                <p className="m-0 mt-1">
+                  <a
+                    href={legalHelpHref}
+                    className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4"
+                  >
+                    {t("state_see_legal_help")} →
+                  </a>
+                </p>
               </div>
             )}
-            {lang === "es" && !state.rights.every((r) => Boolean(r.plain)) && (
+            {!hideRuleList && lang === "es" && !displayRules.every((r) => Boolean(r.plain)) && (
               <p className="ctl-small m-0 -mt-4 mb-6 text-[var(--ink-2)]">
                 Las citas y resúmenes originales de cada estado se muestran en inglés.
               </p>
             )}
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {visibleRules.map((rule, idx) => (
-                <StateRuleCard key={rule.id ?? idx} rule={rule} index={idx} />
-              ))}
-            </div>
+            {visibleRules.length > 0 && (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {visibleRules.map((rule, idx) => (
+                  <StateRuleCard
+                    key={rule.id ?? idx}
+                    rule={rule}
+                    index={idx}
+                    fallbackLastChecked={rawPlaceLastChecked}
+                  />
+                ))}
+              </div>
+            )}
 
             {hasMoreRules && (
               <div className="mt-6">
@@ -363,7 +422,7 @@ export default function StateDetailPage() {
                     ? t("state_show_less")
                     : t("state_show_more").replace(
                         "{count}",
-                        String(state.rights.length - visibleRules.length),
+                        String(displayRules.length - visibleRules.length),
                       )}
                 </Button>
               </div>
