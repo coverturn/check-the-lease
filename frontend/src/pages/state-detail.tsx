@@ -13,7 +13,7 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
-import { getStateByCode, type StateRule } from "@/lib/states";
+import { getStateByCode, getStateDisplayName, type StateRule } from "@/lib/states";
 import { getStateColorTheme } from "@/lib/state-colors";
 import { track } from "@/lib/analytics";
 
@@ -32,7 +32,7 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
   const displayRuleText = rule.plain ? rule.plain[lang] : rule.text;
 
   return (
-    <Card padding="md" shadow="ink" className="flex flex-col justify-between gap-3">
+    <Card padding="md" shadow="none" className="flex flex-col justify-between gap-3">
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-3">
           <span className="ctl-label text-[var(--ink-2)]">
@@ -72,7 +72,9 @@ function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
                 </div>
               )}
               {hasPlain && (
-                <p className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">{rule.text}</p>
+                <p lang={lang === "es" ? "en" : undefined} className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">
+                  {rule.text}
+                </p>
               )}
             </div>
           )}
@@ -91,17 +93,23 @@ export default function StateDetailPage() {
   const t = useT(lang);
   const [showAllRules, setShowAllRules] = useState(false);
 
+  const displayName = state ? getStateDisplayName(state.code, lang) : "";
+
   usePageMeta(
     state
       ? lang === "es"
-        ? `Reglas de renta en ${state.name} · Check the Lease`
-        : `${state.name} renter rules · Check the Lease`
-      : "State not found · Check the Lease",
+        ? `Reglas de renta en ${displayName} · Check the Lease`
+        : `${displayName} renter rules · Check the Lease`
+      : lang === "es"
+        ? "Estado no encontrado · Check the Lease"
+        : "State not found · Check the Lease",
     state
       ? lang === "es"
-        ? `Reglas para inquilinos y ayuda legal gratis en ${state.name}.`
-        : `Renter rules and free legal help in ${state.name}.`
-      : "Renter rules and free legal help for every US state.",
+        ? `Reglas para inquilinos y ayuda legal gratis en ${displayName}.`
+        : `Renter rules and free legal help in ${displayName}.`
+      : lang === "es"
+        ? "Reglas para inquilinos y ayuda legal gratis en cada estado."
+        : "Renter rules and free legal help for every US state.",
   );
 
   useEffect(() => {
@@ -140,13 +148,16 @@ export default function StateDetailPage() {
 
   const checkLabel =
     lang === "es"
-      ? `Revisar un contrato de ${state.name}`
-      : `Check a ${state.name} lease`;
+      ? `Revisar un contrato de ${displayName}`
+      : `Check a ${displayName} lease`;
 
-  const subtitle =
-    lang === "es"
-      ? `Ve las reglas principales para inquilinos en ${state.name}.`
-      : `See the main renter rules in ${state.name}.`;
+  const subtitle = state.lawCheck
+    ? lang === "es"
+      ? `Ve las reglas principales para inquilinos en ${displayName}.`
+      : `See the main renter rules in ${displayName}.`
+    : lang === "es"
+      ? `Guía inicial de reglas para inquilinos en ${displayName}.`
+      : `Early guide to renter rules in ${displayName}.`;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
@@ -154,65 +165,78 @@ export default function StateDetailPage() {
       <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* Screen 1: Full-bleed header in the state's OWN map colour */}
+        {/* Screen 1: Full-bleed header in the state's OWN map colour + giant two-letter monogram */}
         <section
           data-surface={isDark ? "dark" : "light"}
           aria-labelledby="state-heading"
           style={{ backgroundColor: theme.bgVar }}
           className={
             isDark
-              ? "border-b-2 border-[var(--ink)] py-14 text-[var(--on-dark)] sm:py-20"
-              : "border-b-2 border-[var(--ink)] py-14 text-[var(--ink)] sm:py-20"
+              ? "relative overflow-hidden border-b-2 border-[var(--ink)] py-14 text-[var(--on-dark)] sm:py-20"
+              : "relative overflow-hidden border-b-2 border-[var(--ink)] py-14 text-[var(--ink)] sm:py-20"
           }
         >
-          <div className="ctl-container">
-            <div className="mb-4">
-              <Link
-                href="/states"
+          <div className="ctl-container relative flex items-center justify-between gap-6">
+            <div className="relative z-10 max-w-2xl">
+              <div className="mb-4">
+                <Link
+                  href="/states"
+                  className={
+                    isDark
+                      ? "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] underline underline-offset-4"
+                      : "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4"
+                  }
+                >
+                  ← {t("state_back_all")}
+                </Link>
+              </div>
+
+              <h1
+                id="state-heading"
                 className={
                   isDark
-                    ? "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] underline underline-offset-4"
-                    : "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline underline underline-offset-4"
+                    ? "ctl-display m-0 mb-3 text-[var(--on-dark)]"
+                    : "ctl-display m-0 mb-3 text-[var(--ink)]"
                 }
               >
-                ← {t("state_back_all")}
-              </Link>
+                {displayName}
+              </h1>
+
+              <p
+                className={
+                  isDark
+                    ? "ctl-lead m-0 mb-8 max-w-xl text-[var(--on-dark-2)]"
+                    : "ctl-lead m-0 mb-8 max-w-xl text-[var(--ink)]"
+                }
+              >
+                {subtitle}
+              </p>
+
+              {/* High-contrast cream/yellow CTA on state map colours (avoids dark green on sage) */}
+              <Button
+                href={`/check?state=${state.code}`}
+                variant={isDark ? "onDark" : "secondary"}
+                size="lg"
+                className={
+                  isDark
+                    ? "bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
+                    : "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--sun)]"
+                }
+              >
+                {checkLabel}
+              </Button>
             </div>
 
-            <h1
-              id="state-heading"
+            <div
+              aria-hidden="true"
               className={
                 isDark
-                  ? "ctl-display m-0 mb-3 text-[var(--on-dark)]"
-                  : "ctl-display m-0 mb-3 text-[var(--ink)]"
+                  ? "pointer-events-none hidden shrink-0 select-none font-display text-[clamp(6rem,14vw,10.5rem)] font-semibold leading-none tracking-[-0.06em] text-[var(--on-dark)] opacity-20 sm:block"
+                  : "pointer-events-none hidden shrink-0 select-none font-display text-[clamp(6rem,14vw,10.5rem)] font-semibold leading-none tracking-[-0.06em] text-[var(--ink)] opacity-15 sm:block"
               }
             >
-              {state.name}
-            </h1>
-
-            <p
-              className={
-                isDark
-                  ? "ctl-lead m-0 mb-8 max-w-xl text-[var(--on-dark-2)]"
-                  : "ctl-lead m-0 mb-8 max-w-xl text-[var(--ink)]"
-              }
-            >
-              {subtitle}
-            </p>
-
-            {/* Single filled primary CTA on screen */}
-            <Button
-              href={`/check?state=${state.code}`}
-              variant={isDark ? "onDark" : "primary"}
-              size="lg"
-              className={
-                isDark
-                  ? "bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
-                  : undefined
-              }
-            >
-              {checkLabel}
-            </Button>
+              {state.code}
+            </div>
           </div>
         </section>
 
@@ -223,17 +247,24 @@ export default function StateDetailPage() {
               {t("state_rules_heading")} ({state.rights.length})
             </h2>
             {state.lawCheck ? (
-              <p
-                data-testid="law-check-status"
-                className="ctl-small m-0 mb-6 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-semibold text-[var(--ink)]"
-              >
-                {state.lawCheck.checkedCount === state.lawCheck.totalCount && (
-                  <span aria-hidden="true">✓</span>
-                )}
-                {`${t("state_law_checked_count")
-                  .replace("{checked}", String(state.lawCheck.checkedCount))
-                  .replace("{total}", String(state.lawCheck.totalCount))} · ${state.lawCheck.date[lang]}`}
-              </p>
+              <div className="mb-6 flex flex-col items-start gap-1.5">
+                <p
+                  data-testid="law-check-status"
+                  className="ctl-small m-0 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-semibold text-[var(--ink)]"
+                >
+                  {state.lawCheck.checkedCount === state.lawCheck.totalCount && (
+                    <span aria-hidden="true">✓</span>
+                  )}
+                  {`${t("state_law_checked_count")
+                    .replace("{checked}", String(state.lawCheck.checkedCount))
+                    .replace("{total}", String(state.lawCheck.totalCount))} · ${state.lawCheck.date[lang]}`}
+                </p>
+                <p className="ctl-small m-0 text-[var(--ink-2)]">
+                  {lang === "es"
+                    ? `Comparado por nosotros con el texto de la ley el ${state.lawCheck.date.es}. No revisado por un abogado.`
+                    : `Compared by us with the law's text on ${state.lawCheck.date.en}. Not reviewed by a lawyer.`}
+                </p>
+              </div>
             ) : (
               <div
                 data-testid="law-check-status"
@@ -301,14 +332,22 @@ export default function StateDetailPage() {
                           className="ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span className="font-display text-[length:var(--text-lead)] font-medium text-[var(--ink)]">
+                            <span
+                              lang={lang === "es" ? "en" : undefined}
+                              className="font-display text-[length:var(--text-lead)] font-medium text-[var(--ink)]"
+                            >
                               {org.name}
                             </span>
                             <span aria-hidden="true" className="font-mono text-[var(--action)]">
                               ↗
                             </span>
                           </div>
-                          <p className="ctl-small m-0 mt-1 text-[var(--ink-2)]">{org.desc}</p>
+                          <p lang={lang === "es" ? "en" : undefined} className="ctl-small m-0 mt-1 text-[var(--ink-2)]">
+                            {org.desc}
+                          </p>
+                          <span className="sr-only">
+                            {lang === "es" ? " (se abre en una nueva pestaña)" : " (opens in a new tab)"}
+                          </span>
                         </a>
                       </li>
                     ))}
@@ -343,15 +382,22 @@ export default function StateDetailPage() {
         )}
 
         {/* Ask about this state's law */}
-        <section aria-label={`Ask about ${state.name} renter rules`} className="bg-[var(--paper)] py-12 sm:py-16">
+        <section
+          aria-label={
+            lang === "es"
+              ? `Pregunta sobre las reglas de ${displayName}`
+              : `Ask about ${displayName} renter rules`
+          }
+          className="bg-[var(--paper)] py-12 sm:py-16"
+        >
           <div className="ctl-container flex flex-col gap-8">
             <AskPanel
               stateCode={state.code}
-              stateName={state.name}
+              stateName={displayName}
               heading={
                 lang === "es"
-                  ? `Pregunta sobre las reglas de ${state.name}`
-                  : `Ask about ${state.name} renter rules`
+                  ? `Pregunta sobre las reglas de ${displayName}`
+                  : `Ask about ${displayName} renter rules`
               }
             />
             <Notice />

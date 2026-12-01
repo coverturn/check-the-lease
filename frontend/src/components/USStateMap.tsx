@@ -3,6 +3,7 @@ import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { getStateColorTheme } from "@/lib/state-colors";
+import { getStateDisplayName } from "@/lib/states";
 import { cn } from "@/lib/utils";
 
 const GEO_URL = "/us-states.json";
@@ -92,9 +93,16 @@ interface USStateMapProps {
   onStateClick: (stateKey: string) => void;
   /** Stretch edge-to-edge and fill more vertical height on phone screens */
   fullBleedMobile?: boolean;
+  /** Optional anchor id placed after the map for the Skip the map link */
+  afterMapId?: string;
 }
 
-export function USStateMap({ selectedState, onStateClick, fullBleedMobile = false }: USStateMapProps) {
+export function USStateMap({
+  selectedState,
+  onStateClick,
+  fullBleedMobile = false,
+  afterMapId = "after-map",
+}: USStateMapProps) {
   const { lang } = useLanguage();
   const t = useT(lang);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -105,12 +113,21 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
   const handleClick = useCallback((abbr: string) => () => onStateClick(abbr), [onStateClick]);
 
   const active = hovered ?? selectedState ?? null;
+  const labelFor = (abbr: string) =>
+    lang === "es" ? getStateDisplayName(abbr, "es") || STATE_NAMES[abbr] || abbr : STATE_NAMES[abbr] || abbr;
 
   return (
     <div ref={wrapperRef} className="relative w-full">
+      <a
+        href={`#${afterMapId}`}
+        className="sr-only focus:not-sr-only focus:mb-3 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-[var(--radius-sm)] focus:border-2 focus:border-[var(--ink)] focus:bg-[var(--sun)] focus:px-4 focus:font-sans focus:text-[length:var(--text-small)] focus:font-semibold focus:text-[var(--ink)]"
+      >
+        {lang === "es" ? "Saltar el mapa" : "Skip the map"}
+      </a>
+
       <div
         className={cn(
-          "relative border-2 border-[var(--ink)] bg-[var(--map-ocean)] shadow-[var(--shadow-card)]",
+          "relative border-2 border-[var(--ink)] bg-[var(--map-ocean)]",
           fullBleedMobile
             ? "flex min-h-[48svh] items-center rounded-none border-x-0 sm:block sm:min-h-0 sm:rounded-[var(--radius-md)] sm:border-x-2"
             : "rounded-[var(--radius-md)]",
@@ -146,7 +163,7 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                       className="ctl-map-geo"
                       role="button"
                       tabIndex={0}
-                      aria-label={`${abbr} · ${STATE_NAMES[abbr] ?? abbr}`}
+                      aria-label={`${abbr} · ${labelFor(abbr)}`}
                       aria-pressed={isSelected}
                       onClick={handleClick(abbr)}
                       onKeyDown={(e) => {
@@ -162,21 +179,18 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                           fill: isSelected ? "var(--sun)" : fill,
                           stroke: "var(--ink)",
                           strokeWidth: isSelected ? 1.6 : isHov ? 1.1 : 0.6,
-                          outline: "none",
                           cursor: "pointer",
                         },
                         hover: {
                           fill: isSelected ? "var(--sun)" : fill,
                           stroke: "var(--ink)",
                           strokeWidth: 1.2,
-                          outline: "none",
                           cursor: "pointer",
                         },
                         pressed: {
                           fill: "var(--sun)",
                           stroke: "var(--ink)",
                           strokeWidth: 1.8,
-                          outline: "none",
                           cursor: "pointer",
                         },
                       }}
@@ -197,7 +211,7 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
           {active && (
             <div className="rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--ink)] px-3 py-2 text-[var(--paper)]">
               <div className="font-display text-[length:var(--text-body)] italic leading-tight">
-                {STATE_NAMES[active] ?? active}
+                {labelFor(active)}
               </div>
               <div className="ctl-label mt-0.5 text-[var(--on-dark-2)]">
                 {t("map_hover_hint")}
@@ -215,7 +229,7 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                 key={abbr}
                 type="button"
                 onClick={() => onStateClick(abbr)}
-                aria-label={`${abbr} · ${STATE_NAMES[abbr] ?? abbr}`}
+                aria-label={`${abbr} · ${labelFor(abbr)}`}
                 aria-pressed={isSelected}
                 className={cn(
                   "min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold cursor-pointer transition-colors duration-150",
@@ -231,14 +245,14 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
         </div>
       </div>
 
-      {/* Territories in ONE sideways-scrolling row */}
-      <div className={cn("mt-4", fullBleedMobile && "px-4 sm:px-0")}>
+      {/* Territories wrapped cleanly so none are cut off */}
+      <div id={afterMapId} className={cn("mt-4", fullBleedMobile && "px-4 sm:px-0")}>
         <div className="ctl-label mb-2 text-[var(--ink-2)]">{t("map_territories_label")}</div>
 
-        <div className="flex gap-2 overflow-x-auto pb-2">
+        <div className="flex flex-wrap gap-2">
           {TERRITORY_CODES.map((abbr) => {
             const isSelected = selectedState === abbr;
-            const name = STATE_NAMES[abbr] ?? abbr;
+            const name = labelFor(abbr);
             const fillVar = getStateColorTheme(abbr).bgVar;
             return (
               <button
@@ -248,10 +262,10 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                 aria-pressed={isSelected}
                 aria-label={`${abbr} ${name}`}
                 className={cn(
-                  "min-h-[44px] shrink-0 inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-4 py-2 text-left cursor-pointer transition-colors duration-150",
+                  "ctl-pressable min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-3.5 py-2 text-left cursor-pointer transition-colors duration-150",
                   isSelected
                     ? "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)] shadow-[var(--shadow-control)]"
-                    : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-2)]",
+                    : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--paper-2)]",
                 )}
               >
                 <span
@@ -262,7 +276,7 @@ export function USStateMap({ selectedState, onStateClick, fullBleedMobile = fals
                 <span className="font-mono text-[length:var(--text-label)] font-bold">
                   {abbr}
                 </span>
-                <span className="whitespace-nowrap font-sans text-[length:var(--text-small)] font-medium">
+                <span className="font-sans text-[length:var(--text-small)] font-medium">
                   {name}
                 </span>
               </button>

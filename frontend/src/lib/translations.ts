@@ -467,8 +467,8 @@ export const T = {
     es: "Líneas y guías gratis en todo Estados Unidos.",
   },
   state_back_all: {
-    en: "All states",
-    es: "Todos los estados",
+    en: "All states and territories",
+    es: "Todos los estados y territorios",
   },
   state_rules_heading: {
     en: "Renter rules",
