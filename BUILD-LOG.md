@@ -156,6 +156,19 @@
 - Plain-language versions of all 527 rules written by Neon, in English and Spanish, region by region. The reviewer compared every number in every plain rule against its original by script: 527 compared, none changed.
 - That same script exposed the data: 196 of the 527 rules are identical sentences repeated across five or more jurisdictions, from sixteen templates. One repair-and-deduct sentence appears in 28. The rule set is partly generated, not read from each state's law. Every unchecked state page now says so, and the verification pass will take the template rules first.
 
+**Night shift (30 November, 20:15 to 1 December, 00:10)**
+- Neon closed every audit finding on `v2-audit-fixes` (isolated file parsing, the retired California rule, a replay eval built from real model responses, injection threshold raised to 1.0, real PDF and Word fixtures, refusal to apply one state's rules to another state's lease). Reviewer re-run: 168 passed. Pull request #9. The hardened engine was redeployed to Cloud Run.
+- False alarms (`v2-precision`, pull request #10). On the original twelve leases precision went from 0.54 to 1.00 and recall from 0.91 to 0.96, with nothing flagged on clean leases. On twelve new harder leases precision is 1.00 and recall is 0.57, which fails the 0.70 threshold and was left failing. Two of the six misses were one case that errored on the model provider.
+- Front end: all 56 jurisdictions in plain English and Spanish, the real-engine proxy built behind a flag and locked to three routes (not deployed, no key touched), failure states, the progress screen, an eight-screen "How it works", draft version 2 privacy and terms behind a DRAFT banner. 51 tests. Pull request #7.
+- GitHub refused pushes for two hours ("at least one email address must be verified"). The owner's domain email was down, so the account had no verified address. Fixed by adding a second email. Work was safe on the Mac and in the reviewer's workspace throughout.
+- Third usage limit at about 21:50, resetting at 00:45. The owner's instruction: when Neon is out, the reviewer does the work.
+- Reviewer, while Neon was out:
+  - `v2-verification` (pull request #11): every rule carries a status. An unchecked rule can never produce a high-confidence finding and says so in the result. California was then checked against the collected statute text by reading it: seven rules have a word-for-word supporting quote, and a test proves each quote is in the statute. Three could not be checked (one cites a law never collected, one rests on a court case, one sentence covers six sections). The reviewer had told the owner "California is checked". It was seven of ten. The state page now says so rule by rule.
+  - The migration marks the 196 template rules and writes `docs/template-rules.md`.
+  - `v2-decisions` (pull request #12): the run keeps a decision log with no lease text, and the eval report says where each missed issue was lost. Before this, a miss looked the same whether the clause was never extracted or the second pass threw the flag out.
+  - Front end (`v2-frontend-claude`): per-rule "Checked" and "Not yet checked", no footer inside the check flow, file name on the progress screen.
+- Three independent audits of the preview were started at the owner's request (design, AI product, plain language and accessibility), each blind to the reviewer's opinions and to each other.
+
 ## Case study notes (kept up to date for chat 3)
 
 **How it was built**
@@ -177,6 +190,10 @@
 | The first home page overwhelmed its own owner | He opened it on his phone. The reviewer had approved it |
 | The agent's self-check passed a visible placeholder | The reviewer read the page instead of the report |
 | Approvals stalled for 35 minutes, twice | The Mac's screen lock blocks clicks but not screenshots |
+| "California is checked" was really seven rules of ten | The reviewer read the statute text to write the quotes, instead of trusting the label |
+| Two new tests passed on the code they were meant to catch | Running each new test against the old code before trusting it |
+| Recall of 0.57 on harder leases, with no way to say why | The results recorded findings but not what was dropped. A decision log was added |
+| Pushes refused for two hours | The account's only email was on a domain that was down |
 
 **What went right**
 - A working eight-step engine, retrieval and an eval harness within three hours of the first prompt.
@@ -190,7 +207,10 @@
 - 196 of the 527 rules are template sentences repeated across five or more jurisdictions.
 - First live scan: 22 calls, 37 seconds. After concurrency: 13 calls, about 20 seconds.
 - First eval, draft labels: recall 0.91, precision 0.54, grounding 100 percent, 6 false alarms on 2 clean leases.
-- Audit: 9 must-fix, 15 should-fix.
+- Audit: 9 must-fix, 15 should-fix. All addressed by the end of 30 November.
+- After the precision work: original set precision 1.00, recall 0.96. Harder set precision 1.00, recall 0.57.
+- California: 7 of 10 active rules supported by a verbatim statute quote.
+- Tests: 200 engine, 51 front end.
 
 **Audit fixes by the reviewer during the pause (30 November, 12:00)**
 - With Neon paused, Claude fixed four audit findings directly on `v2-audit-fixes`: upload caps (1, in part), provider error bodies (6), citations tied to their rule (14), blank model output (15). 12 new tests. Full suite: 109 passed, 4 skipped.
