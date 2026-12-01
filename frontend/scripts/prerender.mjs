@@ -187,7 +187,7 @@ for (const state of states) {
           : ""
       }
       ${
-        state.programs.length > 0
+        false && state.programs.length > 0
           ? `<section>
         <h2>Housing help (${state.programs.length})</h2>
         <ul>

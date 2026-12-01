@@ -17,6 +17,10 @@ import { getStateByCode, type StateRule } from "@/lib/states";
 import { getStateColorTheme } from "@/lib/state-colors";
 import { track } from "@/lib/analytics";
 
+// The housing programme entries have not been fact-checked (an independent audit found
+// wrong and out-of-date entries), so they stay hidden until each one is checked.
+const SHOW_HOUSING_PROGRAMS = false;
+
 function StateRuleCard({ rule, index }: { rule: StateRule; index: number }) {
   const { lang } = useLanguage();
   const t = useT(lang);
@@ -218,13 +222,30 @@ export default function StateDetailPage() {
             <h2 id="rules-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
               {t("state_rules_heading")} ({state.rights.length})
             </h2>
-            <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">
-              {state.lawCheck
-                ? `${t("state_law_checked_count")
-                    .replace("{checked}", String(state.lawCheck.checkedCount))
-                    .replace("{total}", String(state.lawCheck.totalCount))} · ${state.lawCheck.date[lang]}`
-                : t("state_law_unchecked")}
-            </p>
+            {state.lawCheck ? (
+              <p
+                data-testid="law-check-status"
+                className="ctl-small m-0 mb-6 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-semibold text-[var(--ink)]"
+              >
+                <span aria-hidden="true">✓</span>
+                {`${t("state_law_checked_count")
+                  .replace("{checked}", String(state.lawCheck.checkedCount))
+                  .replace("{total}", String(state.lawCheck.totalCount))} · ${state.lawCheck.date[lang]}`}
+              </p>
+            ) : (
+              <div
+                data-testid="law-check-status"
+                role="note"
+                className="mb-6 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 py-3 text-[var(--ink)]"
+              >
+                <p className="ctl-body m-0 font-semibold">
+                  <span aria-hidden="true">! </span>
+                  {t("state_law_unchecked_title")}
+                </p>
+                <p className="ctl-small m-0 mt-1">{t("state_law_unchecked")}</p>
+                <p className="ctl-small m-0 mt-1">{t("state_law_unchecked_body")}</p>
+              </div>
+            )}
             {lang === "es" && !state.rights.every((r) => Boolean(r.plain)) && (
               <p className="ctl-small m-0 -mt-4 mb-6 text-[var(--ink-2)]">
                 Las citas y resúmenes originales de cada estado se muestran en inglés.
@@ -291,7 +312,7 @@ export default function StateDetailPage() {
                 </div>
               )}
 
-              {state.programs.length > 0 && (
+              {SHOW_HOUSING_PROGRAMS && state.programs.length > 0 && (
                 <div>
                   <h2 id="programs-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                     {t("state_programs_heading")}

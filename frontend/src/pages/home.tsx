@@ -120,6 +120,18 @@ export default function Home() {
             >
               {t("home_quiet")}
             </p>
+            <p className="m-0 mt-4">
+              <a
+                href="/results/demo"
+                className={
+                  isNavyHero
+                    ? "inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] underline underline-offset-4"
+                    : "inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4"
+                }
+              >
+                {t("home_sample_link")}
+              </a>
+            </p>
           </div>
         </section>
 

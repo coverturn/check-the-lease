@@ -23,8 +23,8 @@ export const T = {
   footer_privacy: { en: "Privacy", es: "Privacidad" },
   footer_terms: { en: "Terms", es: "Términos" },
   footer_tagline: {
-    en: "Free lease check. 527 rules in 56 states and territories. No account.",
-    es: "Revisión gratis. 527 reglas en 56 estados y territorios. Sin cuenta.",
+    en: "Free lease check. No account. We are still checking our rules against the law.",
+    es: "Revisión gratis. Sin cuenta. Aún estamos revisando nuestras reglas contra la ley.",
   },
   footer_copyright: {
     en: "© 2026 Check the Lease.",
@@ -55,6 +55,12 @@ export const T = {
     es: "Lo leemos y te mostramos qué puede ser riesgoso.",
   },
   home_cta: { en: "Check my lease", es: "Revisar mi contrato" },
+  home_sample_link: { en: "See a sample report", es: "Ver un informe de ejemplo" },
+  state_law_unchecked_title: { en: "Not checked yet", es: "Aún sin revisar" },
+  state_law_unchecked_body: {
+    en: "Treat these rules as a rough guide. Ask free legal help before you act.",
+    es: "Usa estas reglas como guía general. Pide ayuda legal gratis antes de actuar.",
+  },
   home_quiet: {
     en: "Free. No account. Not stored.",
     es: "Gratis. Sin cuenta. No se guarda.",
