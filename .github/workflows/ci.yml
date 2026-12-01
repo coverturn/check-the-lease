@@ -80,9 +80,9 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
           pip install --upgrade pip && pip install -e ".[dev]"
-      - run: ruff check scripts/law engine/packs/exporter.py engine/tests/test_law_toolkit.py
-      - run: mypy scripts/law engine/packs/exporter.py engine/tests/test_law_toolkit.py
-      - run: pytest -q engine/tests/test_law_toolkit.py engine/tests/test_rule_importer_and_confirmed_only.py engine/tests/test_sources_and_coverage.py
+      - run: ruff check scripts/law engine/packs/exporter.py engine/packs/importer.py engine/db/coverage.py engine/tests/test_law_toolkit.py engine/tests/test_law_toolkit_extensions.py
+      - run: mypy scripts/law engine/packs/exporter.py engine/packs/importer.py engine/db/coverage.py engine/tests/test_law_toolkit.py engine/tests/test_law_toolkit_extensions.py
+      - run: pytest -q engine/tests/test_law_toolkit.py engine/tests/test_law_toolkit_extensions.py engine/tests/test_rule_importer_and_confirmed_only.py engine/tests/test_sources_and_coverage.py
 
   security:
     name: Dependency audit, secret scan, and code scanning

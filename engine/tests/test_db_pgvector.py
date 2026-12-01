@@ -249,3 +249,111 @@ def test_sample_pack_loads_twice_without_duplicates_in_db() -> None:
                 cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (test_pack_id,))
                 cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", (test_pack_id,))
             conn.commit()
+
+
+def test_db_coverage_and_spanish_gaps_hydration_from_postgres() -> None:
+    from fastapi.testclient import TestClient
+
+    from engine.app.main import create_app
+    from engine.db.coverage import get_coverage_from_db
+
+    run_migrations(DATABASE_URL)
+    base = _make_test_pack()
+    pack_id = "test-db-coverage-pack"
+    base.config.id = pack_id
+    base.config.jurisdictions = {"Z4": "Confirmed State", "Z5": "Draft State"}
+    base.statutes = {}
+    base.rules = {
+        "Z4": [
+            Rule(
+                id="cov.Z4.001",
+                plain="Deposit returned in 30 days.",
+                plain_es="El depósito se devuelve en 30 días.",
+                text="Landlord must return security deposit within 30 days.",
+                full_es="El arrendador debe devolver el depósito en 30 días.",
+                gaps=["Local ordinances may be stricter."],
+                citation="Z4 Code § 1",
+                clause_types=["deposit"],
+                status="confirmed",
+                last_checked=date(2026, 12, 1),
+            ),
+            Rule(
+                id="cov.Z4.002",
+                text="Unconfirmed draft rule.",
+                citation="Z4 Code § 2",
+                clause_types=["deposit"],
+                status="not_confirmed",
+            ),
+            Rule(
+                id="cov.Z4.003",
+                text="Retired old rule.",
+                citation="Z4 Code § 3",
+                clause_types=["deposit"],
+                status="retired",
+                retired=True,
+            ),
+        ],
+        "Z5": [
+            Rule(
+                id="cov.Z5.001",
+                text="Draft-only place rule.",
+                citation="Z5 Code § 1",
+                clause_types=["entry"],
+                status="not_confirmed",
+            ),
+        ],
+    }
+    embedder = FakeEmbedder()
+    try:
+        load_pack_into_db(base, embedder, database_url=DATABASE_URL)
+        cov = get_coverage_from_db(DATABASE_URL, pack_id=pack_id, today=date(2026, 12, 1))
+        assert cov.source == "database"
+        assert cov.places_with_confirmed_rules == 1
+        assert cov.confirmed == 1
+        assert cov.not_confirmed == 2
+        assert cov.retired == 1
+
+        by_code = {p.code: p for p in cov.places}
+        assert by_code["Z4"].confirmed == 1
+        assert by_code["Z4"].not_confirmed == 1
+        assert by_code["Z4"].retired == 1
+        assert by_code["Z4"].last_checked == "2026-12-01"
+        assert by_code["Z5"].confirmed == 0
+        assert by_code["Z5"].last_checked is None
+
+        app = create_app(pack=base, database_url=DATABASE_URL)
+        resp = TestClient(app).get("/v1/coverage")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["source"] == "database"
+        assert body["places_with_confirmed_rules"] == 1
+        assert body["totals"]["confirmed"] == 1
+        assert body["totals"]["not_confirmed"] == 2
+        assert body["totals"]["retired"] == 1
+
+        # Verify pgvector retriever hydrates plain_es, full_es, gaps from PostgreSQL.
+        empty_pack = base.model_copy(update={"rules": {"Z4": [], "Z5": []}})
+        retriever = PgVectorRuleRetriever(empty_pack, database_url=DATABASE_URL, embedder=embedder)
+        hits = retriever.retrieve(
+            Clause(
+                clause_type="deposit",
+                label="Deposit",
+                value="90 days",
+                original_quote="Deposit returned in 90 days.",
+            ),
+            "Z4",
+        )
+        by_id = {h.rule.id: h.rule for h in hits}
+        assert by_id["cov.Z4.001"].plain_es == "El depósito se devuelve en 30 días."
+        assert by_id["cov.Z4.001"].full_es == "El arrendador debe devolver el depósito en 30 días."
+        assert by_id["cov.Z4.001"].gaps == ["Local ordinances may be stricter."]
+    finally:
+        with connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM retired_rules WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM rules WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM programs WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (pack_id,))
+                cur.execute("DELETE FROM pack_metadata WHERE pack_id = %s", (pack_id,))
+            conn.commit()

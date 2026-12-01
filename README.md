@@ -80,6 +80,33 @@ npm run build:frontend
 npm run deploy      # wrangler deploy
 ```
 
+## Law toolkit (`scripts/law`) & audited rules
+
+The repository includes a reusable, tested Python toolkit (`scripts/law/`) and rule-pack CLI (`python -m engine rules ...`) for collecting official statutes, verifying quotes, importing audited rules, exporting front-end JSON + `coverage.json`, and running report-only source checks:
+
+```bash
+# Collect statutes (single page, whole chapter HTML with multi-version support, or official PDF)
+python -m scripts.law collect page --url <URL> --out <file.md> --citation "<cite>" --collected-by <name>
+python -m scripts.law collect chapter --url <URL> --out-dir <dir> --section-regex '<regex>' --collected-by <name>
+python -m scripts.law collect pdf --url <URL> --out-dir <dir> --section-regex '<regex>' --collected-by <name>
+
+# Verify statute integrity, completeness, rule quotes, and per-place tracker status
+python -m scripts.law integrity --statutes-dir <dir> --report-out integrity.json
+python -m scripts.law completeness --statutes-dir <dir>
+python -m scripts.law quotes --rules-file <ST-final-rules.yaml> --statutes-dir <dir>
+python -m scripts.law tracker --pack-path <pack> --integrity-report integrity.json
+
+# Report-only daily fingerprint check (exit 0=unchanged, 1=changed, 2=unreachable; --apply runs Day-11 downgrades)
+python -m scripts.law daily --pack <pack> --report law-daily-report.md
+
+# Batch dry-run, single-place audited import, and front-end JSON export (+ DB-computed coverage.json)
+python -m engine rules import-dir <folder> --dry-run --approved-by <name> --approved-on YYYY-MM-DD
+python -m engine rules import <ST-final-rules.yaml> --place <ST> --approved-by <name> --approved-on YYYY-MM-DD
+python -m engine rules export --place ALL --pack-path <pack> --out-dir <out>
+```
+
+See [engine/README.md](engine/README.md) for full details, database setup, and API endpoints (`GET /v1/coverage`, `POST /v1/scans`, `POST /v1/ask`).
+
 ---
 
 Built by [Ishmael McCalla](https://ishmaelmccalla.com).

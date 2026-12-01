@@ -84,3 +84,37 @@ DATABASE_URL=postgresql://ctl@127.0.0.1:5432/check_the_lease pytest -m db
 python scripts/collect_statutes.py --jurisdiction CA
 DATABASE_URL=postgresql://ctl@127.0.0.1:5432/check_the_lease python -m evals.retrieval.runner
 ```
+
+## Law toolkit (`scripts/law`) and audited rule workflow
+
+All official-law collection and checks share one polite HTTP client (`scripts/law/http.py`: clear `User-Agent`, timeout, bounded retries, same-host redirects, and `robots.txt` compliance).
+
+```bash
+# 1) Collect official statute text (one section page, whole chapter HTML, or official PDF via pdftotext)
+python -m scripts.law collect page --url <URL> --out packs/full/statutes/TX/prop-92.103.md \
+  --citation "Tex. Prop. Code § 92.103" --collected-by owner
+python -m scripts.law collect chapter --url <CHAPTER_URL> --out-dir packs/full/statutes/TX \
+  --section-regex '^Sec\.\s+(\d+\.\d+)\.' --citation-prefix "Tex. Prop. Code §" --slug-prefix prop- --collected-by owner
+python -m scripts.law collect pdf --url <PDF_URL> --out-dir packs/full/statutes/ND \
+  --section-regex '^(\d+-\d+-\d+\.\d+)\.' --citation-prefix "N.D. Cent. Code §" --slug-prefix ndcc- --collected-by owner
+
+# 2) Check collected statute integrity, completeness, and rule quotes
+python -m scripts.law integrity --statutes-dir packs/full/statutes --report-out integrity.json
+python -m scripts.law completeness --statutes-dir packs/full/statutes
+python -m scripts.law quotes --rules-file rewrite/TX-final-rules.yaml --statutes-dir packs/full/statutes/TX
+python -m scripts.law tracker --pack-path packs/full --integrity-report integrity.json
+
+# 3) Daily check runner (report-only by default; exit 0=unchanged, 1=changed, 2=unreachable)
+#    Downgrading stays in the Day-11 path and runs only with an explicit --apply flag.
+python -m scripts.law daily --pack packs/sample --report law-daily-report.md
+
+# 4) Audited rule import, batch dry-run, and front-end JSON export (+ coverage.json)
+python -m engine rules import-dir rewrite/ --dry-run --approved-by owner --approved-on 2026-12-01
+python -m engine rules import rewrite/TX-final-rules.yaml --place TX --approved-by owner --approved-on 2026-12-01
+python -m engine rules export --place ALL --pack-path packs/full --out-dir exports/
+```
+
+Notes:
+- `GET /v1/coverage` and `coverage.json` compute totals directly from PostgreSQL when `DATABASE_URL` / `--database-url` is configured (`places_with_confirmed_rules`, `confirmed`, `not_confirmed`, `retired`, and per-place counts plus `last_checked`).
+- Rules support optional Spanish text (`plain_es`, `full_es`) and free-text `gaps` notes carried through import, export, and `/v1/scans` findings.
+- The GitHub Actions workflow `.github/workflows/law-daily-check.yml` is manual-trigger only (`workflow_dispatch`, no schedule).
