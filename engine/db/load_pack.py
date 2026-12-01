@@ -57,6 +57,25 @@ class LoadPackSummary(BaseModel):
     programs: int
     peak_memory_mb: float = 0.0
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, LoadPackSummary):
+            return NotImplemented
+        return (
+            self.pack_id,
+            self.pack_version,
+            self.jurisdictions,
+            self.rules,
+            self.statute_chunks,
+            self.programs,
+        ) == (
+            other.pack_id,
+            other.pack_version,
+            other.jurisdictions,
+            other.rules,
+            other.statute_chunks,
+            other.programs,
+        )
+
 
 def _rule_embedding_text(rule: Rule) -> str:
     """Build the text string embedded for a rule."""
