@@ -122,3 +122,61 @@ def test_eval_reports_provider_errors_separately_and_still_fails_thresholds() ->
 
     md = render_markdown_summary(report)
     assert "**Provider errors:** 1 (hard-05-long-buried-deposit-entry)" in md
+
+
+def test_groq_retries_empty_content_and_json_validate_failed_once() -> None:
+    calls = 0
+    sleeps: list[float] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "model": "openai/gpt-oss-120b",
+                    "choices": [{"message": {"content": "   "}}],
+                    "usage": {"prompt_tokens": 5, "completion_tokens": 0, "total_tokens": 5},
+                },
+            )
+        return _ok_groq_response()
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    llm = GroqLLM(
+        api_key="test-key",
+        client=client,
+        max_provider_retries=1,
+        provider_retry_backoff_seconds=1.0,
+        sleep_fn=sleeps.append,
+    )
+    resp = llm.complete([Message(role="user", content="hello")])
+    assert resp.text == '{"ok": true}'
+    assert calls == 2
+    assert sleeps == [1.0]
+
+    calls2 = 0
+    sleeps2: list[float] = []
+
+    def handler2(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls2
+        calls2 += 1
+        if calls2 == 1:
+            return httpx.Response(
+                400,
+                json={"error": {"type": "invalid_request_error", "code": "json_validate_failed"}},
+            )
+        return _ok_groq_response()
+
+    client2 = httpx.Client(transport=httpx.MockTransport(handler2))
+    llm2 = GroqLLM(
+        api_key="test-key",
+        client=client2,
+        max_provider_retries=1,
+        provider_retry_backoff_seconds=1.0,
+        sleep_fn=sleeps2.append,
+    )
+    resp2 = llm2.complete([Message(role="user", content="hello")])
+    assert resp2.text == '{"ok": true}'
+    assert calls2 == 2
+    assert sleeps2 == [1.0]

@@ -252,6 +252,7 @@ def run_pipeline(
                         pack,
                         active_retriever,
                         collector,
+                        document_header=document.text[:500],
                         max_concurrency=max_concurrency,
                         decisions=decisions,
                     ),

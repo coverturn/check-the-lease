@@ -210,6 +210,7 @@ def analyse_clauses(
     retriever: RuleRetriever,
     llm: LLMClient,
     *,
+    document_header: str | None = None,
     max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
     decisions: list[Decision] | None = None,
 ) -> tuple[list[Finding], list[LLMResponse]]:
@@ -223,9 +224,14 @@ def analyse_clauses(
         if plan.jurisdiction
         else (intake.state or "unknown")
     )
-    all_terms_summary = "\n".join(
-        f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses
-    )
+    terms_lines = [f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses]
+    if document_header and document_header.strip():
+        all_terms_summary = (
+            f"Document header (property / landlord details):\n{document_header.strip()}\n\n"
+            f"Extracted terms:\n" + "\n".join(terms_lines)
+        )
+    else:
+        all_terms_summary = "\n".join(terms_lines)
 
     def run_for(clause: Clause) -> tuple[list[Finding], list[LLMResponse]]:
         return _analyse_one_clause(

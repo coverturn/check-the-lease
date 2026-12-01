@@ -212,40 +212,60 @@ class GroqLLM(LLMClient):
                     self._sleep(wait)
                 continue
 
-            break
+            if response.status_code == 400 and provider_attempts < self._max_provider_retries:
+                detail = _safe_error_detail(response)
+                if "json_validate_failed" in detail:
+                    provider_attempts += 1
+                    wait = self._provider_retry_backoff_seconds * provider_attempts
+                    if wait > 0:
+                        self._sleep(wait)
+                    continue
 
-        assert response is not None
-        duration_ms = (time.perf_counter() - started) * 1000.0
+            if response.status_code >= 400:
+                break
 
-        if response.status_code >= 400:
-            raise LLMProviderError(
-                f"Model provider returned HTTP {response.status_code}",
-                status_code=response.status_code,
-                detail=_safe_error_detail(response),
+            try:
+                data = response.json()
+            except ValueError as exc:
+                if provider_attempts < self._max_provider_retries:
+                    provider_attempts += 1
+                    wait = self._provider_retry_backoff_seconds * provider_attempts
+                    if wait > 0:
+                        self._sleep(wait)
+                    continue
+                raise LLMProviderError("Model provider returned invalid JSON") from exc
+
+            choices = data.get("choices") or []
+            content = choices[0].get("message", {}).get("content") if choices else None
+            if not isinstance(content, str) or not content.strip():
+                if provider_attempts < self._max_provider_retries:
+                    provider_attempts += 1
+                    wait = self._provider_retry_backoff_seconds * provider_attempts
+                    if wait > 0:
+                        self._sleep(wait)
+                    continue
+                raise LLMProviderError("Model provider returned empty content")
+
+            duration_ms = (time.perf_counter() - started) * 1000.0
+            usage = data.get("usage") or {}
+            prompt_tokens = int(usage.get("prompt_tokens") or 0)
+            completion_tokens = int(usage.get("completion_tokens") or 0)
+            total_tokens = int(usage.get("total_tokens") or (prompt_tokens + completion_tokens))
+            resolved_model = str(data.get("model") or self.model)
+
+            return LLMResponse(
+                text=content,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=total_tokens,
+                duration_ms=duration_ms,
+                model=resolved_model,
+                cost_usd=estimate_cost_usd(resolved_model, prompt_tokens, completion_tokens),
             )
 
-        try:
-            data = response.json()
-        except ValueError as exc:
-            raise LLMProviderError("Model provider returned invalid JSON") from exc
-
-        choices = data.get("choices") or []
-        content = choices[0].get("message", {}).get("content") if choices else None
-        if not isinstance(content, str) or not content.strip():
-            raise LLMProviderError("Model provider returned empty content")
-
-        usage = data.get("usage") or {}
-        prompt_tokens = int(usage.get("prompt_tokens") or 0)
-        completion_tokens = int(usage.get("completion_tokens") or 0)
-        total_tokens = int(usage.get("total_tokens") or (prompt_tokens + completion_tokens))
-        resolved_model = str(data.get("model") or self.model)
-
-        return LLMResponse(
-            text=content,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            total_tokens=total_tokens,
-            duration_ms=duration_ms,
-            model=resolved_model,
-            cost_usd=estimate_cost_usd(resolved_model, prompt_tokens, completion_tokens),
+        assert response is not None
+        raise LLMProviderError(
+            f"Model provider returned HTTP {response.status_code}",
+            status_code=response.status_code,
+            detail=_safe_error_detail(response),
         )
