@@ -243,3 +243,11 @@
 - Reviewer applied the merged deck on `v2-frontend-claude`: about 90 strings in both languages, the sample report, privacy, terms, about, footer, how it works (eight screens to four). 52 tests pass. No word-budget or reading-level test was loosened; where new copy went over budget, the copy was cut.
 - Left for the owner: whether to say an AI service reads the lease at upload, and the final privacy and terms text. Left for Neon: `prompts/day-12-copy-deck.md` (Spanish rules use "usted" in 240 rules and "tú" in 216; make it one voice).
 - Lesson for the case study: the honest label I added to the footer a few hours earlier ("we are still checking our rules") was itself the problem. Honesty belongs next to the rule it is about, once.
+
+## 1 Dec 2026, 01:00 to 01:25: state law checks under way
+
+- Neon resumed at 00:59. Engine merged the reviewer's verification and decision-log work, then started stage 9.
+- By 01:25: official statute text collected for Arizona, California, Florida, Virginia and Washington (53 of 64 citations). Texas returned 0 of 10 from its official site and needs another route.
+- 45 rules compared so far: 26 confirmed with a verbatim quote, 1 corrected, 17 contradicted by the statute and listed in `packs/full/REVIEW.md` for the owner. None auto-corrected.
+- Early signal for the case study: about one rule in three does not match its own statute. Example: the Arizona repair rule adds a 10-day deadline the statute does not contain.
+- Front end merged the copy deck branch with no conflicts.
