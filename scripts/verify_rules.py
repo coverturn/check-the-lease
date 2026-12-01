@@ -62,7 +62,10 @@ Strict rules:
    (character-for-character, verbatim) from the provided statute text, at least 25
    characters long, proving your verdict. Set `statute_ref` to the exact
    `STATUTE_REF` header containing that quote.
-4. Be especially skeptical of template rules (such as generic "may withhold rent or
+4. When `verdict` is `"contradicts"`, also write `proposed_replacement`: one plain-English
+   replacement sentence built ONLY from the quoted statute text (so a human reviewer can
+   approve it directly). Leave `proposed_replacement` empty for `"supports"` or `"cannot_tell"`.
+5. Be especially skeptical of template rules (such as generic "may withhold rent or
    repair and deduct", "30 days' notice", "6 months retaliation presumption", or
    "specific written disclosures"). If the statute only permits repair-and-deduct
    and does NOT permit rent withholding, or has a different deadline, answer
@@ -77,6 +80,7 @@ class VerificationVerdict(BaseModel):
     verdict: Literal["supports", "contradicts", "cannot_tell"]
     statute_ref: str = ""
     supporting_quote: str = ""
+    proposed_replacement: str = ""
     reason: str = Field(min_length=1)
 
 
@@ -241,6 +245,7 @@ def _write_review_md(review_path: Path, ledger: dict[str, dict[str, Any]]) -> No
     ]
     for rid, item in contradictions:
         tmpl = "Yes (`template: true`)" if item.get("template") else "No"
+        proposed = str(item.get("proposed_replacement") or "").strip()
         lines.extend(
             [
                 f"## `{rid}` ({item.get('jurisdiction', '')})",
@@ -249,6 +254,7 @@ def _write_review_md(review_path: Path, ledger: dict[str, dict[str, Any]]) -> No
                 f"- **Rule citation:** {item.get('citation', '')}",
                 f"- **Reason:** {item.get('reason', '')}",
                 f"- **Statute quote:** > {item.get('quote', '')}",
+                f"- **Proposed replacement:** {proposed or '(pending)'}",
                 f"- **Official URL:** {item.get('source_url', '')}",
                 "",
             ]
@@ -501,6 +507,7 @@ def verify_rules(
                 "reason": verdict_obj.reason,
                 "quote": verbatim_quote or verdict_obj.supporting_quote.strip(),
                 "quote_verified": verbatim_quote is not None,
+                "proposed_replacement": verdict_obj.proposed_replacement.strip(),
                 "source_url": doc_for_url.source_url,
                 "checked_on": checked_date,
             }
