@@ -34,6 +34,32 @@ class PgVectorRuleRetriever(RuleRetriever):
         self._top_k_rules = top_k_rules
         self._top_k_passages_per_rule = top_k_passages_per_rule
         self._version_checked = False
+        self._pack_rules: dict[str, Rule] = {
+            rule.id: rule for rules in pack.rules.values() for rule in rules
+        }
+
+    def _hydrate_rule(self, row: Any) -> Rule:
+        """Build a Rule from a SQL row while preserving pack verification and template metadata."""
+        rule_id = str(row[0])
+        pack_rule = self._pack_rules.get(rule_id)
+        if pack_rule is not None:
+            return pack_rule.model_copy(
+                update={
+                    "text": row[1],
+                    "citation": row[2],
+                    "clause_types": list(row[3] or []),
+                    "statute_refs": list(row[4] or []),
+                    "applies_to": list(row[5] or ["renter", "landlord"]),
+                }
+            )
+        return Rule(
+            id=rule_id,
+            text=row[1],
+            citation=row[2],
+            clause_types=list(row[3] or []),
+            statute_refs=list(row[4] or []),
+            applies_to=list(row[5] or ["renter", "landlord"]),
+        )
 
     def check_pack_version(self, cur: Any) -> bool:
         """Compare DB pack_metadata.pack_version against the loaded pack version tag."""
@@ -127,14 +153,7 @@ class PgVectorRuleRetriever(RuleRetriever):
                 rule_rows: list[Any] = cur.fetchall()
 
                 for row in rule_rows:
-                    rule = Rule(
-                        id=row[0],
-                        text=row[1],
-                        citation=row[2],
-                        clause_types=list(row[3] or []),
-                        statute_refs=list(row[4] or []),
-                        applies_to=list(row[5] or ["renter", "landlord"]),
-                    )
+                    rule = self._hydrate_rule(row)
                     score = round(float(row[6]), 4)
                     passages = self._fetch_passages(
                         cur,
@@ -187,14 +206,7 @@ class PgVectorRuleRetriever(RuleRetriever):
                 )
                 query_rule_rows: list[Any] = cur.fetchall()
                 for row in query_rule_rows:
-                    rule = Rule(
-                        id=row[0],
-                        text=row[1],
-                        citation=row[2],
-                        clause_types=list(row[3] or []),
-                        statute_refs=list(row[4] or []),
-                        applies_to=list(row[5] or ["renter", "landlord"]),
-                    )
+                    rule = self._hydrate_rule(row)
                     score = round(float(row[6]), 4)
                     passages = self._fetch_passages(
                         cur,

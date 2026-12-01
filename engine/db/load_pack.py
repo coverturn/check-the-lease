@@ -2,12 +2,48 @@
 
 from __future__ import annotations
 
+import gc
+import logging
+import resource
+import sys
+from collections.abc import Sequence
+
 from pydantic import BaseModel
 
 from engine.db.connection import connect
 from engine.packs.schema import Pack, Rule
 from engine.retrieval.chunking import StatuteChunk, chunk_statute
 from engine.retrieval.embeddings import Embedder
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_EMBED_BATCH_SIZE = 32
+
+
+def _peak_memory_mb() -> float:
+    """Return process peak resident set size in MiB (Linux reports KiB, macOS reports bytes)."""
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "darwin":
+        return round(rss / (1024 * 1024), 1)
+    return round(rss / 1024, 1)
+
+
+def _embed_in_batches(
+    texts: Sequence[str],
+    embedder: Embedder,
+    *,
+    batch_size: int = DEFAULT_EMBED_BATCH_SIZE,
+) -> list[list[float]]:
+    """Embed texts in bounded batches and reclaim memory between batches."""
+    vectors: list[list[float]] = []
+    if not texts:
+        return vectors
+    step = max(1, batch_size)
+    for start in range(0, len(texts), step):
+        batch = list(texts[start : start + step])
+        vectors.extend(embedder.embed(batch))
+        gc.collect()
+    return vectors
 
 
 class LoadPackSummary(BaseModel):
@@ -19,6 +55,7 @@ class LoadPackSummary(BaseModel):
     rules: int
     statute_chunks: int
     programs: int
+    peak_memory_mb: float = 0.0
 
 
 def _rule_embedding_text(rule: Rule) -> str:
@@ -38,6 +75,8 @@ def load_pack_into_db(
     pack: Pack,
     embedder: Embedder,
     database_url: str | None = None,
+    *,
+    embed_batch_size: int = DEFAULT_EMBED_BATCH_SIZE,
 ) -> LoadPackSummary:
     """Embed all rules and statute chunks in ``pack`` and upsert them idempotently."""
     pack_id = pack.config.id
@@ -50,20 +89,20 @@ def load_pack_into_db(
                 continue
             rule_rows.append((code, rule))
 
-    rule_vectors = (
-        embedder.embed([_rule_embedding_text(rule) for _, rule in rule_rows])
-        if rule_rows
-        else []
+    rule_vectors = _embed_in_batches(
+        [_rule_embedding_text(rule) for _, rule in rule_rows],
+        embedder,
+        batch_size=embed_batch_size,
     )
 
     all_chunks: list[StatuteChunk] = []
     for statute_ref in sorted(pack.statutes):
         all_chunks.extend(chunk_statute(pack.statutes[statute_ref]))
 
-    chunk_vectors = (
-        embedder.embed([_chunk_embedding_text(chunk) for chunk in all_chunks])
-        if all_chunks
-        else []
+    chunk_vectors = _embed_in_batches(
+        [_chunk_embedding_text(chunk) for chunk in all_chunks],
+        embedder,
+        batch_size=embed_batch_size,
     )
 
     program_count = 0
@@ -98,9 +137,11 @@ def load_pack_into_db(
                     """
                     INSERT INTO rules (
                         id, pack_id, jurisdiction_code, text, citation,
-                        clause_types, statute_refs, applies_to, embedding, updated_at
+                        clause_types, statute_refs, applies_to,
+                        verification_status, checked_on, source_url, checked_by, template,
+                        embedding, updated_at
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
                     ON CONFLICT (id) DO UPDATE SET
                         pack_id = EXCLUDED.pack_id,
                         jurisdiction_code = EXCLUDED.jurisdiction_code,
@@ -109,6 +150,11 @@ def load_pack_into_db(
                         clause_types = EXCLUDED.clause_types,
                         statute_refs = EXCLUDED.statute_refs,
                         applies_to = EXCLUDED.applies_to,
+                        verification_status = EXCLUDED.verification_status,
+                        checked_on = EXCLUDED.checked_on,
+                        source_url = EXCLUDED.source_url,
+                        checked_by = EXCLUDED.checked_by,
+                        template = EXCLUDED.template,
                         embedding = EXCLUDED.embedding,
                         updated_at = NOW()
                     """,
@@ -121,6 +167,13 @@ def load_pack_into_db(
                         rule.clause_types,
                         rule.statute_refs,
                         rule.applies_to,
+                        rule.verification.status,
+                        rule.verification.checked_on.isoformat()
+                        if rule.verification.checked_on
+                        else None,
+                        rule.verification.source_url,
+                        rule.verification.checked_by,
+                        rule.template,
                         vector,
                     ),
                 )
@@ -244,6 +297,19 @@ def load_pack_into_db(
 
         conn.commit()
 
+    peak_mb = _peak_memory_mb()
+    logger.info(
+        "Loaded pack into database",
+        extra={
+            "event": "load_pack_complete",
+            "pack_id": pack_id,
+            "pack_version": pack_version,
+            "jurisdictions": len(pack.config.jurisdictions),
+            "rules": len(rule_rows),
+            "statute_chunks": len(all_chunks),
+            "peak_memory_mb": peak_mb,
+        },
+    )
     return LoadPackSummary(
         pack_id=pack_id,
         pack_version=pack_version,
@@ -251,4 +317,5 @@ def load_pack_into_db(
         rules=len(rule_rows),
         statute_chunks=len(all_chunks),
         programs=program_count,
+        peak_memory_mb=peak_mb,
     )

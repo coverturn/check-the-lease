@@ -209,7 +209,8 @@ def run_cli(
             print(
                 f"Loaded {summary.jurisdictions} jurisdictions, {summary.rules} rules, "
                 f"{summary.statute_chunks} statute chunks "
-                f"(pack {summary.pack_id} version {summary.pack_version})"
+                f"(pack {summary.pack_id} version {summary.pack_version}, "
+                f"peak_memory_mb={summary.peak_memory_mb:.1f})"
             )
             return 0
         parser.print_help()
