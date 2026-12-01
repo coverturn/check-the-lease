@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRoute } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { HomeFinal } from "@/components/illustrations/HomeFinal";
@@ -17,6 +17,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import { getStateName } from "@/lib/states";
+import { getStateColorTheme } from "@/lib/state-colors";
 import {
   loadScanFromSession,
   submitFeedback,
@@ -185,11 +186,14 @@ export default function Results() {
   const [reportSent, setReportSent] = useState(false);
   const [rating, setRating] = useState<"up" | "down" | null>(null);
   const [activeTab, setActiveTab] = useState("section-flags");
+  const [navHidden, setNavHidden] = useState(false);
   const [messageCopied, setMessageCopied] = useState(false);
+  const [messageDraft, setMessageDraft] = useState("");
   const [showAllFlags, setShowAllFlags] = useState(false);
   const [showAllTerms, setShowAllTerms] = useState(false);
   const [showAllMissing, setShowAllMissing] = useState(false);
   const [showAllQuestions, setShowAllQuestions] = useState(false);
+  const tabLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
   const stateName = getStateName(stateCode);
@@ -257,6 +261,28 @@ export default function Results() {
     sections.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [resultId]);
+
+  useEffect(() => {
+    const el = tabLinkRefs.current[activeTab];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    }
+  }, [activeTab]);
+
+  const defaultLandlordMessage = useMemo(() => {
+    if (questions.length === 0) return "";
+    return [
+      t("results_msg_intro"),
+      "",
+      ...questions.map((q) => `- ${q}`),
+      "",
+      t("results_msg_thanks"),
+    ].join("\n");
+  }, [questions, lang]);
+
+  useEffect(() => {
+    setMessageDraft(defaultLandlordMessage);
+  }, [defaultLandlordMessage]);
 
   useEffect(() => {
     if (!result || failureView) return;
@@ -391,9 +417,50 @@ export default function Results() {
   const bigHeadline =
     counts.flags === 0
       ? t("results_clean_title")
-      : lang === "es"
-        ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar.`
-        : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check.`;
+      : counts.high > 0
+        ? lang === "es"
+          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar. ${counts.high} ${counts.high === 1 ? "es" : "son"} de riesgo alto.`
+          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check. ${counts.high} ${counts.high === 1 ? "is" : "are"} high risk.`
+        : lang === "es"
+          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar.`
+          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check.`;
+
+  const stateTheme = getStateColorTheme(stateCode);
+  const verdictHero =
+    counts.high > 0
+      ? {
+          bg: "bg-[var(--burgundy)] text-[var(--on-dark)]",
+          surface: "dark" as const,
+          subText: "text-[var(--on-dark-2)]",
+          eyebrow: "text-[var(--sun)]",
+        }
+      : counts.medium > 0
+        ? {
+            bg: "bg-[var(--clay)] text-[var(--ink)]",
+            surface: "light" as const,
+            subText: "text-[var(--ink)]",
+            eyebrow: "text-[var(--ink)]",
+          }
+        : counts.flags === 0
+          ? {
+              bg: "bg-[var(--forest)] text-[var(--on-dark)]",
+              surface: "dark" as const,
+              subText: "text-[var(--on-dark-2)]",
+              eyebrow: "text-[var(--sun)]",
+            }
+          : {
+              bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+              surface: "dark" as const,
+              subText: "text-[var(--on-dark-2)]",
+              eyebrow: "text-[var(--sun)]",
+            };
+
+  const hasUnconfirmed = sortedIssues.some((issue) => {
+    const status =
+      issue.verification_status ??
+      (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined);
+    return status === "unverified";
+  });
 
   const handleCopy = async () => {
     const lines = [
@@ -417,13 +484,7 @@ export default function Results() {
   };
 
   const handleCopyMessage = async () => {
-    const text = [
-      t("results_msg_intro"),
-      "",
-      ...questions.map((q) => `- ${q}`),
-      "",
-      t("results_msg_thanks"),
-    ].join("\n");
+    const text = messageDraft.trim() || defaultLandlordMessage;
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ text });
@@ -483,438 +544,582 @@ export default function Results() {
     { id: "section-ask", label: t("results_tab_ask") },
   ];
 
+  const countTiles = [
+    {
+      href: "#section-flags",
+      n: counts.flags,
+      label: t("results_tile_flags"),
+      accent:
+        counts.high > 0
+          ? "bg-[var(--burgundy)] text-[var(--paper)]"
+          : "bg-[var(--sun)] text-[var(--ink)]",
+      subClass: counts.high > 0 ? "text-[var(--on-dark-2)]" : "text-[var(--ink)]",
+    },
+    {
+      href: "#section-missing",
+      n: counts.missing,
+      label: t("results_tile_missing"),
+      accent: "bg-[var(--paper)] text-[var(--ink)]",
+      subClass: "text-[var(--ink-2)]",
+    },
+    {
+      href: "#section-questions",
+      n: counts.questions,
+      label: t("results_tile_questions"),
+      accent: "bg-[var(--paper)] text-[var(--ink)]",
+      subClass: "text-[var(--ink-2)]",
+    },
+  ];
+
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <SkipLink />
-      <Nav />
+      <Nav hideOnScrollDown onHiddenChange={setNavHidden} />
 
       <main id="main" className="flex-1" role="main">
-        {/* Top bold full-bleed Navy block */}
+        {/* Compact verdict header: colour reflects result, state monogram carries state identity */}
         <section
-          data-surface="dark"
+          data-surface={verdictHero.surface}
           aria-labelledby="results-heading"
-          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-10 text-[var(--on-dark)] sm:py-14"
+          className={`border-b-2 border-[var(--ink)] py-6 sm:py-9 ${verdictHero.bg}`}
         >
           <div className="ctl-container">
             <div className="mb-3 flex flex-wrap items-center gap-2.5">
-              <span className="ctl-label text-[var(--sun)]">
+              <span
+                aria-hidden="true"
+                className={
+                  stateTheme.surface === "dark"
+                    ? "inline-flex h-8 min-w-8 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2 font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
+                    : "inline-flex h-8 min-w-8 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2 font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
+                }
+                style={{ backgroundColor: stateTheme.bgVar }}
+              >
+                {stateCode}
+              </span>
+              <span className={`ctl-label ${verdictHero.eyebrow}`}>
                 {t("results_eyebrow")} · {stateName}
               </span>
               {(isDemo || result.mode === "mock") && (
-                <span className="rounded-[var(--radius-pill)] border border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] px-3 py-0.5 font-mono text-[length:var(--text-label)] uppercase text-[var(--on-dark)]">
+                <span
+                  className={
+                    verdictHero.surface === "dark"
+                      ? "rounded-[var(--radius-pill)] border border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] px-3 py-0.5 font-mono text-[length:var(--text-label)] uppercase text-[var(--on-dark)]"
+                      : "rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-0.5 font-mono text-[length:var(--text-label)] uppercase text-[var(--ink)]"
+                  }
+                >
                   {t("results_demo_badge")}
                 </span>
               )}
             </div>
 
-            <h1 id="results-heading" className="ctl-display m-0 mb-8 max-w-3xl text-[var(--on-dark)]">
+            <h1 id="results-heading" className="ctl-h2 m-0 max-w-3xl">
               {bigHeadline}
             </h1>
 
-            {/* Three large jump-link count tiles */}
-            <div className="grid grid-cols-3 gap-3 sm:gap-4">
-              {[
-                {
-                  href: "#section-flags",
-                  n: counts.flags,
-                  label: t("results_tile_flags"),
-                  accent:
-                    counts.high > 0
-                      ? "bg-[var(--burgundy)] text-[var(--paper)]"
-                      : "bg-[var(--sun)] text-[var(--ink)]",
-                  subClass: counts.high > 0 ? "text-[var(--on-dark-2)]" : "text-[var(--ink)]",
-                },
-                {
-                  href: "#section-missing",
-                  n: counts.missing,
-                  label: t("results_tile_missing"),
-                  accent: "bg-[var(--paper)] text-[var(--ink)]",
-                  subClass: "text-[var(--ink-2)]",
-                },
-                {
-                  href: "#section-questions",
-                  n: counts.questions,
-                  label: t("results_tile_questions"),
-                  accent: "bg-[var(--paper)] text-[var(--ink)]",
-                  subClass: "text-[var(--ink-2)]",
-                },
-              ].map((tile) => (
+            {/* One short disclaimer line under the headline; full box sits once at the bottom */}
+            <p className={`ctl-small m-0 mt-2 ${verdictHero.subText}`}>{t("notice_title")}</p>
+          </div>
+        </section>
+
+        {/* Mobile/tablet sticky section bar with scroll-spy, auto-scroll active pill, and right-edge fade */}
+        <nav
+          aria-label={lang === "es" ? "Secciones del reporte" : "Report sections"}
+          className={`sticky z-30 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] transition-[top] duration-200 motion-reduce:transition-none lg:hidden ctl-no-print ${
+            navHidden ? "top-0" : "top-[var(--nav-height)]"
+          }`}
+        >
+          <div className="relative">
+            <div className="ctl-container flex gap-1 overflow-x-auto py-1 pr-10">
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <a
+                    key={tab.id}
+                    ref={(el) => {
+                      tabLinkRefs.current[tab.id] = el;
+                    }}
+                    href={`#${tab.id}`}
+                    onClick={() => setActiveTab(tab.id)}
+                    aria-current={isActive ? "location" : undefined}
+                    className={
+                      isActive
+                        ? "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
+                        : "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] no-underline hover:text-[var(--ink)]"
+                    }
+                  >
+                    {tab.label}
+                  </a>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--paper-2)] to-transparent"
+            />
+          </div>
+        </nav>
+
+        {/* Two-column desktop layout (sticky summary + nav left, 720px cards right) */}
+        <div className="ctl-container py-6 sm:py-10 lg:grid lg:grid-cols-[280px_minmax(0,720px)] lg:items-start lg:gap-10">
+          {/* Desktop sticky left rail */}
+          <aside className="hidden lg:sticky lg:top-20 lg:flex lg:flex-col lg:gap-6 ctl-no-print">
+            <div className="grid grid-cols-3 gap-2">
+              {countTiles.map((tile) => (
                 <a
                   key={tile.href}
                   href={tile.href}
                   onClick={() => setActiveTab(tile.href.slice(1))}
-                  className={`ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-4 sm:p-6 no-underline shadow-[var(--shadow-card)] ${tile.accent}`}
+                  className={`ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-3 text-center no-underline shadow-[var(--shadow-control)] ${tile.accent}`}
                 >
-                  <div className="font-display text-[length:var(--text-display)] font-medium leading-none tracking-[-0.04em] tabular-nums">
+                  <div className="font-display text-[length:var(--text-h2)] font-medium leading-none tabular-nums">
                     {tile.n}
                   </div>
-                  <div className={`ctl-small mt-2 font-semibold ${tile.subClass}`}>{tile.label}</div>
+                  <div className={`mt-1.5 font-sans text-[length:var(--text-label)] font-semibold ${tile.subClass}`}>
+                    {tile.label}
+                  </div>
                 </a>
               ))}
             </div>
 
-            {/* Quiet action bar: Copy and Save PDF only */}
-            <div className="mt-7 flex flex-wrap items-center gap-3 ctl-no-print">
-              <Button variant="onDark" size="md" onClick={() => void handleCopy()}>
-                {copied ? t("results_copied") : t("results_copy")}
-              </Button>
-              <Button variant="onDarkOutline" size="md" onClick={handlePrint}>
-                {t("results_print")}
-              </Button>
+            <nav
+              aria-label={lang === "es" ? "Secciones del reporte en escritorio" : "Report sections sidebar"}
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-2"
+            >
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {tabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <li key={tab.id}>
+                      <a
+                        href={`#${tab.id}`}
+                        onClick={() => setActiveTab(tab.id)}
+                        aria-current={isActive ? "location" : undefined}
+                        className={
+                          isActive
+                            ? "flex min-h-[44px] items-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
+                            : "flex min-h-[44px] items-center rounded-[var(--radius-sm)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] no-underline hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+                        }
+                      >
+                        {tab.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+
+            <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4">
+              <div className="flex flex-col gap-2.5">
+                <Button variant="primary" size="md" onClick={() => void handleCopy()} className="w-full">
+                  {copied ? t("results_copied") : t("results_copy")}
+                </Button>
+                <Button variant="secondary" size="md" onClick={handlePrint} className="w-full">
+                  {t("results_print")}
+                </Button>
+              </div>
+              <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">{t("results_save_note")}</p>
             </div>
-            <p className="ctl-small m-0 mt-3 text-[var(--on-dark-2)] ctl-no-print">{t("results_save_note")}</p>
-          </div>
-        </section>
+          </aside>
 
-        {/* Sticky section tabs */}
-        <nav
-          aria-label={lang === "es" ? "Secciones del reporte" : "Report sections"}
-          className="sticky top-[var(--nav-height)] z-30 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] ctl-no-print"
-        >
-          <div className="ctl-container flex gap-1 overflow-x-auto py-1">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <a
-                  key={tab.id}
-                  href={`#${tab.id}`}
-                  onClick={() => setActiveTab(tab.id)}
-                  aria-current={isActive ? "location" : undefined}
-                  className={
-                    isActive
-                      ? "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
-                      : "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] no-underline hover:text-[var(--ink)]"
-                  }
-                >
-                  {tab.label}
-                </a>
-              );
-            })}
-          </div>
-        </nav>
+          {/* Main report stack (max 720px on desktop, immediate first card on mobile) */}
+          <div className="flex min-w-0 flex-col gap-8 sm:gap-10">
+            {/* Single top-level notice when any rule in this report is not confirmed yet */}
+            {hasUnconfirmed && (
+              <div
+                role="note"
+                data-testid="report-unconfirmed-banner"
+                className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 py-3 text-[var(--ink)]"
+              >
+                <p className="ctl-small m-0 font-semibold text-[var(--ink)]">
+                  {t("results_unconfirmed_banner")}
+                </p>
+              </div>
+            )}
 
-        <div className="ctl-container flex flex-col gap-12 py-10 sm:py-14">
-          <Notice />
+            {/* 1. Things to check: first card open immediately on screen 1; show 3 then "Show more" */}
+            <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-20">
+              <h2 id="flags-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+                {t("results_section_flags")} ({counts.flags})
+              </h2>
 
-          {/* 1. Flags: first card open, rest behind "Show why"; show 3 then "Show more" */}
-          <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-32">
-            <h2 id="flags-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-              {t("results_section_flags")} ({counts.flags})
-            </h2>
+              {sortedIssues.length === 0 ? (
+                <Card padding="lg" shadow="none" surface="paper-2">
+                  <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("results_clean_title")}</h3>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">{t("results_clean_body")}</p>
+                </Card>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-5">
+                    {(showAllFlags ? sortedIssues : sortedIssues.slice(0, 3)).map((issue, idx) => (
+                      <FlagCard
+                        key={issue.id}
+                        severity={issue.severity}
+                        title={issue.title}
+                        whatThisMeans={issue.what_this_means}
+                        whatYouCanDo={issue.what_you_can_do}
+                        explanation={issue.explanation}
+                        quote={issue.original_quote}
+                        quoteLang={lang === "es" ? "en" : undefined}
+                        matchedPhrase={issue.matched_phrase}
+                        citation={issue.citation}
+                        ruleId={issue.rule_ids[0]}
+                        stateCode={stateCode}
+                        confidence={issue.confidence}
+                        verificationStatus={
+                          issue.verification_status ??
+                          (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
+                        }
+                        compactUnverifiedTag={hasUnconfirmed}
+                        escalated={issue.escalated}
+                        defaultOpen={idx === 0}
+                      />
+                    ))}
+                  </div>
+                  {sortedIssues.length > 3 && (
+                    <div className="mt-5 ctl-no-print">
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        onClick={() => setShowAllFlags((v) => !v)}
+                        aria-expanded={showAllFlags}
+                      >
+                        {showAllFlags
+                          ? t("results_show_less")
+                          : `${t("results_show_more")} (${sortedIssues.length - 3})`}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
 
-            {sortedIssues.length === 0 ? (
-              <Card padding="lg" shadow="sage" surface="paper-2">
-                <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("results_clean_title")}</h3>
-                <p className="ctl-body m-0 text-[var(--ink-2)]">{t("results_clean_body")}</p>
-              </Card>
-            ) : (
-              <>
-                <div className="flex flex-col gap-4">
-                  {(showAllFlags ? sortedIssues : sortedIssues.slice(0, 3)).map((issue, idx) => (
-                    <FlagCard
-                      key={issue.id}
-                      severity={issue.severity}
-                      title={issue.title}
-                      explanation={issue.explanation}
-                      quote={issue.original_quote}
-                      matchedPhrase={issue.matched_phrase}
-                      citation={issue.citation}
-                      ruleId={issue.rule_ids[0]}
-                      stateCode={stateCode}
-                      confidence={issue.confidence}
-                      verificationStatus={
-                        issue.verification_status ??
-                        (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
-                      }
-                      escalated={issue.escalated}
-                      defaultOpen={idx === 0}
-                    />
+            {/* 2. Key facts (colour band: warm paper-2) */}
+            {result.key_terms.length > 0 && (
+              <section
+                id="section-terms"
+                aria-labelledby="terms-heading"
+                className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-5 sm:p-7"
+              >
+                <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                  {t("results_section_terms")}
+                </h2>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {(showAllTerms ? result.key_terms : result.key_terms.slice(0, 4)).map((term, idx) => (
+                    <Card key={`${term.label}-${idx}`} padding="sm" shadow="none" surface="paper">
+                      <div className="ctl-label mb-1 text-[var(--action)]">{term.label}</div>
+                      <div className="ctl-h3 text-[var(--ink)]">{term.value}</div>
+                    </Card>
                   ))}
                 </div>
-                {sortedIssues.length > 3 && (
+
+                {result.key_terms.length > 4 && (
                   <div className="mt-5 ctl-no-print">
                     <Button
                       variant="secondary"
                       size="md"
-                      onClick={() => setShowAllFlags((v) => !v)}
-                      aria-expanded={showAllFlags}
+                      onClick={() => setShowAllTerms((v) => !v)}
+                      aria-expanded={showAllTerms}
                     >
-                      {showAllFlags
+                      {showAllTerms
                         ? t("results_show_less")
-                        : `${t("results_show_more")} (${sortedIssues.length - 3})`}
+                        : `${t("results_show_more")} (${result.key_terms.length - 4})`}
                     </Button>
                   </div>
                 )}
-              </>
+              </section>
             )}
-          </section>
 
-          {/* 2. Key terms: show 4 then "Show more" */}
-          {result.key_terms.length > 0 && (
-            <section id="section-terms" aria-labelledby="terms-heading" className="scroll-mt-32">
-              <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                {t("results_section_terms")}
-              </h2>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {(showAllTerms ? result.key_terms : result.key_terms.slice(0, 4)).map((term, idx) => (
-                  <Card key={`${term.label}-${idx}`} padding="sm" shadow="none" surface="paper-2">
-                    <div className="ctl-label mb-1 text-[var(--action)]">{term.label}</div>
-                    <div className="ctl-h3 text-[var(--ink)]">{term.value}</div>
-                  </Card>
-                ))}
-              </div>
-
-              {result.key_terms.length > 4 && (
-                <div className="mt-5 ctl-no-print">
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => setShowAllTerms((v) => !v)}
-                    aria-expanded={showAllTerms}
-                  >
-                    {showAllTerms
-                      ? t("results_show_less")
-                      : `${t("results_show_more")} (${result.key_terms.length - 4})`}
-                  </Button>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* 3. Missing: show 2 then "Show more" */}
-          {allProts.length > 0 && (
-            <section id="section-missing" aria-labelledby="missing-heading" className="scroll-mt-32">
-              <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                {t("results_section_missing")} ({counts.missing})
-              </h2>
-
-              <div className="flex flex-col gap-3">
-                {(showAllMissing ? allProts : allProts.slice(0, 2)).map((item, idx) => (
-                  <Card
-                    key={idx}
-                    padding="md"
-                    shadow="ink"
-                    className="ctl-print-break-avoid border-t-[6px] border-t-[var(--clay)]"
-                  >
-                    <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
-                    <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
-                  </Card>
-                ))}
-              </div>
-
-              {allProts.length > 2 && (
-                <div className="mt-5 ctl-no-print">
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => setShowAllMissing((v) => !v)}
-                    aria-expanded={showAllMissing}
-                  >
-                    {showAllMissing
-                      ? t("results_show_less")
-                      : `${t("results_show_more")} (${allProts.length - 2})`}
-                  </Button>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* 4. Questions: show 3 then "Show more" */}
-          {questions.length > 0 && (
-            <section id="section-questions" aria-labelledby="questions-heading" className="scroll-mt-32">
-              <h2 id="questions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                {t("results_section_questions")} ({counts.questions})
-              </h2>
-
-              <Card padding="sm" shadow="ink">
-                <ol className="m-0 list-none divide-y divide-[var(--border-quiet)] p-0">
-                  {(showAllQuestions ? questions : questions.slice(0, 3)).map((q, idx) => {
-                    const checked = Boolean(checkedQuestions[idx]);
-                    return (
-                      <li key={idx} className="py-3 first:pt-1 last:pb-1">
-                        <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setCheckedQuestions((prev) => ({ ...prev, [idx]: !prev[idx] }))
-                            }
-                            className="mt-1 h-5 w-5 shrink-0 accent-[var(--action)] cursor-pointer"
-                          />
-                          <span
-                            className={
-                              checked
-                                ? "ctl-body text-[var(--ink-2)] line-through"
-                                : "ctl-body text-[var(--ink)]"
-                            }
-                          >
-                            {q}
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </Card>
-
-              {questions.length > 3 && (
-                <div className="mt-5 ctl-no-print">
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={() => setShowAllQuestions((v) => !v)}
-                    aria-expanded={showAllQuestions}
-                  >
-                    {showAllQuestions
-                      ? t("results_show_less")
-                      : `${t("results_show_more")} (${questions.length - 3})`}
-                  </Button>
-                </div>
-              )}
-
-              {questions.length > 0 && (
-                <div className="mt-5 ctl-no-print">
-                  <Button variant="primary" size="md" onClick={() => void handleCopyMessage()}>
-                    {messageCopied ? t("results_copied") : t("results_msg_cta")}
-                  </Button>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Optional Parent notes */}
-          {result.parent_considerations && result.parent_considerations.length > 0 && (
-            <section aria-labelledby="parents-heading">
-              <h2 id="parents-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
-                {t("results_section_parents")}
-              </h2>
-              <div className="flex flex-col gap-3">
-                {result.parent_considerations.map((item, idx) => (
-                  <Card key={idx} padding="md" shadow="sage">
-                    <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
-                    <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
-                  </Card>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 5. Ask */}
-          <section id="section-ask" aria-label={t("results_ask_heading")} className="scroll-mt-32 ctl-no-print">
-            <AskPanel
-              stateCode={stateCode}
-              stateName={stateName}
-              scanId={result.id}
-              heading={t("results_ask_heading")}
-            />
-          </section>
-
-          {/* State rules + free help link */}
-          <ColorBlock tone="forest" shadow="ink" padding="md" className="ctl-no-print">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="ctl-label mb-1 text-[var(--sun)]">{stateName}</div>
-                <p className="ctl-h3 m-0 text-[var(--on-dark)]">
-                  {lang === "es"
-                    ? `Reglas y ayuda gratis en ${stateName}.`
-                    : `${stateName} rules and free legal help.`}
-                </p>
-              </div>
-              <Button href={`/states/${stateCode.toLowerCase()}`} variant="onDark">
-                {t("results_state_help_cta")}
-              </Button>
-            </div>
-          </ColorBlock>
-
-          {/* Feedback & Report a mistake (moved from hero to bottom of report) */}
-          <Card padding="md" shadow="ink" surface="paper-2" className="ctl-no-print">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5">
-                <span className="ctl-label text-[var(--ink)]">
-                  {lang === "es" ? "¿Te sirvió?" : "Helpful?"}
-                </span>
-                {(["up", "down"] as const).map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    aria-pressed={rating === val}
-                    onClick={() => void handleRating(val)}
-                    className={
-                      rating === val
-                        ? "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
-                        : "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
-                    }
-                  >
-                    {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
-                  </button>
-                ))}
-              </div>
-
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  setReportOpen((v) => !v);
-                  setReportSent(false);
-                }}
-                aria-expanded={reportOpen}
+            {/* 3. Missing from your lease (colour band: warm clay tint) */}
+            {allProts.length > 0 && (
+              <section
+                id="section-missing"
+                aria-labelledby="missing-heading"
+                className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-clay)] p-5 sm:p-7"
               >
-                {t("results_report_wrong")}
+                <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                  {t("results_section_missing")} ({counts.missing})
+                </h2>
+
+                <div className="flex flex-col gap-3">
+                  {(showAllMissing ? allProts : allProts.slice(0, 2)).map((item, idx) => (
+                    <Card
+                      key={idx}
+                      padding="md"
+                      shadow="none"
+                      className="ctl-print-break-avoid border-t-[6px] border-t-[var(--clay)]"
+                    >
+                      <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
+                      <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
+                    </Card>
+                  ))}
+                </div>
+
+                {allProts.length > 2 && (
+                  <div className="mt-5 ctl-no-print">
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setShowAllMissing((v) => !v)}
+                      aria-expanded={showAllMissing}
+                    >
+                      {showAllMissing
+                        ? t("results_show_less")
+                        : `${t("results_show_more")} (${allProts.length - 2})`}
+                    </Button>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* 4. Questions to ask + editable landlord message (colour band: soft sage tint) */}
+            {questions.length > 0 && (
+              <section
+                id="section-questions"
+                aria-labelledby="questions-heading"
+                className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-sage)] p-5 sm:p-7"
+              >
+                <h2 id="questions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                  {t("results_section_questions")} ({counts.questions})
+                </h2>
+
+                <Card padding="sm" shadow="none">
+                  <ol className="m-0 list-none divide-y divide-[var(--border-quiet)] p-0">
+                    {(showAllQuestions ? questions : questions.slice(0, 3)).map((q, idx) => {
+                      const checked = Boolean(checkedQuestions[idx]);
+                      return (
+                        <li key={idx} className="py-3 first:pt-1 last:pb-1">
+                          <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setCheckedQuestions((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                              }
+                              className="mt-1 h-5 w-5 shrink-0 accent-[var(--action)] cursor-pointer"
+                            />
+                            <span
+                              className={
+                                checked
+                                  ? "ctl-body text-[var(--ink-2)] line-through"
+                                  : "ctl-body text-[var(--ink)]"
+                              }
+                            >
+                              {q}
+                            </span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </Card>
+
+                {questions.length > 3 && (
+                  <div className="mt-4 ctl-no-print">
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setShowAllQuestions((v) => !v)}
+                      aria-expanded={showAllQuestions}
+                    >
+                      {showAllQuestions
+                        ? t("results_show_less")
+                        : `${t("results_show_more")} (${questions.length - 3})`}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Editable polite message to landlord + copy/native share */}
+                <div className="mt-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-5 ctl-no-print">
+                  <Field
+                    id="landlord-message-draft"
+                    label={t("results_msg_edit_label")}
+                    multiline
+                    rows={6}
+                    textareaProps={{
+                      value: messageDraft,
+                      onChange: (e) => setMessageDraft(e.target.value),
+                    }}
+                  />
+                  <div className="mt-4">
+                    <Button variant="primary" size="md" onClick={() => void handleCopyMessage()}>
+                      {messageCopied ? t("results_copied") : t("results_msg_cta")}
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Optional Parent notes */}
+            {result.parent_considerations && result.parent_considerations.length > 0 && (
+              <section aria-labelledby="parents-heading">
+                <h2 id="parents-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+                  {t("results_section_parents")}
+                </h2>
+                <div className="flex flex-col gap-3">
+                  {result.parent_considerations.map((item, idx) => (
+                    <Card key={idx} padding="md" shadow="none">
+                      <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
+                      <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
+                    </Card>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* 5. Ask */}
+            <section id="section-ask" aria-label={t("results_ask_heading")} className="scroll-mt-20 ctl-no-print">
+              <AskPanel
+                stateCode={stateCode}
+                stateName={stateName}
+                scanId={result.id}
+                heading={t("results_ask_heading")}
+              />
+            </section>
+
+            {/* Mobile bottom summary: count tiles + Copy & Save PDF + save-a-copy note */}
+            <section
+              aria-label={lang === "es" ? "Guardar tu reporte" : "Save your report"}
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--navy)] p-5 text-[var(--on-dark)] lg:hidden ctl-no-print"
+              data-surface="dark"
+            >
+              <div className="mb-5 grid grid-cols-3 gap-2.5">
+                {countTiles.map((tile) => (
+                  <a
+                    key={tile.href}
+                    href={tile.href}
+                    onClick={() => setActiveTab(tile.href.slice(1))}
+                    className={`ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-3 text-center no-underline shadow-[var(--shadow-control)] ${tile.accent}`}
+                  >
+                    <div className="font-display text-[length:var(--text-h2)] font-medium leading-none tabular-nums">
+                      {tile.n}
+                    </div>
+                    <div className={`mt-1.5 font-sans text-[length:var(--text-label)] font-semibold ${tile.subClass}`}>
+                      {tile.label}
+                    </div>
+                  </a>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="onDark" size="md" onClick={() => void handleCopy()}>
+                  {copied ? t("results_copied") : t("results_copy")}
+                </Button>
+                <Button variant="onDarkOutline" size="md" onClick={handlePrint}>
+                  {t("results_print")}
+                </Button>
+              </div>
+              <p className="ctl-small m-0 mt-3 text-[var(--on-dark-2)]">{t("results_save_note")}</p>
+            </section>
+
+            {/* State rules + free legal help link */}
+            <ColorBlock tone="forest" shadow="none" padding="md" className="ctl-no-print">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="ctl-label mb-1 text-[var(--sun)]">{stateName}</div>
+                  <p className="ctl-h3 m-0 text-[var(--on-dark)]">
+                    {lang === "es"
+                      ? `Reglas y ayuda gratis en ${stateName}.`
+                      : `${stateName} rules and free legal help.`}
+                  </p>
+                </div>
+                <Button href={`/states/${stateCode.toLowerCase()}#legalaid-heading`} variant="onDark">
+                  {t("results_state_help_cta")}
+                </Button>
+              </div>
+            </ColorBlock>
+
+            {/* Feedback & Report a mistake */}
+            <Card padding="md" shadow="none" surface="paper-2" className="ctl-no-print">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="ctl-label text-[var(--ink)]">
+                    {lang === "es" ? "¿Te sirvió?" : "Helpful?"}
+                  </span>
+                  {(["up", "down"] as const).map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      aria-pressed={rating === val}
+                      onClick={() => void handleRating(val)}
+                      className={
+                        rating === val
+                          ? "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
+                          : "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                      }
+                    >
+                      {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
+                    </button>
+                  ))}
+                </div>
+
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => {
+                    setReportOpen((v) => !v);
+                    setReportSent(false);
+                  }}
+                  aria-expanded={reportOpen}
+                >
+                  {t("results_report_wrong")}
+                </Button>
+              </div>
+
+              {reportOpen && (
+                <div className="mt-5 border-t border-[var(--border-quiet)] pt-5">
+                  <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{t("results_report_heading")}</h2>
+                  {reportSent ? (
+                    <p role="status" className="ctl-body m-0 font-semibold text-[var(--action)]">
+                      {t("results_report_sent")}
+                    </p>
+                  ) : (
+                    <form onSubmit={handleWrongResultSubmit} className="flex flex-col gap-4">
+                      <Field
+                        id="wrong-result-note"
+                        label={t("results_report_note_label")}
+                        multiline
+                        rows={3}
+                        textareaProps={{
+                          value: reportNote,
+                          onChange: (e) => setReportNote(e.target.value),
+                        }}
+                      />
+                      <label
+                        htmlFor="include-scan-check"
+                        className="flex min-h-[44px] cursor-pointer items-center gap-3 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
+                      >
+                        <input
+                          id="include-scan-check"
+                          type="checkbox"
+                          checked={includeScan}
+                          onChange={(e) => setIncludeScan(e.target.checked)}
+                          className="h-5 w-5 accent-[var(--action)]"
+                        />
+                        <span>{t("results_report_include")}</span>
+                      </label>
+                      <div className="flex gap-3">
+                        <Button type="submit" variant="primary" loading={reportSending}>
+                          {t("results_report_submit")}
+                        </Button>
+                        <Button variant="secondary" onClick={() => setReportOpen(false)}>
+                          {lang === "es" ? "Cancelar" : "Cancel"}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
+            </Card>
+
+            {/* Full legal notice once at the bottom of the report */}
+            <Notice />
+
+            <div className="flex flex-col items-center gap-4 border-t border-[var(--border-quiet)] pt-8 text-center ctl-no-print">
+              <HomeFinal size={100} />
+              <Button href="/check" variant="secondary">
+                {t("results_check_another")}
               </Button>
             </div>
-
-            {reportOpen && (
-              <div className="mt-5 border-t border-[var(--border-quiet)] pt-5">
-                <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{t("results_report_heading")}</h2>
-                {reportSent ? (
-                  <p role="status" className="ctl-body m-0 font-semibold text-[var(--action)]">
-                    {t("results_report_sent")}
-                  </p>
-                ) : (
-                  <form onSubmit={handleWrongResultSubmit} className="flex flex-col gap-4">
-                    <Field
-                      id="wrong-result-note"
-                      label={t("results_report_note_label")}
-                      multiline
-                      rows={3}
-                      textareaProps={{
-                        value: reportNote,
-                        onChange: (e) => setReportNote(e.target.value),
-                      }}
-                    />
-                    <label
-                      htmlFor="include-scan-check"
-                      className="flex min-h-[44px] cursor-pointer items-center gap-3 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
-                    >
-                      <input
-                        id="include-scan-check"
-                        type="checkbox"
-                        checked={includeScan}
-                        onChange={(e) => setIncludeScan(e.target.checked)}
-                        className="h-5 w-5 accent-[var(--action)]"
-                      />
-                      <span>{t("results_report_include")}</span>
-                    </label>
-                    <div className="flex gap-3">
-                      <Button type="submit" variant="primary" loading={reportSending}>
-                        {t("results_report_submit")}
-                      </Button>
-                      <Button variant="secondary" onClick={() => setReportOpen(false)}>
-                        {lang === "es" ? "Cancelar" : "Cancel"}
-                      </Button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            )}
-          </Card>
-
-          <div className="flex flex-col items-center gap-4 border-t border-[var(--border-quiet)] pt-8 text-center ctl-no-print">
-            <HomeFinal size={100} />
-            <Button href="/check" variant="secondary">
-              {t("results_check_another")}
-            </Button>
           </div>
         </div>
       </main>

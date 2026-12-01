@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
@@ -24,11 +24,18 @@ export function Wordmark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   );
 }
 
-export function Nav() {
+export interface NavProps {
+  hideOnScrollDown?: boolean;
+  onHiddenChange?: (hidden: boolean) => void;
+}
+
+export function Nav({ hideOnScrollDown = false, onHiddenChange }: NavProps = {}) {
   const [loc] = useLocation();
   const { lang, setLang } = useLanguage();
   const t = useT(lang);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const lastYRef = useRef(0);
 
   const isStatesActive = loc === "/states" || loc.startsWith("/states/");
 
@@ -36,8 +43,49 @@ export function Nav() {
     setLang(lang === "en" ? "es" : "en");
   };
 
+  // Escape closes the phone menu
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
+  // Optional hide-on-scroll-down for dense reading pages like the report
+  useEffect(() => {
+    if (!hideOnScrollDown) {
+      setHidden(false);
+      onHiddenChange?.(false);
+      return;
+    }
+    const onScroll = () => {
+      const y = window.scrollY;
+      const shouldHide = !menuOpen && y > 88 && y > lastYRef.current + 6;
+      const shouldShow = y <= 64 || y < lastYRef.current - 6;
+      if (shouldHide) {
+        setHidden(true);
+        onHiddenChange?.(true);
+      } else if (shouldShow) {
+        setHidden(false);
+        onHiddenChange?.(false);
+      }
+      lastYRef.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [hideOnScrollDown, menuOpen, onHiddenChange]);
+
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-[var(--ink)] bg-[var(--paper)] ctl-no-print">
+    <header
+      className={cn(
+        "sticky top-0 z-40 border-b-2 border-[var(--ink)] bg-[var(--paper)] transition-transform duration-200 motion-reduce:transition-none ctl-no-print",
+        hidden && "-translate-y-full",
+      )}
+    >
       <nav
         aria-label={lang === "es" ? "Navegación principal" : "Main navigation"}
         className="ctl-container flex h-[var(--nav-height)] items-center justify-between gap-4"
@@ -124,6 +172,24 @@ export function Nav() {
               className="flex min-h-[44px] items-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] no-underline"
             >
               {t("nav_state_guides")}
+            </Link>
+
+            <Link
+              href="/how-it-works"
+              onClick={() => setMenuOpen(false)}
+              aria-current={loc === "/how-it-works" ? "page" : undefined}
+              className="flex min-h-[44px] items-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] no-underline"
+            >
+              {t("footer_how_it_works")}
+            </Link>
+
+            <Link
+              href="/results/demo"
+              onClick={() => setMenuOpen(false)}
+              aria-current={loc === "/results/demo" ? "page" : undefined}
+              className="flex min-h-[44px] items-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] no-underline"
+            >
+              {t("footer_sample_report")}
             </Link>
 
             <Button
