@@ -10,11 +10,15 @@ from __future__ import annotations
 import json
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
 from engine.packs.loader import PackLoadError, load_pack
-from engine.packs.schema import Rule, RuleStatus
+from engine.packs.schema import Pack, Rule, RuleStatus
+
+if TYPE_CHECKING:
+    from engine.db.coverage import CoverageSummary
 
 
 class ExportedRuleQuote(BaseModel):
@@ -153,3 +157,43 @@ def export_rules_for_place(
         encoding="utf-8",
     )
     return target, payload
+
+
+def export_coverage_json(
+    *,
+    out_dir: Path,
+    pack_path: Path | None = None,
+    pack: Pack | None = None,
+    database_url: str | None = None,
+    pack_id: str | None = None,
+    require_db: bool = False,
+) -> tuple[Path, CoverageSummary]:
+    """Write ``coverage.json`` alongside per-place JSON files.
+
+    When ``database_url`` or ``DATABASE_URL`` is configured, coverage totals are
+    computed strictly from PostgreSQL (never from YAML files).
+    """
+    from engine.db.config import get_database_url
+    from engine.db.coverage import get_coverage_from_db, get_coverage_from_pack
+
+    resolved_db = database_url if database_url is not None else get_database_url()
+    if resolved_db:
+        target_pack_id = pack_id
+        if target_pack_id is None and pack is not None:
+            target_pack_id = pack.config.id
+        summary = get_coverage_from_db(resolved_db, pack_id=target_pack_id)
+    elif require_db:
+        raise PackLoadError(
+            "DATABASE_URL or --database-url is required to compute coverage.json from the database."
+        )
+    else:
+        loaded = pack if pack is not None else load_pack(pack_path)
+        summary = get_coverage_from_pack(loaded)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / "coverage.json"
+    target.write_text(
+        json.dumps(summary.to_export_payload(), indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return target, summary

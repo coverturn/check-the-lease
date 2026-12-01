@@ -5,6 +5,7 @@ from engine.packs.exporter import (
     ExportedRule,
     ExportedRuleQuote,
     build_exported_place,
+    export_coverage_json,
     export_rules_for_place,
 )
 from engine.packs.importer import (
@@ -45,6 +46,7 @@ __all__ = [
     "StatuteDocument",
     "build_exported_place",
     "collapse_whitespace",
+    "export_coverage_json",
     "export_rules_for_place",
     "import_rules_for_place",
     "load_pack",

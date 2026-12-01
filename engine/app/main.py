@@ -8,6 +8,7 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
@@ -33,6 +34,12 @@ from engine.app.security import (
     get_engine_shared_key,
     is_cloud_run,
     verify_engine_key,
+)
+from engine.db.config import get_database_url
+from engine.db.coverage import (
+    CoverageSummary,
+    get_coverage_from_db,
+    get_coverage_from_pack,
 )
 from engine.db.spend import (
     SpendTracker,
@@ -152,6 +159,8 @@ def create_app(
     fail_closed_auth: bool | None = None,
     fail_closed_spend: bool | None = None,
     max_concurrent_scans: int | None = None,
+    database_url: str | None = None,
+    coverage_loader: Callable[[], CoverageSummary] | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -338,84 +347,43 @@ def create_app(
 
     @application.get("/v1/coverage")
     def coverage() -> JSONResponse:
-        """Return per-jurisdiction rule verification counts and last check date."""
+        """Return per-jurisdiction rule verification counts and last check date.
+
+        When a database is configured (``database_url`` or ``DATABASE_URL``), counts
+        are computed strictly from PostgreSQL with no hard-coded figures or pack YAML reads.
+        """
+        if coverage_loader is not None:
+            try:
+                summary = coverage_loader()
+            except Exception as exc:
+                logger.error(
+                    "Failed to load coverage summary",
+                    extra={"event": "coverage_unavailable", "error_code": type(exc).__name__},
+                )
+                return _error_response(503, UNAVAILABLE_MESSAGE, "COVERAGE_UNAVAILABLE")
+            return JSONResponse(content=summary.to_api_payload())
+
+        resolved_db_url = database_url if database_url is not None else get_database_url()
+        if resolved_db_url:
+            target_pack_id = cached_pack[0].config.id if cached_pack[0] is not None else None
+            try:
+                summary = get_coverage_from_db(resolved_db_url, pack_id=target_pack_id)
+            except Exception as exc:
+                logger.error(
+                    "Failed to compute coverage from database",
+                    extra={"event": "coverage_unavailable", "error_code": type(exc).__name__},
+                )
+                return _error_response(503, UNAVAILABLE_MESSAGE, "COVERAGE_UNAVAILABLE")
+            return JSONResponse(content=summary.to_api_payload())
+
         try:
             active_pack = get_pack()
         except PackLoadError:
             return _error_response(
                 500, "The analysis service is not configured properly.", "PACK_LOAD_ERROR"
             )
-
-        totals = {
-            "total_rules": 0,
-            "active_rules": 0,
-            "confirmed": 0,
-            "not_confirmed": 0,
-            "retired": 0,
-            "verified": 0,
-            "corrected": 0,
-            "unverified": 0,
-            "superseded": 0,
-            "due_for_recheck": 0,
-        }
-        jurisdictions_payload: list[dict[str, Any]] = []
-
-        for code in sorted(active_pack.config.jurisdictions):
-            rules = active_pack.rules.get(code, [])
-            confirmed = sum(1 for r in rules if r.is_confirmed)
-            retired_count = sum(1 for r in rules if r.is_inactive)
-            not_confirmed = len(rules) - confirmed - retired_count
-            verified = sum(1 for r in rules if r.verification.status == "verified")
-            corrected = sum(1 for r in rules if r.verification.status == "corrected")
-            unverified = sum(1 for r in rules if r.verification.status == "unverified")
-            superseded = sum(1 for r in rules if r.verification.status == "superseded")
-            active_count = sum(1 for r in rules if not r.is_inactive)
-            due_for_recheck = sum(1 for r in rules if r.is_stale())
-            checked_dates = [
-                r.effective_last_checked
-                for r in rules
-                if r.is_confirmed and r.effective_last_checked is not None
-            ]
-            last_checked = max(checked_dates).isoformat() if checked_dates else None
-
-            totals["total_rules"] += len(rules)
-            totals["active_rules"] += active_count
-            totals["confirmed"] += confirmed
-            totals["not_confirmed"] += not_confirmed
-            totals["retired"] += retired_count
-            totals["verified"] += verified
-            totals["corrected"] += corrected
-            totals["unverified"] += unverified
-            totals["superseded"] += superseded
-            totals["due_for_recheck"] += due_for_recheck
-
-            jurisdictions_payload.append(
-                {
-                    "code": code,
-                    "name": active_pack.jurisdiction_name(code),
-                    "total_rules": len(rules),
-                    "active_rules": active_count,
-                    "confirmed": confirmed,
-                    "not_confirmed": not_confirmed,
-                    "retired": retired_count,
-                    "verified": verified,
-                    "corrected": corrected,
-                    "unverified": unverified,
-                    "superseded": superseded,
-                    "due_for_recheck": due_for_recheck,
-                    "last_checked": last_checked,
-                }
-            )
-
-        return JSONResponse(
-            content={
-                "pack_id": active_pack.config.id,
-                "pack_version": active_pack.version_tag(),
-                "jurisdiction_count": len(jurisdictions_payload),
-                "totals": totals,
-                "jurisdictions": jurisdictions_payload,
-            }
-        )
+        summary = get_coverage_from_pack(active_pack)
+        return JSONResponse(content=summary.to_api_payload())
 
     @application.post("/v1/scans")
     async def create_scan(

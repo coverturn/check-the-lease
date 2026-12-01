@@ -16,6 +16,7 @@ from engine.packs import (
     Pack,
     PackLoadError,
     RuleImportError,
+    export_coverage_json,
     export_rules_for_place,
     import_rules_for_place,
     load_pack,
@@ -211,6 +212,16 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Optional explicit output file path (single --place only).",
+    )
+    rules_export.add_argument(
+        "--database-url",
+        default=None,
+        help="Optional PostgreSQL URL used to compute coverage.json directly from the database.",
+    )
+    rules_export.add_argument(
+        "--require-db",
+        action="store_true",
+        help="Refuse to write coverage.json unless DATABASE_URL or --database-url is available.",
     )
     return parser
 
@@ -417,27 +428,48 @@ def run_cli(
             target_pack = (
                 Path(raw_pack).expanduser() if raw_pack.strip() else Path("packs/full")
             )
+            dest_dir = args.out_dir if args.out_dir is not None else (target_pack / "exports")
             try:
+                loaded_pack = load_pack(target_pack)
                 if args.place.strip().upper() == "ALL":
                     if args.out is not None:
                         print("Error: --out cannot be combined with --place ALL.", file=sys.stderr)
                         return 2
-                    loaded = load_pack(target_pack)
                     written = 0
-                    for code in sorted(loaded.config.jurisdictions):
+                    for code in sorted(loaded_pack.config.jurisdictions):
                         export_rules_for_place(
                             place=code,
                             pack_path=target_pack,
-                            out_dir=args.out_dir,
+                            out_dir=dest_dir,
                         )
                         written += 1
-                    print(f"Exported {written} place JSON files.")
+                    cov_file, cov_summary = export_coverage_json(
+                        out_dir=dest_dir,
+                        pack=loaded_pack,
+                        database_url=args.database_url,
+                        require_db=args.require_db,
+                    )
+                    print(
+                        f"Exported {written} place JSON files + {cov_file.name} "
+                        f"(source={cov_summary.source}, "
+                        f"places_with_confirmed={cov_summary.places_with_confirmed_rules}, "
+                        f"confirmed={cov_summary.confirmed}, "
+                        f"not_confirmed={cov_summary.not_confirmed}, "
+                        f"retired={cov_summary.retired})."
+                    )
                     return 0
                 out_file, exported = export_rules_for_place(
                     place=args.place,
                     pack_path=target_pack,
-                    out_dir=args.out_dir,
+                    out_dir=dest_dir,
                     out_path=args.out,
+                )
+                cov_dir = out_file.parent
+                cov_file, _ = export_coverage_json(
+                    out_dir=cov_dir,
+                    pack=loaded_pack,
+                    database_url=args.database_url,
+                    require_db=args.require_db,
                 )
             except PackLoadError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -446,7 +478,7 @@ def run_cli(
                 f"Exported {exported.code} ({len(exported.rules)} rules: "
                 f"confirmed={exported.confirmed_count}, "
                 f"not_confirmed={exported.not_confirmed_count}, "
-                f"retired={exported.retired_count}) -> {out_file}"
+                f"retired={exported.retired_count}) -> {out_file} (+ {cov_file.name})"
             )
             return 0
         parser.print_help()

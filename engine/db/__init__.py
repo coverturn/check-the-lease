@@ -6,6 +6,13 @@ from engine.db.config import (
     require_database_url,
 )
 from engine.db.connection import connect
+from engine.db.coverage import (
+    CoverageSummary,
+    CoverageTotals,
+    PlaceCoverage,
+    get_coverage_from_db,
+    get_coverage_from_pack,
+)
 from engine.db.load_pack import LoadPackSummary, load_pack_into_db
 from engine.db.migrate import run_migrations
 from engine.db.spend import (
@@ -17,13 +24,18 @@ from engine.db.spend import (
 )
 
 __all__ = [
+    "CoverageSummary",
+    "CoverageTotals",
     "DEFAULT_LOCAL_DATABASE_URL",
     "DatabaseSpendTracker",
     "InMemorySpendTracker",
     "LoadPackSummary",
+    "PlaceCoverage",
     "SpendTracker",
     "connect",
     "create_spend_tracker",
+    "get_coverage_from_db",
+    "get_coverage_from_pack",
     "get_daily_spend_cap_usd",
     "get_database_url",
     "load_pack_into_db",
