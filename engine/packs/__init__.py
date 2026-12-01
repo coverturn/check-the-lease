@@ -1,5 +1,12 @@
 """Pack schema definitions and folder loader."""
 
+from engine.packs.exporter import (
+    ExportedPlace,
+    ExportedRule,
+    ExportedRuleQuote,
+    build_exported_place,
+    export_rules_for_place,
+)
 from engine.packs.importer import (
     RuleImportError,
     RuleImportSummary,
@@ -21,6 +28,9 @@ from engine.packs.schema import (
 )
 
 __all__ = [
+    "ExportedPlace",
+    "ExportedRule",
+    "ExportedRuleQuote",
     "Pack",
     "PackConfig",
     "PackLoadError",
@@ -33,7 +43,9 @@ __all__ = [
     "RuleVerification",
     "ScoringThresholds",
     "StatuteDocument",
+    "build_exported_place",
     "collapse_whitespace",
+    "export_rules_for_place",
     "import_rules_for_place",
     "load_pack",
     "resolve_statute_file",

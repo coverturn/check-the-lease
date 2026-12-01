@@ -16,6 +16,7 @@ from engine.packs import (
     Pack,
     PackLoadError,
     RuleImportError,
+    export_rules_for_place,
     import_rules_for_place,
     load_pack,
 )
@@ -183,6 +184,33 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Validate everything and print planned changes without modifying any file.",
+    )
+    rules_export = rules_subparsers.add_parser(
+        "export",
+        help="Export one JSON file per place for the front-end rule loader.",
+    )
+    rules_export.add_argument(
+        "--place",
+        required=True,
+        help="Jurisdiction code to export (e.g. TX) or ALL for every jurisdiction in the pack.",
+    )
+    rules_export.add_argument(
+        "--pack-path",
+        type=Path,
+        default=None,
+        help="Source pack directory (overrides PACK_PATH; defaults to packs/full when unset).",
+    )
+    rules_export.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Output directory for <PLACE>.json files (default: <pack-path>/exports).",
+    )
+    rules_export.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Optional explicit output file path (single --place only).",
     )
     return parser
 
@@ -383,6 +411,43 @@ def run_cli(
                 print(f"  ~ update/confirm: {', '.join(import_summary.updated)}")
             if import_summary.retired:
                 print(f"  - retire: {', '.join(import_summary.retired)}")
+            return 0
+        if args.rules_command == "export":
+            raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")
+            target_pack = (
+                Path(raw_pack).expanduser() if raw_pack.strip() else Path("packs/full")
+            )
+            try:
+                if args.place.strip().upper() == "ALL":
+                    if args.out is not None:
+                        print("Error: --out cannot be combined with --place ALL.", file=sys.stderr)
+                        return 2
+                    loaded = load_pack(target_pack)
+                    written = 0
+                    for code in sorted(loaded.config.jurisdictions):
+                        export_rules_for_place(
+                            place=code,
+                            pack_path=target_pack,
+                            out_dir=args.out_dir,
+                        )
+                        written += 1
+                    print(f"Exported {written} place JSON files.")
+                    return 0
+                out_file, exported = export_rules_for_place(
+                    place=args.place,
+                    pack_path=target_pack,
+                    out_dir=args.out_dir,
+                    out_path=args.out,
+                )
+            except PackLoadError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(
+                f"Exported {exported.code} ({len(exported.rules)} rules: "
+                f"confirmed={exported.confirmed_count}, "
+                f"not_confirmed={exported.not_confirmed_count}, "
+                f"retired={exported.retired_count}) -> {out_file}"
+            )
             return 0
         parser.print_help()
         return 2
