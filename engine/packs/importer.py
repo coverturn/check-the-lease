@@ -10,6 +10,7 @@ Enforces strict provenance checks before touching any pack file:
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
@@ -39,6 +40,8 @@ class RuleImportSummary(BaseModel):
     updated: list[str] = Field(default_factory=list)
     retired: list[str] = Field(default_factory=list)
     already_retired: list[str] = Field(default_factory=list)
+    source_file_sha256: str | None = None
+    audit_rows_recorded: int = 0
 
 
 class PlaceBatchImportResult(BaseModel):
@@ -314,6 +317,7 @@ def import_rules_for_place(
     approved_on: date | str,
     pack_path: Path,
     dry_run: bool = False,
+    database_url: str | None = None,
 ) -> RuleImportSummary:
     """Validate and import an audited rewrite file for ``place`` into ``pack_path``."""
     approver = (approved_by or "").strip()
@@ -404,6 +408,7 @@ def import_rules_for_place(
                 )
             )
 
+    source_file_sha256 = hashlib.sha256(import_file.read_bytes()).hexdigest()
     summary = RuleImportSummary(
         place=code,
         pack_path=str(pack_path),
@@ -414,6 +419,7 @@ def import_rules_for_place(
         updated=updated_ids,
         retired=retired_ids,
         already_retired=already_retired_ids,
+        source_file_sha256=source_file_sha256,
     )
 
     if dry_run:
@@ -432,6 +438,49 @@ def import_rules_for_place(
         load_pack(pack_path)
     except PackLoadError as exc:
         raise RuleImportError(f"Pack validation failed after writing {rules_file}: {exc}") from exc
+
+    # Append one immutable audit row per affected rule when a database is configured.
+    from engine.db.audit import (
+        RuleImportAuditEntry,
+        append_import_audit_rows,
+        sha256_rule_text,
+    )
+    from engine.db.config import get_database_url
+
+    resolved_db_url = database_url if database_url is not None else get_database_url()
+    if resolved_db_url:
+        now_utc = datetime.now(UTC)
+        audit_entries: list[RuleImportAuditEntry] = []
+        for imported_rule in imported_rules:
+            prev = existing_by_id.get(imported_rule.id)
+            audit_entries.append(
+                RuleImportAuditEntry(
+                    rule_id=imported_rule.id,
+                    place=code,
+                    old_text_hash=sha256_rule_text(prev.text) if prev is not None else None,
+                    new_text_hash=sha256_rule_text(imported_rule.text),
+                    approved_by=approver,
+                    approved_on=approval_date,
+                    source_file_sha256=source_file_sha256,
+                    imported_at=now_utc,
+                )
+            )
+        for retired_id in retired_ids:
+            prev = existing_by_id[retired_id]
+            audit_entries.append(
+                RuleImportAuditEntry(
+                    rule_id=retired_id,
+                    place=code,
+                    old_text_hash=sha256_rule_text(prev.text),
+                    new_text_hash=None,
+                    approved_by=approver,
+                    approved_on=approval_date,
+                    source_file_sha256=source_file_sha256,
+                    imported_at=now_utc,
+                )
+            )
+        recorded = append_import_audit_rows(audit_entries, database_url=resolved_db_url)
+        summary = summary.model_copy(update={"audit_rows_recorded": recorded})
 
     return summary
 
@@ -524,6 +573,7 @@ def import_rules_directory(
     approved_by: str | None = None,
     approved_on: date | str | None = None,
     place_approvals: Mapping[str, tuple[str, date | str]] | None = None,
+    database_url: str | None = None,
 ) -> BatchImportSummary:
     """Validate (and optionally import) every ``<ST>-final-rules.yaml`` file in ``folder``.
 
@@ -716,6 +766,7 @@ def import_rules_directory(
                 approved_on=date_for_place,
                 pack_path=pack_path,
                 dry_run=False,
+                database_url=database_url,
             )
 
     return BatchImportSummary(

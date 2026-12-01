@@ -12,7 +12,9 @@ from typing import Any
 
 from engine.db import (
     diff_rules_against_db,
+    format_import_history,
     format_rule_diff,
+    get_import_history,
     load_pack_into_db,
     run_migrations,
 )
@@ -201,6 +203,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Validate everything and print planned changes without modifying any file.",
     )
+    rules_import.add_argument(
+        "--database-url",
+        default=None,
+        help="Optional PostgreSQL URL for recording the append-only import audit trail.",
+    )
     rules_import_dir = rules_subparsers.add_parser(
         "import-dir",
         help="Batch dry-run or per-place approved import for every <ST>-final-rules.yaml in a dir.",
@@ -243,6 +250,11 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Per-place approval in PLACE=approver:YYYY-MM-DD form (repeatable).",
     )
+    rules_import_dir.add_argument(
+        "--database-url",
+        default=None,
+        help="Optional PostgreSQL URL for recording the append-only import audit trail.",
+    )
     rules_diff = rules_subparsers.add_parser(
         "diff",
         help="Show rule-by-rule changes an import would make against the database (no writes).",
@@ -266,6 +278,26 @@ def _build_parser() -> argparse.ArgumentParser:
         "--pack-id",
         default=None,
         help="Optional pack_id in the database (defaults to most recently loaded pack).",
+    )
+    rules_history = rules_subparsers.add_parser(
+        "history",
+        help="Print the append-only rule import audit trail for a place.",
+    )
+    rules_history.add_argument(
+        "--place",
+        required=True,
+        help="Jurisdiction code to inspect (e.g. TX).",
+    )
+    rules_history.add_argument(
+        "--database-url",
+        default=None,
+        help="Override DATABASE_URL environment variable.",
+    )
+    rules_history.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional maximum number of most recent audit rows to print.",
     )
     rules_export = rules_subparsers.add_parser(
         "export",
@@ -485,6 +517,7 @@ def run_cli(
                     approved_on=args.approved_on,
                     pack_path=target_pack,
                     dry_run=args.dry_run,
+                    database_url=args.database_url,
                 )
             except RuleImportError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -524,6 +557,7 @@ def run_cli(
                     approved_by=args.approved_by,
                     approved_on=args.approved_on,
                     place_approvals=per_place_map or None,
+                    database_url=args.database_url,
                 )
             except RuleImportError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -543,6 +577,18 @@ def run_cli(
                 print(f"Error: {exc}", file=sys.stderr)
                 return 1
             print(format_rule_diff(diff_report), end="")
+            return 0
+        if args.rules_command == "history":
+            try:
+                records = get_import_history(
+                    args.place,
+                    database_url=args.database_url,
+                    limit=args.limit,
+                )
+            except Exception as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(format_import_history(args.place, records), end="")
             return 0
         if args.rules_command == "export":
             raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")

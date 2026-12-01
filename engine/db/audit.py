@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import hashlib
 import textwrap
+from collections.abc import Sequence
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -313,3 +315,160 @@ def format_rule_diff(report: RuleDiffReport, *, col_width: int = 44) -> str:
     lines.append("")
 
     return "\n".join(lines)
+
+
+class RuleImportAuditEntry(BaseModel):
+    """One row to append to ``rule_import_audit`` during a real rule import."""
+
+    rule_id: str
+    place: str
+    old_text_hash: str | None = None
+    new_text_hash: str | None = None
+    approved_by: str
+    approved_on: date
+    source_file_sha256: str
+    imported_at: datetime | None = None
+
+
+class RuleImportAuditRecord(BaseModel):
+    """One immutable row read back from ``rule_import_audit``."""
+
+    id: int
+    rule_id: str
+    place: str
+    old_text_hash: str | None = None
+    new_text_hash: str | None = None
+    approved_by: str
+    approved_on: date
+    source_file_sha256: str
+    imported_at: datetime
+
+
+def append_import_audit_rows(
+    entries: Sequence[RuleImportAuditEntry],
+    *,
+    database_url: str | None = None,
+) -> int:
+    """Append audit rows to ``rule_import_audit`` (INSERT only; never updates or deletes)."""
+    if not entries:
+        return 0
+    with connect(database_url, register_pgvector=False) as conn:
+        with conn.cursor() as cur:
+            for entry in entries:
+                ts = entry.imported_at or datetime.now(UTC)
+                cur.execute(
+                    """
+                    INSERT INTO rule_import_audit (
+                        rule_id, place, old_text_hash, new_text_hash,
+                        approved_by, approved_on, source_file_sha256, imported_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        entry.rule_id,
+                        entry.place.strip().upper(),
+                        entry.old_text_hash,
+                        entry.new_text_hash,
+                        entry.approved_by,
+                        entry.approved_on,
+                        entry.source_file_sha256,
+                        ts,
+                    ),
+                )
+        conn.commit()
+    return len(entries)
+
+
+def get_import_history(
+    place: str,
+    *,
+    database_url: str | None = None,
+    limit: int | None = None,
+) -> list[RuleImportAuditRecord]:
+    """Read append-only import history for ``place`` ordered oldest-to-newest."""
+    code = place.strip().upper()
+    if not code:
+        raise RuleImportError("--place is required")
+
+    with connect(database_url, register_pgvector=False) as conn:
+        with conn.cursor() as cur:
+            if limit is not None and limit > 0:
+                cur.execute(
+                    """
+                    SELECT id, rule_id, place, old_text_hash, new_text_hash,
+                           approved_by, approved_on, source_file_sha256, imported_at
+                    FROM rule_import_audit
+                    WHERE place = %s
+                    ORDER BY imported_at DESC, id DESC
+                    LIMIT %s
+                    """,
+                    (code, limit),
+                )
+                rows = list(reversed(cur.fetchall()))
+            else:
+                cur.execute(
+                    """
+                    SELECT id, rule_id, place, old_text_hash, new_text_hash,
+                           approved_by, approved_on, source_file_sha256, imported_at
+                    FROM rule_import_audit
+                    WHERE place = %s
+                    ORDER BY imported_at ASC, id ASC
+                    """,
+                    (code,),
+                )
+                rows = cur.fetchall()
+
+    records: list[RuleImportAuditRecord] = []
+    for row in rows:
+        raw_on = row[6]
+        approved_on = (
+            raw_on if isinstance(raw_on, date) else date.fromisoformat(str(raw_on))
+        )
+        raw_ts = row[8]
+        imported_at = (
+            raw_ts
+            if isinstance(raw_ts, datetime)
+            else datetime.fromisoformat(str(raw_ts))
+        )
+        records.append(
+            RuleImportAuditRecord(
+                id=int(str(row[0])),
+                rule_id=str(row[1]),
+                place=str(row[2]),
+                old_text_hash=str(row[3]) if row[3] is not None else None,
+                new_text_hash=str(row[4]) if row[4] is not None else None,
+                approved_by=str(row[5]),
+                approved_on=approved_on,
+                source_file_sha256=str(row[7]),
+                imported_at=imported_at,
+            )
+        )
+    return records
+
+
+def format_import_history(place: str, records: Sequence[RuleImportAuditRecord]) -> str:
+    """Format the append-only import audit history as a readable Markdown table."""
+    code = place.strip().upper()
+    if not records:
+        return f"No import history recorded for {code}.\n"
+    lines = [
+        f"Import history for {code} ({len(records)} rows):",
+        "",
+        (
+            "| Time (UTC) | Rule ID | Old Hash | New Hash | "
+            "Approved By | Approved On | Source SHA-256 |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for rec in records:
+        ts_str = rec.imported_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        old_h = rec.old_text_hash[:12] if rec.old_text_hash else "-"
+        new_h = rec.new_text_hash[:12] if rec.new_text_hash else "-"
+        src_h = rec.source_file_sha256[:12]
+        lines.append(
+            f"| {ts_str} | {rec.rule_id} | {old_h} | {new_h} | "
+            f"{rec.approved_by} | {rec.approved_on.isoformat()} | {src_h} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
