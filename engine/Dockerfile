@@ -1,11 +1,13 @@
 FROM python:3.12-slim
 
+ARG PACK_DIR=packs/sample
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     FASTEMBED_CACHE_PATH=/opt/fastembed_cache \
     HF_HOME=/opt/hf_cache \
-    PACK_PATH=/app/packs/sample \
+    PACK_PATH=/app/${PACK_DIR} \
     PORT=8080
 
 WORKDIR /app
@@ -21,9 +23,10 @@ RUN mkdir -p "${FASTEMBED_CACHE_PATH}" "${HF_HOME}" && \
     python -c "from fastembed import TextEmbedding; list(TextEmbedding(model_name='BAAI/bge-small-en-v1.5', cache_dir='/opt/fastembed_cache').embed(['warmup']))" && \
     chmod -R a+rX "${FASTEMBED_CACHE_PATH}" "${HF_HOME}"
 
-# Copy engine source and public sample pack (no secrets, no .env, no packs/full).
+# Copy engine source and the selected rule pack (default packs/sample; pass
+# --build-arg PACK_DIR=packs/full when building the full-pack deploy image).
 COPY engine /app/engine
-COPY packs/sample /app/packs/sample
+COPY ${PACK_DIR} /app/${PACK_DIR}
 RUN pip install --no-cache-dir --no-deps .
 
 # Run as a dedicated non-root user.
