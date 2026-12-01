@@ -117,7 +117,7 @@ fs.mkdirSync(statesDir, { recursive: true });
 
 const statesIndexHtml = injectMetaAndContent(template, {
   title: "State rules and free legal help · Check the Lease",
-  description: `Read ${rawRuleCount} renter rules across ${states.length} US states and territories, plus free legal help.`,
+  description: "Renter rules and free legal help for every US state.",
   canonicalUrl: `${SITE_ORIGIN}/states`,
   bodyHtml: `
     <main>
