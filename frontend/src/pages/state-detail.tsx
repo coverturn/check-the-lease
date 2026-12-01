@@ -171,7 +171,7 @@ export default function StateDetailPage() {
                 href="/states"
                 className={
                   isDark
-                    ? "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--sun)] no-underline hover:underline underline-offset-4"
+                    ? "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] underline underline-offset-4"
                     : "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline underline underline-offset-4"
                 }
               >
@@ -268,7 +268,10 @@ export default function StateDetailPage() {
                 >
                   {showAllRules
                     ? t("state_show_less")
-                    : `${t("state_show_all")} (${state.rights.length})`}
+                    : t("state_show_more").replace(
+                        "{count}",
+                        String(state.rights.length - visibleRules.length),
+                      )}
                 </Button>
               </div>
             )}

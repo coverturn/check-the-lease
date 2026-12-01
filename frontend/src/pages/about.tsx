@@ -6,10 +6,10 @@ import { usePageMeta } from "@/lib/page-meta";
 const PRINCIPLES = [
   {
     n: "01",
-    title: { en: "Be right.", es: "Ser exactos." },
+    title: { en: "Be honest.", es: "Ser honestos." },
     body: {
-      en: "Every flag comes from real state rules. We check each quote and law in code.",
-      es: "Cada alerta viene de reglas reales de tu estado. El código confirma cada cita y ley.",
+      en: "We try hard to be right. We tell you when we have not checked a rule.",
+      es: "Tratamos de acertar. Te decimos cuando no hemos revisado una regla.",
     },
   },
   {

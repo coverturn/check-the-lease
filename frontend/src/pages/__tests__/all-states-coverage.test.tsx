@@ -111,7 +111,7 @@ describe("all 56 states and territories: map, state pages, and /check flow", () 
       // Show all button when > 5 rules
       if (st.rights.length > 5) {
         const showAll = screen.getByRole("button", {
-          name: new RegExp(`Show all rules \\(${st.rights.length}\\)`, "i"),
+          name: new RegExp(`Show ${st.rights.length - 5} more`, "i"),
         });
         fireEvent.click(showAll);
         const lastRule = st.rights[st.rights.length - 1];
