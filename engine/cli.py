@@ -15,6 +15,12 @@ from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import Pack, PackLoadError, load_pack
 from engine.pipeline import Intake, PipelineError, PipelineRunResult, run_pipeline
 from engine.retrieval import LocalEmbedder, create_retriever
+from engine.sources import (
+    build_source_register,
+    check_sources,
+    load_source_register,
+    save_source_register,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -92,6 +98,47 @@ def _build_parser() -> argparse.ArgumentParser:
         "--database-url",
         default=None,
         help="Override DATABASE_URL environment variable.",
+    )
+
+    sources_parser = subparsers.add_parser(
+        "sources", help="Plain-code statutory source register and fingerprint change checks."
+    )
+    sources_subparsers = sources_parser.add_subparsers(dest="sources_command", required=True)
+    src_build = sources_subparsers.add_parser(
+        "build", help="Build or refresh sources.yaml from a pack's statutes and rules."
+    )
+    src_build.add_argument(
+        "--pack-path",
+        type=Path,
+        default=None,
+        help="Pack directory (overrides PACK_PATH).",
+    )
+    src_check = sources_subparsers.add_parser(
+        "check",
+        help="Fetch registered sources politely, save snapshots, and downgrade changed rules.",
+    )
+    src_check.add_argument(
+        "--pack-path",
+        type=Path,
+        default=None,
+        help="Pack directory (overrides PACK_PATH).",
+    )
+    src_check.add_argument(
+        "--report-path",
+        type=Path,
+        default=None,
+        help="Output path for sources-report.json (default: <pack-path>/sources-report.json).",
+    )
+    src_check.add_argument(
+        "--delay",
+        type=float,
+        default=1.0,
+        help="Polite delay in seconds between official requests (default: 1.0).",
+    )
+    src_check.add_argument(
+        "--no-update",
+        action="store_true",
+        help="Dry run: write report without modifying sources.yaml or verification.yaml.",
     )
     return parser
 
@@ -211,6 +258,47 @@ def run_cli(
                 f"{summary.statute_chunks} statute chunks "
                 f"(pack {summary.pack_id} version {summary.pack_version}, "
                 f"peak_memory_mb={summary.peak_memory_mb:.1f})"
+            )
+            return 0
+        parser.print_help()
+        return 2
+
+    if args.command == "sources":
+        import os
+
+        raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")
+        if not raw_pack.strip():
+            print("Error: --pack-path or PACK_PATH is required.", file=sys.stderr)
+            return 1
+        target_pack = Path(raw_pack).expanduser()
+        if args.sources_command == "build":
+            try:
+                loaded_pack = pack if pack is not None else load_pack(target_pack)
+                reg_path = target_pack / "sources.yaml"
+                existing = load_source_register(reg_path) if reg_path.is_file() else None
+                register = build_source_register(loaded_pack, existing=existing)
+                save_source_register(reg_path, register)
+            except Exception as exc:
+                print(f"Error: building source register failed ({exc}).", file=sys.stderr)
+                return 1
+            print(f"Registered {len(register.sources)} sources in {reg_path}")
+            return 0
+        if args.sources_command == "check":
+            try:
+                report = check_sources(
+                    target_pack,
+                    report_path=args.report_path,
+                    delay_seconds=args.delay,
+                    update_files=not args.no_update,
+                )
+            except Exception as exc:
+                print(f"Error: source check failed ({exc}).", file=sys.stderr)
+                return 1
+            print(
+                f"Checked {report.total_sources} sources: "
+                f"unchanged={report.unchanged}, changed={report.changed}, "
+                f"unreachable={report.unreachable}, "
+                f"downgraded_rules={len(report.downgraded_rules)}"
             )
             return 0
         parser.print_help()
