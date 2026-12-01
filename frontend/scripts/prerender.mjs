@@ -160,7 +160,7 @@ for (const state of states) {
         <p>${
           state.lawCheck
             ? `${state.lawCheck.checkedCount} of ${state.lawCheck.totalCount} rules confirmed · ${escapeHtml(state.lawCheck.date.en)}`
-            : "We have not matched these rules to the law yet. Use them as a guide."
+            : "We have not matched these rules to the law yet. Get free legal help before you act."
         }</p>
         <ul>
           ${state.rights

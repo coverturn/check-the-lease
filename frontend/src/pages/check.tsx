@@ -492,9 +492,6 @@ export default function CheckPage() {
                 </Button>
 
                 <div className="flex items-center gap-3">
-                  <Button variant="secondary" size="lg" onClick={() => void startScan(true)}>
-                    {t("check_skip")}
-                  </Button>
                   <Button variant="primary" size="lg" onClick={() => void startScan(false)}>
                     {t("check_submit")}
                   </Button>

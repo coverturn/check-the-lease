@@ -78,10 +78,6 @@ export const T = {
     en: "Not confirmed yet",
     es: "Sin confirmar",
   },
-  state_law_unchecked_body: {
-    en: "Get free legal help before you act.",
-    es: "Busca ayuda legal gratis antes de actuar.",
-  },
   home_quiet: {
     en: "Free. No account. File not kept.",
     es: "Gratis. Sin cuenta. No guardamos tu archivo.",
@@ -161,10 +157,6 @@ export const T = {
 
   check_back: { en: "Back", es: "Atrás" },
   check_next: { en: "Next", es: "Siguiente" },
-  check_skip: {
-    en: "Skip",
-    es: "Saltar",
-  },
   check_submit: { en: "Check my lease", es: "Revisar mi contrato" },
 
   check_progress_1: { en: "Reading your lease", es: "Leyendo tu contrato" },
@@ -492,8 +484,8 @@ export const T = {
     es: "Sin confirmar",
   },
   state_law_unchecked: {
-    en: "We have not matched these rules to the law yet. Use them as a guide.",
-    es: "Todavía no comparamos estas reglas con la ley. Úsalas como guía.",
+    en: "We have not matched these rules to the law yet. Get free legal help before you act.",
+    es: "Todavía no comparamos estas reglas con la ley. Busca ayuda legal gratis antes de actuar.",
   },
 
   /* ── Feedback / Error / Busy States ── */

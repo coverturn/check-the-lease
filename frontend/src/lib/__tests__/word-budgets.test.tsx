@@ -101,6 +101,7 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
         "check_s2_heading",
         "filedrop_prompt",
         "check_s2_hint",
+        "check_s2_keep",
         "check_back",
         "check_next",
       ]);
@@ -121,7 +122,6 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
         "check_opt_student",
         "check_opt_other",
         "check_back",
-        "check_skip",
         "check_submit",
       ]);
     expect(step3Words).toBeLessThanOrEqual(30);

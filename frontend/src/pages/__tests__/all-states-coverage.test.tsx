@@ -94,7 +94,7 @@ describe("all 56 states and territories: map, state pages, and /check flow", () 
         ).toBeInTheDocument();
       } else {
         expect(
-          screen.getByText("We have not matched these rules to the law yet. Use them as a guide."),
+          screen.getByText("We have not matched these rules to the law yet. Get free legal help before you act."),
         ).toBeInTheDocument();
       }
 

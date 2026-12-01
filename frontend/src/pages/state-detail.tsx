@@ -227,7 +227,9 @@ export default function StateDetailPage() {
                 data-testid="law-check-status"
                 className="ctl-small m-0 mb-6 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 font-semibold text-[var(--ink)]"
               >
-                <span aria-hidden="true">✓</span>
+                {state.lawCheck.checkedCount === state.lawCheck.totalCount && (
+                  <span aria-hidden="true">✓</span>
+                )}
                 {`${t("state_law_checked_count")
                   .replace("{checked}", String(state.lawCheck.checkedCount))
                   .replace("{total}", String(state.lawCheck.totalCount))} · ${state.lawCheck.date[lang]}`}
@@ -243,7 +245,6 @@ export default function StateDetailPage() {
                   {t("state_law_unchecked_title")}
                 </p>
                 <p className="ctl-small m-0 mt-1">{t("state_law_unchecked")}</p>
-                <p className="ctl-small m-0 mt-1">{t("state_law_unchecked_body")}</p>
               </div>
             )}
             {lang === "es" && !state.rights.every((r) => Boolean(r.plain)) && (
