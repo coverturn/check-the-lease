@@ -39,10 +39,10 @@ export function Footer() {
         ))}
       </div>
 
-      <div className="ctl-container py-12 sm:py-16">
-        <div className="mb-10 flex flex-col gap-4 border-b border-[var(--on-dark-border)] pb-8 sm:flex-row sm:items-end sm:justify-between">
+      <div className="ctl-container py-8 sm:py-12">
+        <div className="mb-5 flex flex-col gap-3 border-b border-[var(--on-dark-border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-4">
+            <div className="mb-2.5">
               <Wordmark size="sm" />
             </div>
             <p className="ctl-small m-0 max-w-xl text-[var(--on-dark-2)]">
@@ -52,7 +52,7 @@ export function Footer() {
         </div>
 
         {/* One short row of links */}
-        <ul className="m-0 mb-10 flex list-none flex-wrap gap-x-6 gap-y-1 p-0">
+        <ul className="m-0 mb-5 flex list-none flex-wrap gap-x-5 gap-y-0.5 p-0">
           {links.map((item) => (
             <li key={item.href}>
               <Link
@@ -65,7 +65,7 @@ export function Footer() {
           ))}
         </ul>
 
-        <Notice compact onDark className="mb-8" />
+        <Notice compact onDark className="mb-4" />
 
         <p className="ctl-label m-0 text-[var(--on-dark-muted)]">{t("footer_copyright")}</p>
       </div>

@@ -265,6 +265,38 @@
   animation: ctl-highlight-sweep 420ms var(--ease-standard) both;
 }
 
+@keyframes ctl-svg-highlight {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ctl-svg-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ctl-svg-highlight-sweep {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: ctl-svg-highlight 620ms var(--ease-standard) 140ms both;
+}
+
+.ctl-svg-tag-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctl-svg-pop 340ms var(--ease-standard) 560ms both;
+}
+
 /* ── Map hover highlight ── */
 .ctl-map-geo {
   transition: filter var(--duration-fast) ease, stroke-width var(--duration-fast) ease;
@@ -322,6 +354,8 @@
   .ctl-card-interactive,
   .ctl-step-active-dot,
   .ctl-highlight-sweep,
+  .ctl-svg-highlight-sweep,
+  .ctl-svg-tag-pop,
   .ctl-map-geo {
     animation: none;
     transition: none;

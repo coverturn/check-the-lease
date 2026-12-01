@@ -62,76 +62,82 @@ export default function Home() {
               : "flex min-h-[calc(100svh-var(--nav-height))] items-center border-b-2 border-[var(--ink)] bg-[var(--sun)] py-8 sm:py-12 text-[var(--ink)]"
           }
         >
-          <div className="ctl-container flex flex-col items-center text-center">
-            <HeroLeaseMark className="mb-5 h-[126px] w-[152px] sm:mb-6 sm:h-[156px] sm:w-[188px]" />
+          <div className="ctl-container grid grid-cols-1 items-center gap-8 text-center lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:text-left">
+            <div className="flex flex-col items-center lg:items-start">
+              <HeroLeaseMark className="mb-4 h-[126px] w-[164px] lg:hidden" />
 
-            <h1
-              id="hero-heading"
-              className={
-                isNavyHero
-                  ? "ctl-display m-0 max-w-2xl text-[var(--on-dark)]"
-                  : "ctl-display m-0 max-w-2xl text-[var(--ink)]"
-              }
-            >
-              {t("home_h1_line1")}
-              <br />
-              <em
+              <h1
+                id="hero-heading"
                 className={
                   isNavyHero
-                    ? "italic text-[var(--sun)]"
-                    : "italic text-[var(--navy)]"
+                    ? "ctl-display m-0 max-w-2xl text-[var(--on-dark)]"
+                    : "ctl-display m-0 max-w-2xl text-[var(--ink)]"
                 }
               >
-                {t("home_h1_line2")}
-              </em>
-            </h1>
+                {t("home_h1_line1")}
+                <br />
+                <em
+                  className={
+                    isNavyHero
+                      ? "italic text-[var(--sun)]"
+                      : "italic text-[var(--navy)]"
+                  }
+                >
+                  {t("home_h1_line2")}
+                </em>
+              </h1>
 
-            <p
-              className={
-                isNavyHero
-                  ? "ctl-lead m-0 mt-5 max-w-md text-[var(--on-dark-2)]"
-                  : "ctl-lead m-0 mt-5 max-w-md text-[var(--ink)]"
-              }
-            >
-              {t("home_lead")}
-            </p>
-
-            <div className="mt-8">
-              <Button
-                href="/check"
-                variant={isNavyHero ? "onDark" : "primary"}
-                size="lg"
+              <p
                 className={
                   isNavyHero
-                    ? "bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)] px-9 py-4 text-[length:var(--text-lead)]"
-                    : "px-9 py-4 text-[length:var(--text-lead)]"
+                    ? "ctl-lead m-0 mt-5 max-w-md text-[var(--on-dark-2)]"
+                    : "ctl-lead m-0 mt-5 max-w-md text-[var(--ink)]"
                 }
               >
-                {t("home_cta")}
-              </Button>
+                {t("home_lead")}
+              </p>
+
+              <div className="mt-8">
+                <Button
+                  href="/check"
+                  variant={isNavyHero ? "onDark" : "primary"}
+                  size="lg"
+                  className={
+                    isNavyHero
+                      ? "bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)] px-9 py-4 text-[length:var(--text-lead)]"
+                      : "px-9 py-4 text-[length:var(--text-lead)]"
+                  }
+                >
+                  {t("home_cta")}
+                </Button>
+              </div>
+
+              <p
+                className={
+                  isNavyHero
+                    ? "ctl-small m-0 mt-5 font-medium text-[var(--on-dark-2)]"
+                    : "ctl-small m-0 mt-5 font-medium text-[var(--ink)]"
+                }
+              >
+                {t("home_quiet")}
+              </p>
+              <p className="m-0 mt-3">
+                <a
+                  href="/results/demo"
+                  className={
+                    isNavyHero
+                      ? "inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] underline underline-offset-4"
+                      : "inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4"
+                  }
+                >
+                  {t("home_sample_link")}
+                </a>
+              </p>
             </div>
 
-            <p
-              className={
-                isNavyHero
-                  ? "ctl-small m-0 mt-5 font-medium text-[var(--on-dark-2)]"
-                  : "ctl-small m-0 mt-5 font-medium text-[var(--ink)]"
-              }
-            >
-              {t("home_quiet")}
-            </p>
-            <p className="m-0 mt-4">
-              <a
-                href="/results/demo"
-                className={
-                  isNavyHero
-                    ? "inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] underline underline-offset-4"
-                    : "inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4"
-                }
-              >
-                {t("home_sample_link")}
-              </a>
-            </p>
+            <div className="hidden justify-center lg:flex">
+              <HeroLeaseMark className="h-auto w-full max-w-[380px]" />
+            </div>
           </div>
         </section>
 
@@ -189,7 +195,7 @@ export default function Home() {
                 <li
                   key={n}
                   data-surface={surface}
-                  className={`flex flex-col items-center justify-between rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-8 sm:p-10 text-center shadow-[var(--shadow-card)] ${cardBg}`}
+                  className={`flex flex-col items-center justify-between rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-8 sm:p-10 text-center ${cardBg}`}
                 >
                   <div className="flex w-full items-start justify-between">
                     <span
@@ -199,7 +205,7 @@ export default function Home() {
                     </span>
                   </div>
                   <div
-                    className={`my-6 flex h-32 w-32 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] shadow-[var(--shadow-control)] ${iconBg}`}
+                    className={`my-6 flex h-32 w-32 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] ${iconBg}`}
                   >
                     <Icon size={96} aria-hidden={true} />
                   </div>
@@ -225,6 +231,18 @@ export default function Home() {
 
           <div className="mx-auto w-full max-w-5xl sm:px-6 lg:px-8">
             <USStateMap onStateClick={handleStateTap} fullBleedMobile />
+          </div>
+
+          <div className="ctl-container mt-8 flex flex-col items-center gap-3 text-center">
+            <Button href="/check" variant="primary" size="lg">
+              {t("home_cta")}
+            </Button>
+            <a
+              href="/states"
+              className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+            >
+              {t("state_back_all")}
+            </a>
           </div>
         </section>
       </main>
