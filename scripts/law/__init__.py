@@ -2,6 +2,20 @@
 
 from __future__ import annotations
 
+from scripts.law.checks import (
+    CompletenessFileResult,
+    CompletenessReport,
+    IntegrityFileResult,
+    IntegrityReport,
+    QuoteFailure,
+    QuotesCheckReport,
+    TrackerRow,
+    build_tracker_rows,
+    check_completeness,
+    check_integrity,
+    check_quotes,
+    format_tracker_table,
+)
 from scripts.law.collectors import (
     CollectedSection,
     collect_chapter,
@@ -24,15 +38,27 @@ from scripts.law.http import (
 
 __all__ = [
     "CollectedSection",
+    "CompletenessFileResult",
+    "CompletenessReport",
     "DEFAULT_USER_AGENT",
     "FetchResult",
+    "IntegrityFileResult",
+    "IntegrityReport",
     "PoliteFetchError",
     "PoliteHttpClient",
+    "QuoteFailure",
+    "QuotesCheckReport",
+    "TrackerRow",
+    "build_tracker_rows",
+    "check_completeness",
+    "check_integrity",
+    "check_quotes",
     "collect_chapter",
     "collect_page",
     "collect_pdf",
     "extract_effective_wording",
     "extract_pdf_text",
+    "format_tracker_table",
     "html_to_text",
     "read_statute_file",
     "sha256_text",
