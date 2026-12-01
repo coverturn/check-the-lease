@@ -398,6 +398,15 @@ for (const item of appShellRoutes) {
   fs.writeFileSync(path.join(dir, "index.html"), html, "utf8");
 }
 
+// 2c. Add canonical link to root index.html without duplicating it on subpages
+if (!template.includes('rel="canonical"')) {
+  const rootHtml = template.replace(
+    "</head>",
+    `    <link rel="canonical" href="${SITE_ORIGIN}/" />\n  </head>`,
+  );
+  fs.writeFileSync(indexPath, rootHtml, "utf8");
+}
+
 // 3. Generate sitemap.xml
 const staticUrls = [
   "/",
