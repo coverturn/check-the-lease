@@ -16,7 +16,15 @@ from engine.pipeline.llm_helpers import (
     new_document_fence,
     with_data_fence_instruction,
 )
-from engine.pipeline.models import Clause, Finding, Intake, Plan, RetrievedRule
+from engine.pipeline.models import (
+    Clause,
+    Decision,
+    DecisionReason,
+    Finding,
+    Intake,
+    Plan,
+    RetrievedRule,
+)
 from engine.retrieval.base import RuleRetriever
 from engine.tracing.otel import run_in_otel_context
 
@@ -99,8 +107,22 @@ def _analyse_one_clause(
     intake: Intake,
     retriever: RuleRetriever,
     llm: LLMClient,
+    decisions: list[Decision] | None = None,
 ) -> tuple[list[Finding], list[LLMResponse]]:
     """Retrieve rules for one clause and run its comparison model call."""
+
+    def note(reason: DecisionReason, rule_id: str | None, kept: bool) -> None:
+        if decisions is not None:
+            decisions.append(
+                Decision(
+                    stage="analyse",
+                    reason=reason,
+                    clause_type=clause.clause_type,
+                    rule_id=rule_id,
+                    kept=kept,
+                )
+            )
+
     retrieved = retriever.retrieve(clause, plan.jurisdiction)
     allowed_rule_ids = {item.rule.id for item in retrieved}
 
@@ -137,6 +159,8 @@ def _analyse_one_clause(
         hit.rule.id: hit.rule.citation for hit in retrieved if hit.rule.citation
     }
     clause_findings: list[Finding] = []
+    if not parsed.findings:
+        note("no_conflict_found", None, False)
     for item in parsed.findings:
         rule_id = item.rule_id.strip() if item.rule_id and item.rule_id.strip() else None
         if rule_id is not None and rule_id not in allowed_rule_ids:
@@ -150,12 +174,17 @@ def _analyse_one_clause(
         explanation = item.explanation.strip()
         if not title or not explanation:
             # Blank text is unusable. Skip it instead of crashing the scan (finding 15).
+            note("blank_model_text", rule_id, False)
             continue
         if not item.conflicts_with_rule or item.is_omission_only:
             # Compliant clauses and silence/omissions belong in missing_protections, not flags.
+            note("model_said_compliant_or_omission", rule_id, False)
             continue
         if _is_compliant_or_omission_finding(title):
+            note("title_reads_as_compliant_or_omission", rule_id, False)
             continue
+
+        note("finding_proposed", rule_id, True)
 
         clause_findings.append(
             Finding(
@@ -182,6 +211,7 @@ def analyse_clauses(
     llm: LLMClient,
     *,
     max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
+    decisions: list[Decision] | None = None,
 ) -> tuple[list[Finding], list[LLMResponse]]:
     """Compare each clause against retrieved rules, preserving exact input clause order."""
     if not clauses:
@@ -207,6 +237,7 @@ def analyse_clauses(
             intake=intake,
             retriever=retriever,
             llm=llm,
+            decisions=decisions,
         )
 
     if max_concurrency <= 1 or len(clauses) <= 1:

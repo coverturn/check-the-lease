@@ -22,7 +22,7 @@ from engine.pipeline.llm_helpers import (
     new_document_fence,
     with_data_fence_instruction,
 )
-from engine.pipeline.models import Clause, Document, Finding, Plan
+from engine.pipeline.models import Clause, Decision, DecisionReason, Document, Finding, Plan
 from engine.tracing.otel import run_in_otel_context
 
 DEFAULT_MAX_CONCURRENCY = 4
@@ -98,6 +98,26 @@ def _verify_one_candidate(
     return None, responses
 
 
+def _note(
+    decisions: list[Decision] | None,
+    reason: DecisionReason,
+    finding: Finding,
+    *,
+    kept: bool,
+) -> None:
+    """Record what happened to a finding in this step, with no lease text."""
+    if decisions is not None:
+        decisions.append(
+            Decision(
+                stage="self_check",
+                reason=reason,
+                clause_type=finding.clause.clause_type,
+                rule_id=finding.rule_id,
+                kept=kept,
+            )
+        )
+
+
 def self_check_findings(
     findings: list[Finding],
     document: Document,
@@ -107,6 +127,7 @@ def self_check_findings(
     clauses: list[Clause] | None = None,
     *,
     max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
+    decisions: list[Decision] | None = None,
 ) -> tuple[list[Finding], list[LLMResponse]]:
     """Verify citations and quotes in code, then run bounded-concurrent LLM verification.
 
@@ -126,6 +147,7 @@ def self_check_findings(
     for finding in findings:
         quote = (finding.original_quote or "").strip()
         if not quote or not quote_appears_in_lease(quote, document.text):
+            _note(decisions, "quote_not_in_document", finding, kept=False)
             continue
 
         citation = finding.citation
@@ -176,9 +198,15 @@ def self_check_findings(
 
     verified_findings: list[Finding] = []
     all_responses: list[LLMResponse] = []
-    for verified, responses in ordered_outputs:
+    for candidate, (verified, responses) in zip(candidates, ordered_outputs, strict=True):
         all_responses.extend(responses)
-        if verified is not None:
-            verified_findings.append(verified)
+        if verified is None:
+            _note(decisions, "checker_rejected", candidate, kept=False)
+            continue
+        reason: DecisionReason = (
+            "finding_verified" if verified.verified else "checker_unusable_kept_unverified"
+        )
+        _note(decisions, reason, verified, kept=True)
+        verified_findings.append(verified)
 
     return verified_findings, all_responses

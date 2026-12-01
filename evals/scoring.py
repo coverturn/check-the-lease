@@ -15,7 +15,7 @@ from engine.pipeline.citations import (
     known_citations,
     quote_appears_in_lease,
 )
-from engine.pipeline.models import PipelineRunResult, PotentialIssue
+from engine.pipeline.models import Decision, PipelineRunResult, PotentialIssue
 from evals.schema import ExpectedIssue, LoadedEvalCase
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
@@ -64,6 +64,71 @@ class RecordedEvalFinding(BaseModel):
     original_quote: str | None = None
 
 
+class MissedIssue(BaseModel):
+    """An expected issue the engine did not report, and where in the pipeline it was lost."""
+
+    expected_id: str
+    clause_type: str
+    rule_ids: list[str]
+    lost_at: str
+    detail: str
+
+
+def explain_miss(
+    clause_type: str, rule_ids: list[str], decisions: list[Decision]
+) -> tuple[str, str]:
+    """Work out where an expected issue was lost, from the run's decision log.
+
+    Returns ``(lost_at, detail)``. ``lost_at`` is one of: ``extract`` (no clause
+    of that type was pulled out), ``analyse`` (the clause was read but no flag
+    was proposed, or a filter removed it), ``self_check`` (a flag was proposed
+    and then rejected), ``matching`` (a flag survived but did not match the
+    answer key), or ``unknown`` (no decision log, for example after an error).
+    """
+    if not decisions:
+        return "unknown", "No decision log for this case (the run errored or stopped early)."
+
+    wanted = clause_type.strip().lower()
+    of_type = [d for d in decisions if (d.clause_type or "").strip().lower() == wanted]
+    for_rule = [d for d in decisions if d.rule_id in rule_ids]
+    relevant = of_type + [d for d in for_rule if d not in of_type]
+
+    if not any(d.stage == "extract" for d in of_type) and not for_rule:
+        return "extract", f"No clause of type '{clause_type}' was extracted from the document."
+
+    def count(stage: str, reason: str) -> int:
+        return sum(1 for d in relevant if d.stage == stage and d.reason == reason)
+
+    verified = count("self_check", "finding_verified") + count(
+        "self_check", "checker_unusable_kept_unverified"
+    )
+    if verified:
+        return (
+            "matching",
+            "A flag for this clause type survived the checks but did not match the answer "
+            "key (different rule id or a non-overlapping quote).",
+        )
+    rejected = count("self_check", "checker_rejected")
+    if rejected:
+        return "self_check", f"A flag was proposed and the second pass rejected it ({rejected})."
+    quote_lost = count("self_check", "quote_not_in_document")
+    if quote_lost:
+        return "self_check", "A flag was proposed but its quote was not found in the document."
+    filtered = count("analyse", "model_said_compliant_or_omission") + count(
+        "analyse", "title_reads_as_compliant_or_omission"
+    )
+    if filtered:
+        return (
+            "analyse",
+            f"The clause was read and a flag was filtered as compliant or omission ({filtered}).",
+        )
+    if count("analyse", "no_conflict_found"):
+        return "analyse", "The clause was read and the model proposed no flag for it."
+    if count("analyse", "blank_model_text"):
+        return "analyse", "The model returned blank text for this clause."
+    return "analyse", "The clause was extracted but no decision was recorded for it in Analyse."
+
+
 class CaseScore(BaseModel):
     """Per-case eval metrics plus synthetic-only finding diagnostics."""
 
@@ -91,6 +156,7 @@ class CaseScore(BaseModel):
     cost_usd: float | None = None
     error: str | None = None
     findings: list[RecordedEvalFinding] = Field(default_factory=list)
+    missed_issues: list[MissedIssue] = Field(default_factory=list)
 
 
 class SuiteReport(BaseModel):
@@ -222,6 +288,22 @@ def score_case(
     missed = len(expected) - caught
     invented = len(findings) - caught
 
+    caught_ids = set(matched_by_index.values())
+    missed_issues: list[MissedIssue] = []
+    for exp in expected:
+        if exp.id in caught_ids:
+            continue
+        lost_at, detail = explain_miss(exp.clause_type, exp.rule_ids, run_result.decisions)
+        missed_issues.append(
+            MissedIssue(
+                expected_id=exp.id,
+                clause_type=exp.clause_type,
+                rule_ids=exp.rule_ids,
+                lost_at=lost_at,
+                detail=detail,
+            )
+        )
+
     recorded_findings: list[RecordedEvalFinding] = []
     for idx, finding in enumerate(findings):
         exp_id = matched_by_index.get(idx)
@@ -300,6 +382,7 @@ def score_case(
         duration_ms=duration_ms,
         cost_usd=cost_usd,
         findings=recorded_findings,
+        missed_issues=missed_issues,
     )
 
 
@@ -473,6 +556,29 @@ def render_markdown_summary(report: SuiteReport) -> str:
             f"{c.missed} | {c.invented} | {c.grounding_rate * 100:.0f}% | "
             f"{c.duration_ms / 1000.0:.2f} |"
         )
+
+    all_missed = [(c.case_id, m) for c in report.cases for m in c.missed_issues]
+    if all_missed:
+        by_stage: dict[str, int] = {}
+        for _case_id, miss in all_missed:
+            by_stage[miss.lost_at] = by_stage.get(miss.lost_at, 0) + 1
+        summary = ", ".join(f"{stage}: {n}" for stage, n in sorted(by_stage.items()))
+        lines.extend(
+            [
+                "",
+                "## Missed Issues, and where each was lost",
+                "",
+                f"Lost at: {summary}",
+                "",
+                "| Case | Expected issue | Clause type | Rule(s) | Lost at | What happened |",
+                "|---|---|---|---|---|---|",
+            ]
+        )
+        for case_id, miss in all_missed:
+            lines.append(
+                f"| `{case_id}` | `{miss.expected_id}` | {miss.clause_type} | "
+                f"{', '.join(miss.rule_ids)} | {miss.lost_at} | {miss.detail} |"
+            )
 
     if report.threshold_failures:
         lines.extend(["", "## Threshold Failures", ""])
