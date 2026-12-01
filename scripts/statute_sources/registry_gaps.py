@@ -156,10 +156,6 @@ OFFICIAL_SOURCE_GAPS: dict[str, tuple[str, str]] = {
         "Tennessee General Assembly (capitol.tn.gov)",
         "Official Tennessee Code is hosted via Lexis portal; capitol.tn.gov failed connection",
     ),
-    "TX": (
-        "Texas Legislative Council (statutes.capitol.texas.gov)",
-        "Official portal migrated to client-side Angular SPA; static paths return SPA shell",
-    ),
     "UT": (
         "Utah State Legislature (le.utah.gov)",
         "Official xcode endpoints require versioned query tokens and returned empty stub pages",

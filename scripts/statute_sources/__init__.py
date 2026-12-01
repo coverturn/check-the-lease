@@ -22,6 +22,7 @@ from scripts.statute_sources.mo import MissouriStatuteSource
 from scripts.statute_sources.nd import NorthDakotaStatuteSource
 from scripts.statute_sources.registry_gaps import OFFICIAL_SOURCE_GAPS, make_gap_source
 from scripts.statute_sources.sc import SouthCarolinaStatuteSource
+from scripts.statute_sources.tx import TexasStatuteSource
 from scripts.statute_sources.va import VirginiaStatuteSource
 from scripts.statute_sources.vt import VermontStatuteSource
 from scripts.statute_sources.wa import WashingtonStatuteSource
@@ -39,6 +40,7 @@ SOURCES: dict[str, type[StatuteSource]] = {
     "MO": MissouriStatuteSource,
     "ND": NorthDakotaStatuteSource,
     "SC": SouthCarolinaStatuteSource,
+    "TX": TexasStatuteSource,
     "VA": VirginiaStatuteSource,
     "VT": VermontStatuteSource,
     "WA": WashingtonStatuteSource,
