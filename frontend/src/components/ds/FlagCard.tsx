@@ -232,6 +232,17 @@ export function FlagCard({
                   </span>
                   <p className="m-0 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]">
                     {t("flag_get_help_note")}
+                    {stateCode && (
+                      <>
+                        {" "}
+                        <a
+                          href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
+                          className="font-semibold text-[var(--ink)] underline underline-offset-4"
+                        >
+                          {t("flag_get_help_link")}
+                        </a>
+                      </>
+                    )}
                   </p>
                 </div>
               )}

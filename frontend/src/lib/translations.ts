@@ -511,6 +511,13 @@ export const T = {
     en: "We do not save this report. Save a copy before you leave.",
     es: "No guardamos este reporte. Guarda una copia antes de salir.",
   },
+  results_msg_cta: { en: "Copy a message to my landlord", es: "Copiar un mensaje para mi dueño" },
+  results_msg_intro: {
+    en: "Hi. I have a few questions about the lease:",
+    es: "Hola. Tengo unas preguntas sobre el contrato:",
+  },
+  results_msg_thanks: { en: "Thank you.", es: "Gracias." },
+  flag_get_help_link: { en: "Find free legal help", es: "Buscar ayuda legal gratis" },
   state_retry: { en: "Try again", es: "Intentar de nuevo" },
 } as const;
 

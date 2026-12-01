@@ -185,6 +185,7 @@ export default function Results() {
   const [reportSent, setReportSent] = useState(false);
   const [rating, setRating] = useState<"up" | "down" | null>(null);
   const [activeTab, setActiveTab] = useState("section-flags");
+  const [messageCopied, setMessageCopied] = useState(false);
   const [showAllFlags, setShowAllFlags] = useState(false);
   const [showAllTerms, setShowAllTerms] = useState(false);
   const [showAllMissing, setShowAllMissing] = useState(false);
@@ -238,6 +239,24 @@ export default function Results() {
     missing: allProts.length,
     questions: questions.length,
   };
+
+  const resultId = result?.id;
+  useEffect(() => {
+    if (!resultId || typeof IntersectionObserver === "undefined") return;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('section[id^="section-"]'));
+    if (sections.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (visible) setActiveTab(visible.target.id);
+      },
+      { rootMargin: "-25% 0px -60% 0px" },
+    );
+    sections.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [resultId]);
 
   useEffect(() => {
     if (!result || failureView) return;
@@ -397,6 +416,28 @@ export default function Results() {
     track("exported_or_copied", { state: stateCode, language: lang, action: "copy" });
   };
 
+  const handleCopyMessage = async () => {
+    const text = [
+      t("results_msg_intro"),
+      "",
+      ...questions.map((q) => `- ${q}`),
+      "",
+      t("results_msg_thanks"),
+    ].join("\n");
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ text });
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+      setMessageCopied(true);
+      setTimeout(() => setMessageCopied(false), 2500);
+    } catch {
+      /* ignore */
+    }
+    track("exported_or_copied", { state: stateCode, language: lang, action: "copy" });
+  };
+
   const handlePrint = () => {
     track("exported_or_copied", { state: stateCode, language: lang, action: "print" });
     window.print();
@@ -538,6 +579,7 @@ export default function Results() {
                   key={tab.id}
                   href={`#${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
+                  aria-current={isActive ? "location" : undefined}
                   className={
                     isActive
                       ? "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
@@ -727,6 +769,14 @@ export default function Results() {
                     {showAllQuestions
                       ? t("results_show_less")
                       : `${t("results_show_more")} (${questions.length - 3})`}
+                  </Button>
+                </div>
+              )}
+
+              {questions.length > 0 && (
+                <div className="mt-5 ctl-no-print">
+                  <Button variant="primary" size="md" onClick={() => void handleCopyMessage()}>
+                    {messageCopied ? t("results_copied") : t("results_msg_cta")}
                   </Button>
                 </div>
               )}
