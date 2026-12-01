@@ -57,7 +57,10 @@ class RobotsGuard:
             robots_url = f"{origin}/robots.txt"
             parser = RobotFileParser()
             try:
-                response = client.get(robots_url)
+                response = client.get(
+                    robots_url,
+                    headers={"User-Agent": self.user_agent, "Accept": "text/plain, */*;q=0.1"},
+                )
                 if response.status_code == 200:
                     parser.parse(response.text.splitlines())
                     self._parsers[origin] = (parser, None)

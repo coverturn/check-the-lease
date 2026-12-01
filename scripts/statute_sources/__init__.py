@@ -11,9 +11,13 @@ from scripts.statute_sources.base import (
     StatuteTarget,
 )
 from scripts.statute_sources.ca import CaliforniaStatuteSource
+from scripts.statute_sources.fl import FloridaStatuteSource
+from scripts.statute_sources.tx import TexasStatuteSource
 
 SOURCES: dict[str, type[StatuteSource]] = {
     "CA": CaliforniaStatuteSource,
+    "FL": FloridaStatuteSource,
+    "TX": TexasStatuteSource,
 }
 
 
