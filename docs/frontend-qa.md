@@ -90,7 +90,26 @@ Measured with Lighthouse mobile (`--form-factor=mobile`) against the deployed pr
 - Added `<link rel="canonical" href="https://checkthelease.com/" />` to root `index.html` in `frontend/scripts/prerender.mjs` (previously only subpages had a canonical link).
 - Verified production-mode build (without `PREVIEW_NOINDEX=1`) scores **100 SEO**, **100 Accessibility**, and **100 Best Practices** across all 4 pages, while preview Performance is **95 to 97** on Cloudflare Workers.
 
+## 7. Audited data drop folder, schema validator, approval stages, and review dates
+
+**Schemas checked**
+- Read `docs/schemas/coverage.schema.json` and `docs/schemas/place-rules.schema.json` directly from local branch `v2-all-states`.
+
+**What was built**
+- **Drop folder (`frontend/data/audited/`):** Reads `frontend/data/audited/coverage.json` (in `vite.config.ts`, `vitest.config.ts`, `coverage.ts`, and `scripts/prerender.mjs`) and `frontend/data/audited/<ST>.json` (via `import.meta.glob` in `states.ts` and directory scan in `scripts/prerender.mjs`). Left empty of `.json` files so the site continues using the local mock until the reviewer drops exports there.
+- **Build-time validator (`frontend/scripts/validate-audited.mjs`):** Wired as the first step of `npm run build` (`node scripts/validate-audited.mjs`). Passes cleanly when `frontend/data/audited/` has no `.json` files, and fails the build if any dropped `coverage.json` or `<ST>.json` violates the schema (missing required properties, unknown properties, invalid dates/URLs/enums, filename/code mismatch, or empty quotes).
+- **Approval stage (`approval_stage`):** Confirmed rules with `approval_stage: "final"` render with `✓ Confirmed` / `✓ Confirmada`. Confirmed rules with `approval_stage: "provisional"` render without a tick and display the plain bilingual note (`Checked against the official law text. Final review pending.` / `Comparada con el texto oficial de la ley. Falta revisión final.`).
+- **Review dates (`review_by` / `review_reason`):** Rules carrying `review_by` show the quiet line `This rule changes on <date>.` / `Esta regla cambia el <date>.` without printing raw `review_reason` wording.
+- **Audited place page & report page:** Audited places show full rule (`full` / `full_es`) behind one tap, exact quotes (`quotes[].quote`) as `<blockquote>` quotations with official link (`source_url`) and `Last checked <date>`, and never display `retired` rules. Report findings from audited places reuse `FlagCard` + `CitationChip` + `RuleLawDetails`; findings from places without audited data show the not-confirmed line and a direct link to free legal help (`/states/<code>#legalaid-heading`).
+- **Synthetic fixture tests:** Added fake test fixtures under `frontend/src/test/fixtures/audited/` (never in the real drop folder) and `frontend/src/lib/__tests__/audited-drop.test.tsx` testing validator pass/fail cases, EN & ES rendering, retired hiding, and `axe-core` with 0 violations on audited and unaudited states.
+
+**Schema assumptions (extensions beyond current `v2-all-states` schema)**
+- `approval_stage`, `review_by`, and `review_reason` are not yet listed in `v2-all-states:docs/schemas/place-rules.schema.json`. The build-time validator accepts them as optional fields on each rule (`approval_stage`: `"provisional" | "final" | null`; `review_by`: ISO `YYYY-MM-DD | null`; `review_reason`: `string | null`) while rejecting any other unknown properties.
+- When `approval_stage` is omitted on a confirmed rule, the front end treats it as `"final"` so existing exports without `approval_stage` keep their tick.
+- `quotes[]` items accept optional `section` alongside the required `file` and `quote` fields from `place-rules.schema.json`.
+- `review_reason` is never rendered as prose; if `review_by` is present as a non-ISO flag, only an ISO `YYYY-MM-DD` date extracted from `review_reason` is used for the quiet change-date line.
+
 ## Test suite summary
 
-- `npm --prefix frontend test`: **21 test files, 78 tests passed**.
-- `PREVIEW_NOINDEX=1 npm --prefix frontend run build`: passed (`tsc --noEmit`, Vite build, prerender).
+- `npm --prefix frontend test`: **22 test files, 82 tests passed**.
+- `PREVIEW_NOINDEX=1 npm --prefix frontend run build`: passed (`validate-audited.mjs`, `tsc --noEmit`, Vite build, prerender).
