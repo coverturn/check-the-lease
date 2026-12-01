@@ -3,40 +3,42 @@ import { Button, Card, ColorBlock, Footer, Nav, Notice } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
+const REPO = "https://github.com/coverturn/check-the-lease/blob/v2";
+
 const PIPELINE_STEPS = [
   {
     n: "01",
     name: "Ingest",
     kind: "Code",
-    status: "PDF and text live in v1 Worker; Word (.docx) in v2 engine",
-    detail: "Extracts text from PDF, Word (.docx), and plain text with magic-number and size checks in memory, never persisting uploaded files to disk.",
+    status: "PDF, Word (.docx), and text in memory",
+    detail: "Extracts text with magic-number and size checks in memory, never saving uploaded files to disk.",
   },
   {
     n: "02",
     name: "Plan",
     kind: "Small model",
     status: "v2 engine step",
-    detail: "Confirms the document is a residential lease and verifies the selected state against the document text.",
+    detail: "Confirms the document is a home lease and checks the selected state against the document text.",
   },
   {
     n: "03",
     name: "Extract",
     kind: "Model",
-    status: "Live in v1; split step in v2",
-    detail: "Pulls key terms and candidate clauses with verbatim quotes.",
+    status: "v2 engine step",
+    detail: "Pulls key facts and candidate clauses with verbatim quotes.",
   },
   {
     n: "04",
     name: "Analyse",
     kind: "Retrieval + Model",
-    status: "527 rules live; pgvector statute retrieval in v2",
-    detail: "Checks clauses against state rules (527 rules across 56 states and territories).",
+    status: "527 rules + pgvector statute text",
+    detail: "Checks clauses against state rules and retrieved statute text (527 rules across 56 states and territories).",
   },
   {
     n: "05",
     name: "Self-check",
-    kind: "Code + Model pass",
-    status: "Code grounding live in worker/citations.ts",
+    kind: "Code + Model",
+    status: "Code grounding in worker/citations.ts + engine",
     detail: "Runs before scoring: deterministic code strips any citation not on file for the state and any quote not found verbatim in the lease.",
   },
   {
@@ -51,15 +53,24 @@ const PIPELINE_STEPS = [
     name: "Escalate",
     kind: "Code",
     status: "v2 engine step",
-    detail: "Flags high-severity, low-confidence, state-mismatch, or non-lease scans for professional review.",
+    detail: "Flags high-risk, low-confidence, state-mismatch, or non-lease scans for legal help.",
   },
   {
     n: "08",
     name: "Output",
     kind: "Model + Schema",
-    status: "Zod schema live in worker/schema.ts",
+    status: "Typed schema validation",
     detail: "Validates structured JSON output in English or Spanish before returning to the browser.",
   },
+] as const;
+
+const REAL_FILES = [
+  { label: "SPEC.md", desc: "Full v2 architecture and front-end specification", href: `${REPO}/SPEC.md` },
+  { label: "BUILD-LOG.md", desc: "Dated engineering log, eval runs, and lessons", href: `${REPO}/BUILD-LOG.md` },
+  { label: "worker/citations.ts", desc: "Deterministic citation and verbatim quote grounding", href: `${REPO}/worker/citations.ts` },
+  { label: "frontend/src/pages/results.tsx", desc: "Report page layout, scroll-spy, and verdict header", href: `${REPO}/frontend/src/pages/results.tsx` },
+  { label: "frontend/src/components/ds/FlagCard.tsx", desc: "Finding card with quote highlighting and rule status", href: `${REPO}/frontend/src/components/ds/FlagCard.tsx` },
+  { label: "frontend/preview-worker/index.ts", desc: "Strict 3-route proxy with 26 MB / 256 KB caps", href: `${REPO}/frontend/preview-worker/index.ts` },
 ] as const;
 
 export default function HowItsBuilt() {
@@ -67,9 +78,9 @@ export default function HowItsBuilt() {
 
   usePageMeta(
     lang === "es"
-      ? "Cómo está hecho · Arquitectura de Check the Lease"
-      : "How it's built · Check the Lease architecture",
-    "What is built and verified in the Check the Lease codebase today: architecture, deterministic grounding, privacy controls, and tests.",
+      ? "Para desarrolladores · Cómo está hecho Check the Lease"
+      : "For developers · How Check the Lease is built",
+    "Architecture, eight-step pipeline diagram, current evaluation numbers, tracing, Google Cloud setup, and source links.",
   );
 
   return (
@@ -85,25 +96,26 @@ export default function HowItsBuilt() {
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
         >
           <div className="ctl-container">
-            <div className="ctl-label mb-3 text-[var(--sun)]">Engineering Notes</div>
+            <div className="ctl-label mb-3 text-[var(--sun)]">For developers</div>
             <h1 id="hib-heading" className="ctl-display m-0 mb-4 max-w-3xl text-[var(--on-dark)]">
               How Check the Lease <em className="italic">is built.</em>
             </h1>
             <p className="ctl-lead m-0 mb-6 max-w-2xl text-[var(--on-dark-2)]">
-              This page describes only what is implemented in the repository today and clearly separates what is already live from what is being built on the v2 backend branch.
+              What is implemented and measured in the repository today: eight typed steps, deterministic grounding, Google Cloud deployment, tracing without lease text, and live evaluation scores.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button
-                href="https://github.com/coverturn/check-the-lease"
+                href="https://github.com/coverturn/check-the-lease/tree/v2"
                 target="_blank"
                 rel="noopener noreferrer"
                 variant="onDark"
                 className="bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
               >
-                View repository on GitHub ↗
+                View v2 branch on GitHub ↗
+                <span className="sr-only"> (opens in a new tab)</span>
               </Button>
-              <Button href="/results/demo" variant="onDarkOutline">
-                Open sample report
+              <Button href="/build-log" variant="onDarkOutline">
+                Read the build log
               </Button>
             </div>
           </div>
@@ -116,58 +128,96 @@ export default function HowItsBuilt() {
               className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4"
             >
               <p className="ctl-small m-0 text-[var(--ink)]">
-                Estas notas técnicas de ingeniería se muestran en inglés.
+                Estas notas técnicas para desarrolladores se muestran en inglés.
               </p>
             </div>
           )}
 
-          {/* 1. What is running in code today */}
-          <section aria-labelledby="live-heading">
-            <div className="mb-5 max-w-2xl">
-              <div className="ctl-label mb-1 text-[var(--action)]">01 · Built today</div>
-              <h2 id="live-heading" className="ctl-h2 m-0 text-[var(--ink)]">
-                What the repository actually runs today.
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {[
-                {
-                  title: "Deterministic citation and quote grounding",
-                  body: "worker/citations.ts checks every model citation against the state's rule list and checks every quoted lease passage against the extracted lease text, stripping anything unverified. Covered by 22 unit tests in worker/__tests__/citations.test.ts.",
-                },
-                {
-                  title: "Single-source 527-rule dataset across 56 states & territories",
-                  body: "Both the Cloudflare Worker and the React front end read worker/data/state-previews.json (527 rules, 56 jurisdictions). Frontend rule corrections (such as omitting superseded CA.001 and fixing CA.006 to Cal. Civ. Code § 1950.5) are applied via rule-corrections.json without mutating source data.",
-                },
-                {
-                  title: "Static React front end with build-time prerendering",
-                  body: "React 18, Vite 6, Tailwind v4 tokens, self-hosted fonts (@fontsource Fraunces, Inter, JetBrains Mono), and a post-build script generating static HTML for /states and all 56 /states/<code> pages plus sitemap.xml and robots.txt. This preview currently runs with VITE_API_MODE=mock.",
-                },
-                {
-                  title: "Automated front-end guardrails",
-                  body: "Vitest tests enforce word budgets, Flesch-Kincaid grade <= 6.0 and banned-jargon checks on user pages, zero em dashes, axe-core WCAG AA checks, FileDrop/FlagCard/AgentSteps behaviour, and strict PostHog property allow-listing behind equal-weight opt-in consent.",
-                },
-              ].map((item) => (
-                <Card key={item.title} padding="md" shadow="ink">
-                  <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{item.title}</h3>
-                  <p className="ctl-small m-0 text-[var(--ink-2)]">{item.body}</p>
-                </Card>
-              ))}
-            </div>
-          </section>
-
-          {/* 2. Target 8-step pipeline (self-check before score) */}
+          {/* 1. Eight-step diagram */}
           <section aria-labelledby="pipeline-heading">
             <div className="mb-6 max-w-2xl">
-              <div className="ctl-label mb-1 text-[var(--navy)]">02 · Eight-step design</div>
+              <div className="ctl-label mb-1 text-[var(--navy)]">01 · Eight-step pipeline</div>
               <h2 id="pipeline-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
                 Self-check runs before score.
               </h2>
               <p className="ctl-body m-0 text-[var(--ink-2)]">
-                Version 2 splits the single v1 Worker model call into eight typed Python steps. Each card notes what is live today versus in progress on the backend branch.
+                Version 2 splits the single v1 model call into eight typed Python steps. Findings that fail quote or citation grounding in step 05 are stripped before step 06 assigns severity.
               </p>
             </div>
+
+            {/* Compact visual diagram of the 8 steps */}
+            <figure className="m-0 mb-6 overflow-x-auto rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 sm:p-6">
+              <svg
+                viewBox="0 0 920 120"
+                className="block h-auto min-w-[700px] w-full"
+                role="img"
+                aria-label="Eight-step pipeline diagram: 01 Ingest, 02 Plan, 03 Extract, 04 Analyse, 05 Self-check, 06 Score, 07 Escalate, 08 Output"
+              >
+                {PIPELINE_STEPS.map((s, idx) => {
+                  const x = 10 + idx * 114;
+                  const isCheck = s.n === "05";
+                  const fill = isCheck
+                    ? "var(--sun)"
+                    : s.kind.includes("Code")
+                      ? "var(--paper)"
+                      : "var(--navy)";
+                  const textFill = isCheck
+                    ? "var(--ink)"
+                    : s.kind.includes("Code")
+                      ? "var(--ink)"
+                      : "var(--paper)";
+                  return (
+                    <g key={s.n}>
+                      <rect
+                        x={x}
+                        y="22"
+                        width="96"
+                        height="72"
+                        rx="10"
+                        fill={fill}
+                        stroke="var(--ink)"
+                        strokeWidth="2.4"
+                      />
+                      <text
+                        x={x + 48}
+                        y="46"
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontFamily="JetBrains Mono, monospace"
+                        fontWeight="700"
+                        fill={textFill}
+                      >
+                        {s.n}
+                      </text>
+                      <text
+                        x={x + 48}
+                        y="68"
+                        textAnchor="middle"
+                        fontSize="13"
+                        fontFamily="Inter, sans-serif"
+                        fontWeight="700"
+                        fill={textFill}
+                      >
+                        {s.name}
+                      </text>
+                      {idx < PIPELINE_STEPS.length - 1 && (
+                        <path
+                          d={`M ${x + 96} 58 H ${x + 114} M ${x + 109} 53 L ${x + 114} 58 L ${x + 109} 63`}
+                          stroke="var(--ink)"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+              <figcaption className="ctl-small mt-3 text-[var(--ink-2)]">
+                Yellow: deterministic grounding gate (Self-check) before scoring. Cream: deterministic code steps. Navy: model steps.
+              </figcaption>
+            </figure>
 
             <ol
               aria-label="Eight-step analysis pipeline"
@@ -175,7 +225,7 @@ export default function HowItsBuilt() {
             >
               {PIPELINE_STEPS.map((step) => (
                 <li key={step.n} className="flex flex-col">
-                  <Card padding="md" shadow="ink" className="flex h-full flex-col justify-between gap-3">
+                  <Card padding="md" shadow="none" className="flex h-full flex-col justify-between gap-3">
                     <div>
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]">
@@ -198,63 +248,76 @@ export default function HowItsBuilt() {
             </ol>
           </section>
 
-          {/* 3. First live eval run (30 November 2026) */}
+          {/* 2. Current eval numbers (November 30, 2026) */}
           <section aria-labelledby="eval-heading">
             <div className="mb-5 max-w-2xl">
-              <div className="ctl-label mb-1 text-[var(--burgundy)]">03 · Evaluation (30 November 2026)</div>
+              <div className="ctl-label mb-1 text-[var(--burgundy)]">02 · Evaluation (November 30, 2026)</div>
               <h2 id="eval-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
-                First live eval numbers, including what failed.
+                Current eval scores, including the failing set.
               </h2>
               <p className="ctl-body m-0 text-[var(--ink-2)]">
-                Recorded on 30 November 2026 against draft labels on the v2 engine. The suite was left failing on precision rather than loosened.
+                Measured on November 30, 2026 against draft labels (not yet lawyer-reviewed). Both sets use real model calls and the code grounding pass. Thresholds are left failing where recall is still low.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {[
-                { label: "Recall", value: "0.91", note: "Draft labels", warn: false },
-                { label: "Precision", value: "0.54", note: "Failing threshold", warn: true },
-                { label: "Grounding", value: "100%", note: "Quotes & citations", warn: false },
-                { label: "Clean leases", value: "6", note: "False alarms on 2 leases", warn: true },
-              ].map((stat) => (
-                <Card
-                  key={stat.label}
-                  padding="md"
-                  shadow="ink"
-                  surface={stat.warn ? "paper-2" : "paper"}
-                  className={stat.warn ? "border-t-[6px] border-t-[var(--burgundy)]" : "border-t-[6px] border-t-[var(--action)]"}
-                >
-                  <div className="ctl-label mb-1 text-[var(--ink-2)]">{stat.label}</div>
-                  <div className="font-display text-[length:var(--text-display)] font-medium leading-none tracking-[-0.03em] tabular-nums text-[var(--ink)]">
-                    {stat.value}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Card padding="md" shadow="none" className="border-t-[6px] border-t-[var(--action)]">
+                <div className="ctl-label mb-2 text-[var(--action)]">Original set · Draft labels</div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <div className="ctl-small text-[var(--ink-2)]">Precision</div>
+                    <div className="font-display text-[length:var(--text-display)] font-medium leading-none tabular-nums text-[var(--ink)]">
+                      1.00
+                    </div>
                   </div>
-                  <div className="ctl-small mt-2 font-medium text-[var(--ink-2)]">{stat.note}</div>
-                </Card>
-              ))}
-            </div>
+                  <div>
+                    <div className="ctl-small text-[var(--ink-2)]">Recall</div>
+                    <div className="font-display text-[length:var(--text-display)] font-medium leading-none tabular-nums text-[var(--ink)]">
+                      0.96
+                    </div>
+                  </div>
+                </div>
+                <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">
+                  6 clean-lease fixtures + targeted California violation cases; 100% quote and citation grounding; 8 of 8 prompt-injection cases resisted.
+                </p>
+              </Card>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-5 py-4">
-              <p className="ctl-small m-0 text-[var(--ink)]">
-                Latency after concurrency: ~20 s (13 model calls, ~$0.01 per scan). All 8 prompt-injection tests resisted. Full notes and fixes live in the build log.
-              </p>
-              <Button href="/build-log" variant="secondary" size="md">
-                Read the build log →
-              </Button>
+              <Card padding="md" shadow="none" surface="paper-2" className="border-t-[6px] border-t-[var(--burgundy)]">
+                <div className="ctl-label mb-2 text-[var(--burgundy)]">Harder set · Draft labels (failing 0.70 recall threshold)</div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <div className="ctl-small text-[var(--ink-2)]">Precision</div>
+                    <div className="font-display text-[length:var(--text-display)] font-medium leading-none tabular-nums text-[var(--ink)]">
+                      1.00
+                    </div>
+                  </div>
+                  <div>
+                    <div className="ctl-small text-[var(--ink-2)]">Recall</div>
+                    <div className="font-display text-[length:var(--text-display)] font-medium leading-none tabular-nums text-[var(--burgundy)]">
+                      0.57
+                    </div>
+                  </div>
+                </div>
+                <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">
+                  Subtle and multi-clause test leases. High precision with zero false alarms, but recall sits below the 0.70 target and stays visibly failing until fixed.
+                </p>
+              </Card>
             </div>
           </section>
 
-          {/* 4. Privacy & security implemented in the front end */}
-          <section aria-labelledby="security-heading">
-            <ColorBlock tone="forest" shadow="ink" padding="lg">
-              <div className="ctl-label mb-2 text-[var(--sun)]">04 · Privacy &amp; security</div>
-              <h2 id="security-heading" className="ctl-h2 m-0 mb-4 text-[var(--on-dark)]">
-                Zero document retention by default.
+          {/* 3. Cloud, tracing, and verification */}
+          <section aria-labelledby="infra-heading">
+            <ColorBlock tone="forest" shadow="none" padding="lg">
+              <div className="ctl-label mb-2 text-[var(--sun)]">03 · Google Cloud, tracing &amp; guardrails</div>
+              <h2 id="infra-heading" className="ctl-h2 m-0 mb-4 text-[var(--on-dark)]">
+                Cloud Run, pgvector, and metadata-only tracing.
               </h2>
               <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                 {[
-                  "Uploaded files live in memory only for the request; results live in browser sessionStorage.",
-                  "PostHog runs through one wrapper (frontend/src/lib/analytics.ts) with autocapture and session recording disabled, strict metadata allow-listing, and zero events sent until opt-in consent is accepted.",
-                  "Fonts are self-hosted via @fontsource with no Google Fonts requests and no Cloudflare analytics beacon.",
+                  "Google Cloud: Python v2 engine runs on Google Cloud Run (with a monthly spend cap) backed by Cloud SQL with pgvector for statute retrieval.",
+                  "Tracing: structured traces record step timings, token counts, and rule IDs for debugging, with zero lease text written to trace entries or logs.",
+                  "Statute verification: rules are marked confirmed only when supporting statute text is verified verbatim in code; contradicted rules are flagged for manual review.",
+                  "Front-end guardrails: Vitest suites enforce word budgets, Flesch-Kincaid <= 6.0 reading level, zero em dashes, axe-core WCAG AA checks, and proxy route/size caps.",
                 ].map((line) => (
                   <li key={line} className="ctl-body flex items-start gap-3 text-[var(--on-dark-2)]">
                     <span aria-hidden="true" className="font-mono font-bold text-[var(--sun)]">
@@ -265,6 +328,48 @@ export default function HowItsBuilt() {
                 ))}
               </ul>
             </ColorBlock>
+          </section>
+
+          {/* 4. Real files on GitHub */}
+          <section aria-labelledby="files-heading">
+            <div className="mb-5 max-w-2xl">
+              <div className="ctl-label mb-1 text-[var(--action)]">04 · Source files</div>
+              <h2 id="files-heading" className="ctl-h2 m-0 text-[var(--ink)]">
+                Read the real files on GitHub.
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {REAL_FILES.map((file) => (
+                <a
+                  key={file.label}
+                  href={file.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ctl-card-interactive flex flex-col justify-between gap-2 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-mono text-[length:var(--text-small)] font-semibold text-[var(--navy)]">
+                      {file.label}
+                    </span>
+                    <span aria-hidden="true" className="font-mono text-[var(--action)]">
+                      ↗
+                    </span>
+                  </div>
+                  <p className="ctl-small m-0 text-[var(--ink-2)]">{file.desc}</p>
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button href="/build-log" variant="secondary" size="md">
+                Read the build log →
+              </Button>
+              <Button href="/results/demo" variant="secondary" size="md">
+                Open sample report
+              </Button>
+            </div>
           </section>
 
           <Notice />

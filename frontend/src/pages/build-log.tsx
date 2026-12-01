@@ -1,47 +1,105 @@
 import { SkipLink } from "@/components/SkipLink";
-import { Button, Footer, Nav } from "@/components/ds";
+import { Button, Card, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
-const ENTRIES = [
+const CASE_STUDY_ROWS = [
   {
-    hours: { en: "Hours 0 to 4", es: "Horas 0 a 4" },
-    heading: { en: "Started small.", es: "Empezamos pequeño." },
-    body: {
-      en: "Built the first draft in four hours: a file box, a state list, and plain text back. It proved the idea could work.",
-      es: "Hicimos el primer borrador en cuatro horas: subir archivo, elegir estado y devolver texto claro. Probó que la idea funciona.",
+    area: { en: "Rule checks", es: "Revisión de reglas" },
+    found: {
+      en: "About 1 in 3 draft rules did not match the state law text.",
+      es: "Cerca de 1 de cada 3 reglas no coincidía con el texto de la ley.",
+    },
+    fix: {
+      en: "Each rule now shows Confirmed or Not confirmed yet.",
+      es: "Ahora cada regla dice Confirmada o Sin confirmar.",
     },
   },
   {
-    hours: { en: "Hours 4 to 10", es: "Horas 4 a 10" },
-    heading: { en: "Made it warm.", es: "Lo hicimos cálido." },
-    body: {
-      en: "Picked cream paper, ink borders, sun yellow, and hand-drawn icons so it felt calm and easy to trust.",
-      es: "Elegimos fondo crema, bordes de tinta, amarillo sol e íconos claros para que se sienta tranquilo y confiable.",
+    area: { en: "California deposit rule", es: "Regla de depósito en California" },
+    found: {
+      en: "The old code number pointed to a waterbed rule by mistake.",
+      es: "El número anterior apuntaba por error a una regla de camas de agua.",
+    },
+    fix: {
+      en: "Fixed to Cal. Civ. Code § 1950.5 and checked in code.",
+      es: "Corregido a Cal. Civ. Code § 1950.5 y revisado en código.",
     },
   },
   {
-    hours: { en: "Hours 10 to 18", es: "Horas 10 a 18" },
-    heading: { en: "Built the report.", es: "Creamos el reporte." },
-    body: {
-      en: "Made the report a clear checklist: key numbers, risky lines, missing parts, and questions to ask.",
-      es: "Convertimos el reporte en una lista clara: datos clave, líneas riesgosas, lo que falta y preguntas para hacer.",
+    area: { en: "Phone layout", es: "Vista en teléfono" },
+    found: {
+      en: "Home was too long and hard to read on a small screen.",
+      es: "El inicio era muy largo y difícil de leer en teléfono.",
+    },
+    fix: {
+      en: "Cut home to three screens and one question per step.",
+      es: "Dejamos tres pantallas al inicio y una pregunta por paso.",
     },
   },
   {
-    hours: { en: "Hours 18 to 24", es: "Horas 18 a 24" },
-    heading: { en: "Added free help.", es: "Agregamos ayuda gratis." },
-    body: {
-      en: "Added free legal help links for all 56 states and territories so renters know where to call if a lease goes wrong.",
-      es: "Agregamos enlaces de ayuda legal gratis para los 56 estados y territorios para que sepas a dónde llamar.",
+    area: { en: "Report voice", es: "Tono del reporte" },
+    found: {
+      en: "Early draft lines judged landlords and gave too much detail.",
+      es: "Los primeros textos juzgaban al dueño y daban datos de más.",
+    },
+    fix: {
+      en: "Now it says what the lease says, then the rule, then stops.",
+      es: "Ahora dice qué dice el contrato, luego la regla, y para.",
     },
   },
   {
-    hours: { en: "Version 2", es: "Versión 2" },
-    heading: { en: "Cut the clutter.", es: "Quitamos el ruido." },
+    area: { en: "Harder test set", es: "Pruebas más difíciles" },
+    found: {
+      en: "Zero false alarms, but recall was 0.57 on hard leases.",
+      es: "Cero falsas alarmas, pero detectó 0.57 en casos difíciles.",
+    },
+    fix: {
+      en: "Left the test failing on purpose until recall passes 0.70.",
+      es: "Dejamos la prueba fallando hasta pasar 0.70.",
+    },
+  },
+] as const;
+
+const DATED_ENTRIES = [
+  {
+    date: { en: "November 29, 2026", es: "29 de noviembre de 2026" },
+    heading: { en: "Read version 1 and planned version 2.", es: "Leímos la versión 1 y planeamos la 2." },
     body: {
-      en: "Split the check into one question per screen, made home three bold screens, and gave each state page its own map color.",
-      es: "Dividimos la revisión en una pregunta por pantalla, hicimos el inicio en tres bloques y dimos a cada estado su color del mapa.",
+      en: "Version 1 used one model call and hid state rules inside a widget. We kept the quote check and planned eight clear steps plus pages for every state.",
+      es: "La versión 1 hacía una sola llamada y escondía las reglas. Guardamos el chequeo de citas y planeamos ocho pasos claros y páginas para cada estado.",
+    },
+  },
+  {
+    date: { en: "November 30, 2026 · Morning", es: "30 de noviembre de 2026 · Mañana" },
+    heading: { en: "Built the engine and caught a bad rule link.", es: "Creamos el motor y hallamos un error." },
+    body: {
+      en: "First live test ran in 37 seconds for about one cent. Pulling real California law text caught a wrong deposit code number right away.",
+      es: "La primera prueba tardó 37 segundos y costó cerca de un centavo. Al leer el texto real de California vimos un número de ley mal puesto.",
+    },
+  },
+  {
+    date: { en: "November 30, 2026 · Afternoon", es: "30 de noviembre de 2026 · Tarde" },
+    heading: { en: "Cut the clutter on phones and wrote plain rules.", es: "Quitamos ruido en teléfonos y aclaramos reglas." },
+    body: {
+      en: "Home dropped to three screens with a real US map. We wrote plain sixth-grade versions of all 527 rules and checked that no number changed.",
+      es: "El inicio quedó en tres pantallas con el mapa real. Escribimos versiones claras de las 527 reglas y revisamos que no cambiara ningún número.",
+    },
+  },
+  {
+    date: { en: "December 1, 2026 · Early morning", es: "1 de diciembre de 2026 · Madrugada" },
+    heading: { en: "Three blind audits and a cleaner voice.", es: "Tres revisiones ciegas y una voz más clara." },
+    body: {
+      en: "Three outside reviews checked every screen and line of text. We cut extra words, used one name for each thing, and removed tool names from user pages.",
+      es: "Tres revisiones externas leyeron cada pantalla y texto. Cortamos palabras extra, usamos un solo nombre por cosa y quitamos nombres técnicos.",
+    },
+  },
+  {
+    date: { en: "December 1, 2026 · Law check", es: "1 de diciembre de 2026 · Revisión legal" },
+    heading: { en: "Checked rules word for word against state law.", es: "Comparamos reglas palabra por palabra." },
+    body: {
+      en: "A rule is marked Confirmed only when the exact words appear in the law text. About one in three checked rules did not match and went to review.",
+      es: "Una regla se marca Confirmada solo cuando las palabras exactas salen en la ley. Cerca de una de cada tres no coincidió y pasó a revisión.",
     },
   },
 ] as const;
@@ -51,10 +109,10 @@ export default function BuildLog() {
   const isEs = lang === "es";
 
   usePageMeta(
-    isEs ? "Diario · Check the Lease" : "Build log · Check the Lease",
+    isEs ? "Registro · Check the Lease" : "Build log · Check the Lease",
     isEs
-      ? "Cómo se hizo Check the Lease, desde sus primeras 24 horas hasta la versión 2."
-      : "How Check the Lease was made, from its first 24 hours to version 2.",
+      ? "Notas con fecha sobre cómo hicimos Check the Lease 2.0, qué falló y cómo lo arreglamos."
+      : "Dated notes on how Check the Lease 2.0 was built, what broke, and what we fixed.",
   );
 
   return (
@@ -71,49 +129,94 @@ export default function BuildLog() {
           <div className="ctl-container">
             <div className="ctl-reading">
               <div className="ctl-label mb-2 text-[var(--sun)]">
-                {isEs ? "Diario" : "Build log"}
+                {isEs ? "Registro" : "Build log"}
               </div>
               <h1 id="buildlog-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
                 {isEs ? (
                   <>
-                    Cómo <em className="italic text-[var(--sun)]">tomó forma.</em>
+                    Qué hicimos y qué <em className="italic text-[var(--sun)]">falló.</em>
                   </>
                 ) : (
                   <>
-                    How it <em className="italic text-[var(--sun)]">came together.</em>
+                    What we built and what <em className="italic text-[var(--sun)]">broke.</em>
                   </>
                 )}
               </h1>
               <p className="ctl-lead m-0 text-[var(--on-dark-2)]">
                 {isEs
-                  ? "Notas de Ishmael McCalla. De mayo de 2026 a la versión 2."
-                  : "Notes from Ishmael McCalla. From May 2026 to version 2."}
+                  ? "Notas con fecha de Check the Lease 2.0, del 29 de noviembre al 1 de diciembre de 2026."
+                  : "Dated notes from Check the Lease 2.0, November 29 to December 1, 2026."}
               </p>
             </div>
           </div>
         </section>
 
         <article className="ctl-container py-12 sm:py-16">
-          <div className="ctl-reading flex flex-col gap-10">
-            <ol className="m-0 flex list-none flex-col gap-6 p-0">
-              {ENTRIES.map((entry) => (
-                <li
-                  key={entry.hours.en}
-                  className="border-b border-[var(--border-quiet)] pb-6 last:border-b-0 last:pb-0"
-                >
-                  <div className="ctl-label mb-1 text-[var(--action)]">{entry.hours[lang]}</div>
-                  <h2 className="ctl-h3 m-0 mb-2 italic text-[var(--ink)]">{entry.heading[lang]}</h2>
-                  <p className="ctl-body m-0 text-[var(--ink-2)]">{entry.body[lang]}</p>
-                </li>
-              ))}
-            </ol>
+          <div className="mx-auto flex max-w-3xl flex-col gap-12">
+            {/* Case-study table */}
+            <section aria-labelledby="casestudy-heading">
+              <h2 id="casestudy-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+                {isEs ? "Lo que aprendimos" : "What we found and fixed"}
+              </h2>
+              <Card padding="sm" shadow="none" className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b-2 border-[var(--ink)]">
+                      <th className="ctl-label px-3 py-2.5 text-[var(--ink)]">
+                        {isEs ? "Parte" : "Part"}
+                      </th>
+                      <th className="ctl-label px-3 py-2.5 text-[var(--ink)]">
+                        {isEs ? "Qué falló" : "What broke"}
+                      </th>
+                      <th className="ctl-label px-3 py-2.5 text-[var(--ink)]">
+                        {isEs ? "Qué hicimos" : "What we did"}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-quiet)]">
+                    {CASE_STUDY_ROWS.map((row) => (
+                      <tr key={row.area.en}>
+                        <td className="ctl-small px-3 py-3 font-semibold text-[var(--ink)]">
+                          {row.area[lang]}
+                        </td>
+                        <td className="ctl-small px-3 py-3 text-[var(--ink-2)]">
+                          {row.found[lang]}
+                        </td>
+                        <td className="ctl-small px-3 py-3 text-[var(--ink)]">
+                          {row.fix[lang]}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            </section>
+
+            {/* Dated entries */}
+            <section aria-labelledby="timeline-heading">
+              <h2 id="timeline-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                {isEs ? "Notas por fecha" : "Dated notes"}
+              </h2>
+              <ol className="m-0 flex list-none flex-col gap-6 p-0">
+                {DATED_ENTRIES.map((entry) => (
+                  <li
+                    key={entry.date.en}
+                    className="border-b border-[var(--border-quiet)] pb-6 last:border-b-0 last:pb-0"
+                  >
+                    <div className="ctl-label mb-1 text-[var(--action)]">{entry.date[lang]}</div>
+                    <h3 className="ctl-h3 m-0 mb-2 italic text-[var(--ink)]">{entry.heading[lang]}</h3>
+                    <p className="ctl-body m-0 text-[var(--ink-2)]">{entry.body[lang]}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
 
             <div className="flex flex-wrap gap-3 border-t border-[var(--border-quiet)] pt-6">
+              <Button href="/how-its-built" variant="secondary">
+                {isEs ? "Para desarrolladores" : "For developers"}
+              </Button>
               <Button href="/check" variant="primary">
                 {isEs ? "Revisar mi contrato" : "Check my lease"}
-              </Button>
-              <Button href="/how-its-built" variant="secondary">
-                {isEs ? "Cómo está hecho" : "How it's built"}
               </Button>
             </div>
           </div>

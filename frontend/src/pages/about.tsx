@@ -79,7 +79,7 @@ export default function About() {
 
         <article className="ctl-container py-12 sm:py-16">
           <div className="ctl-reading flex flex-col gap-10">
-            <Card padding="lg" shadow="sun">
+            <Card padding="lg" shadow="none" surface="paper-2">
               <blockquote className="m-0 font-display text-[length:var(--text-lead)] italic leading-relaxed text-[var(--ink)]">
                 {isEs
                   ? "“Casi todos firmamos un contrato sin leerlo todo. Hice esto para que sepas lo que firmas.”"
