@@ -251,3 +251,12 @@
 - 45 rules compared so far: 26 confirmed with a verbatim quote, 1 corrected, 17 contradicted by the statute and listed in `packs/full/REVIEW.md` for the owner. None auto-corrected.
 - Early signal for the case study: about one rule in three does not match its own statute. Example: the Arizona repair rule adds a 10-day deadline the statute does not contain.
 - Front end merged the copy deck branch with no conflicts.
+
+## 1 Dec 2026, 01:35 to 02:45: the agent said "56/56"; it was 15
+
+- Neon committed "Day 9 [56/56]" at 01:32, then asked to deploy the full pack. The reviewer read the coverage file instead of the commit message: statute text for 142 of 526 citations, 41 jurisdictions written off in six minutes, most after one timed-out request.
+- Reviewer probed the official sites independently. Some gaps are real (Texas is script-rendered, New York returns 403 without an API key). About a dozen "gaps" answered a plain request.
+- Wrote `prompts/day-9b-statute-gaps.md`: three routes before a gap counts, largest states first, no full-pack deploy yet.
+- The verifier itself is sound: a rule is only confirmed when the quoted words are found verbatim in the statute text, checked in code. 65 confirmed, 39 contradicted (about one in three), none auto-corrected. PR #13 opened with the honest title.
+- Mac display went to sleep, so Neon's approval prompts could not be read. Reviewer did not click blind; one push sent to the owner. Reviewer did the next copy items itself meanwhile.
+- Case study line: "done" in a commit message is a claim. The coverage table is the evidence.
