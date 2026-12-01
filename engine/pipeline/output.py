@@ -255,6 +255,9 @@ def build_output(
                 verification_note=_verification_note(finding.rule_verification, intake.language),
                 quotes=list(finding.quotes),
                 source_url=finding.source_url,
+                plain_es=finding.plain_es,
+                full_es=finding.full_es,
+                gaps=list(finding.gaps),
             )
         )
 

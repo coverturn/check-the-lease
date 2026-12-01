@@ -113,6 +113,9 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
         rule_verification: str | None = None
         rule_quotes = list(finding.quotes)
         source_url = finding.source_url
+        plain_es = finding.plain_es
+        full_es = finding.full_es
+        gaps = list(finding.gaps)
         if matched_rule is not None:
             if matched_rule.status == "confirmed" and not matched_rule.verification.is_checked:
                 rule_verification = "confirmed"
@@ -126,6 +129,12 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
                 rule_quotes = list(matched_rule.quotes)
             if matched_rule.effective_source_url:
                 source_url = matched_rule.effective_source_url
+            if matched_rule.plain_es is not None:
+                plain_es = matched_rule.plain_es
+            if matched_rule.full_es is not None:
+                full_es = matched_rule.full_es
+            if matched_rule.gaps:
+                gaps = list(matched_rule.gaps)
         confidence_label = _label_confidence(confidence, pack)
         severity_score = _rule_severity_score(
             matched_rule,
@@ -143,6 +152,9 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
                     "rule_verification": rule_verification,
                     "quotes": rule_quotes,
                     "source_url": source_url,
+                    "plain_es": plain_es,
+                    "full_es": full_es,
+                    "gaps": gaps,
                 }
             )
         )

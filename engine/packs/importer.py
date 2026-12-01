@@ -107,7 +107,13 @@ def _serialize_rule(rule: Rule) -> dict[str, Any]:
     }
     if rule.plain:
         data["plain"] = rule.plain
+    if rule.plain_es:
+        data["plain_es"] = rule.plain_es
     data["text"] = rule.text
+    if rule.full_es:
+        data["full_es"] = rule.full_es
+    if rule.gaps:
+        data["gaps"] = list(rule.gaps)
     data["citation"] = rule.citation
     data["clause_types"] = list(rule.clause_types)
     data["statute_refs"] = list(rule.statute_refs)
@@ -270,6 +276,15 @@ def import_rules_for_place(
         resolved_source_url = explicit_url or primary_source_url
 
         plain_val = str(item["plain"]).strip() if item.get("plain") else None
+        plain_es_val = str(item["plain_es"]).strip() if item.get("plain_es") else None
+        full_es_val = str(item["full_es"]).strip() if item.get("full_es") else None
+        raw_gaps = item.get("gaps")
+        if raw_gaps is None:
+            gaps_val: list[str] = []
+        elif isinstance(raw_gaps, list):
+            gaps_val = [str(g).strip() for g in raw_gaps if str(g).strip()]
+        else:
+            raise RuleImportError(f"Rule '{rule_id}' field 'gaps' must be a list of strings")
         note_val = str(item["note"]).strip() if item.get("note") else None
         citation_val = (
             str(item["citation"]).strip() if item.get("citation") is not None else None
@@ -280,7 +295,10 @@ def import_rules_for_place(
         imported_rule = Rule(
             id=rule_id,
             plain=plain_val,
+            plain_es=plain_es_val,
             text=text,
+            full_es=full_es_val,
+            gaps=gaps_val,
             citation=citation_val,
             clause_types=clause_types,
             statute_refs=canonical_refs,

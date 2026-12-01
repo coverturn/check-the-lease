@@ -54,20 +54,37 @@ class PgVectorRuleRetriever(RuleRetriever):
     def _hydrate_rule(self, row: Any) -> Rule:
         """Build a Rule from a SQL row while preserving pack verification and template metadata."""
         rule_id = str(row[0])
+        has_extra = len(row) >= 11
+        plain = row[7] if has_extra else None
+        plain_es = row[8] if has_extra else None
+        full_es = row[9] if has_extra else None
+        gaps = list(row[10] or []) if has_extra else []
         pack_rule = self._pack_rules.get(rule_id)
         if pack_rule is not None:
-            return pack_rule.model_copy(
-                update={
-                    "text": row[1],
-                    "citation": row[2],
-                    "clause_types": list(row[3] or []),
-                    "statute_refs": list(row[4] or []),
-                    "applies_to": list(row[5] or ["renter", "landlord"]),
-                }
-            )
+            updates: dict[str, Any] = {
+                "text": row[1],
+                "citation": row[2],
+                "clause_types": list(row[3] or []),
+                "statute_refs": list(row[4] or []),
+                "applies_to": list(row[5] or ["renter", "landlord"]),
+            }
+            if has_extra:
+                if plain is not None:
+                    updates["plain"] = plain
+                if plain_es is not None:
+                    updates["plain_es"] = plain_es
+                if full_es is not None:
+                    updates["full_es"] = full_es
+                if gaps:
+                    updates["gaps"] = gaps
+            return pack_rule.model_copy(update=updates)
         return Rule(
             id=rule_id,
+            plain=plain,
+            plain_es=plain_es,
             text=row[1],
+            full_es=full_es,
+            gaps=gaps,
             citation=row[2],
             clause_types=list(row[3] or []),
             statute_refs=list(row[4] or []),
@@ -156,7 +173,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                 cur.execute(
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
-                           GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score
+                           GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score,
+                           plain, plain_es, full_es, gaps
                     FROM rules
                     WHERE jurisdiction_code = %s
                       AND embedding IS NOT NULL
@@ -220,7 +238,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                 cur.execute(
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
-                           GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score
+                           GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score,
+                           plain, plain_es, full_es, gaps
                     FROM rules
                     WHERE jurisdiction_code = %s
                       AND embedding IS NOT NULL

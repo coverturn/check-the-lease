@@ -81,7 +81,10 @@ class Rule(BaseModel):
 
     id: str = Field(min_length=1)
     plain: str | None = None
+    plain_es: str | None = None
     text: str = Field(min_length=1)
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
     citation: str | None = None
     clause_types: list[str] = Field(default_factory=list)
     statute_refs: list[str] = Field(default_factory=list)

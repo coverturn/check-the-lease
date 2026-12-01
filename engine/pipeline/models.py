@@ -104,6 +104,9 @@ class Finding(BaseModel):
     rule_verification: str | None = None
     quotes: list[RuleQuote] = Field(default_factory=list)
     source_url: str | None = None
+    plain_es: str | None = None
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
     escalated: bool = False
     escalation_reasons: list[str] = Field(default_factory=list)
 
@@ -132,6 +135,9 @@ class PotentialIssue(BaseModel):
     verification_note: str | None = None
     quotes: list[RuleQuote] = Field(default_factory=list)
     source_url: str | None = None
+    plain_es: str | None = None
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
 
 
 class MissingProtection(BaseModel):

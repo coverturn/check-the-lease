@@ -29,7 +29,10 @@ class ExportedRule(BaseModel):
 
     id: str
     plain: str | None = None
+    plain_es: str | None = None
     full: str
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
     citation: str | None = None
     quotes: list[ExportedRuleQuote] = Field(default_factory=list)
     source_url: str | None = None
@@ -95,7 +98,10 @@ def build_exported_place(code: str, name: str, rules: list[Rule]) -> ExportedPla
             ExportedRule(
                 id=rule.id,
                 plain=rule.plain,
+                plain_es=rule.plain_es,
                 full=rule.text,
+                full_es=rule.full_es,
+                gaps=list(rule.gaps),
                 citation=rule.citation,
                 quotes=_effective_quotes(rule),
                 source_url=rule.effective_source_url,

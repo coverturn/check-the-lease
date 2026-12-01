@@ -572,7 +572,10 @@ def test_quotes_check_export_and_tracker_cli(
     assert set(r0.keys()) == {
         "id",
         "plain",
+        "plain_es",
         "full",
+        "full_es",
+        "gaps",
         "citation",
         "quotes",
         "source_url",

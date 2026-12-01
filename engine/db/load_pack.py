@@ -102,9 +102,11 @@ def load_pack_into_db(
     pack_version = pack.version_tag()
 
     rule_rows: list[tuple[str, Rule]] = []
+    retired_rows: list[tuple[str, Rule]] = []
     for code, rules in sorted(pack.rules.items()):
         for rule in rules:
             if rule.is_inactive:
+                retired_rows.append((code, rule))
                 continue
             rule_rows.append((code, rule))
 
@@ -152,15 +154,25 @@ def load_pack_into_db(
                 )
 
             for (code, rule), vector in zip(rule_rows, rule_vectors, strict=True):
+                effective_status = "confirmed" if rule.is_confirmed else "not_confirmed"
+                effective_checked = (
+                    rule.effective_last_checked.isoformat()
+                    if rule.effective_last_checked is not None
+                    else None
+                )
                 cur.execute(
                     """
                     INSERT INTO rules (
                         id, pack_id, jurisdiction_code, text, citation,
                         clause_types, statute_refs, applies_to,
                         verification_status, checked_on, source_url, checked_by, template,
+                        status, last_checked, plain, plain_es, full_es, gaps,
                         embedding, updated_at
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+                    VALUES (
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        %s, %s, %s, %s, %s, %s, %s, NOW()
+                    )
                     ON CONFLICT (id) DO UPDATE SET
                         pack_id = EXCLUDED.pack_id,
                         jurisdiction_code = EXCLUDED.jurisdiction_code,
@@ -174,6 +186,12 @@ def load_pack_into_db(
                         source_url = EXCLUDED.source_url,
                         checked_by = EXCLUDED.checked_by,
                         template = EXCLUDED.template,
+                        status = EXCLUDED.status,
+                        last_checked = EXCLUDED.last_checked,
+                        plain = EXCLUDED.plain,
+                        plain_es = EXCLUDED.plain_es,
+                        full_es = EXCLUDED.full_es,
+                        gaps = EXCLUDED.gaps,
                         embedding = EXCLUDED.embedding,
                         updated_at = NOW()
                     """,
@@ -190,9 +208,15 @@ def load_pack_into_db(
                         rule.verification.checked_on.isoformat()
                         if rule.verification.checked_on
                         else None,
-                        rule.verification.source_url,
+                        rule.effective_source_url,
                         rule.verification.checked_by,
                         rule.template,
+                        effective_status,
+                        effective_checked,
+                        rule.plain,
+                        rule.plain_es,
+                        rule.full_es,
+                        rule.gaps,
                         vector,
                     ),
                 )
@@ -209,6 +233,50 @@ def load_pack_into_db(
                 )
             else:
                 cur.execute("DELETE FROM rules WHERE pack_id = %s", (pack_id,))
+
+            # Track retired/superseded rules separately so DB coverage totals include them
+            # while active vector search remains strictly scoped to ``rules``.
+            for code, rule in retired_rows:
+                effective_checked = (
+                    rule.effective_last_checked.isoformat()
+                    if rule.effective_last_checked is not None
+                    else None
+                )
+                cur.execute(
+                    """
+                    INSERT INTO retired_rules (
+                        id, pack_id, jurisdiction_code, verification_status,
+                        superseded_by, last_checked, updated_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, NOW())
+                    ON CONFLICT (id) DO UPDATE SET
+                        pack_id = EXCLUDED.pack_id,
+                        jurisdiction_code = EXCLUDED.jurisdiction_code,
+                        verification_status = EXCLUDED.verification_status,
+                        superseded_by = EXCLUDED.superseded_by,
+                        last_checked = EXCLUDED.last_checked,
+                        updated_at = NOW()
+                    """,
+                    (
+                        rule.id,
+                        pack_id,
+                        code,
+                        rule.verification.status,
+                        rule.superseded_by,
+                        effective_checked,
+                    ),
+                )
+            retired_rule_ids = [rule.id for _, rule in retired_rows]
+            if retired_rule_ids:
+                cur.execute(
+                    """
+                    DELETE FROM retired_rules
+                    WHERE pack_id = %s AND NOT (id = ANY(%s))
+                    """,
+                    (pack_id, retired_rule_ids),
+                )
+            else:
+                cur.execute("DELETE FROM retired_rules WHERE pack_id = %s", (pack_id,))
 
             chunks_by_ref: dict[str, list[str]] = {}
             for chunk, vector in zip(all_chunks, chunk_vectors, strict=True):
