@@ -35,7 +35,7 @@ from engine.packs import (
     parse_place_approval_spec,
 )
 from engine.pipeline import Intake, PipelineError, PipelineRunResult, run_pipeline
-from engine.retrieval import LocalEmbedder, create_retriever
+from engine.retrieval import Embedder, FakeEmbedder, LocalEmbedder, create_retriever
 from engine.sources import (
     build_source_register,
     check_sources,
@@ -119,6 +119,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--database-url",
         default=None,
         help="Override DATABASE_URL environment variable.",
+    )
+    load_parser.add_argument(
+        "--hash-embed",
+        action="store_true",
+        help="Use deterministic offline hash embeddings (fast, no ONNX model download).",
     )
 
     sources_parser = subparsers.add_parser(
@@ -486,9 +491,10 @@ def run_cli(
         if args.db_command == "load-pack":
             try:
                 active_pack = pack if pack is not None else load_pack(args.pack_path)
+                embedder: Embedder = FakeEmbedder() if args.hash_embed else LocalEmbedder()
                 summary = load_pack_into_db(
                     active_pack,
-                    LocalEmbedder(),
+                    embedder,
                     database_url=args.database_url,
                 )
             except (PackLoadError, ExportSchemaValidationError) as exc:
