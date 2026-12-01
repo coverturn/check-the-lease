@@ -130,4 +130,31 @@ describe("FlagCard", () => {
     );
     expect(screen.getByText("This rule has changed. Ask free legal aid.")).toBeInTheDocument();
   });
+
+  it("never shows Match: Exact on an unconfirmed rule and renders whatThisMeans, whatYouCanDo, and quote lang", () => {
+    const { container } = wrap(
+      <FlagCard
+        severity="high"
+        title="Your lease asks for $9,600. California limits deposits to one month."
+        whatThisMeans="That is three months of rent."
+        whatYouCanDo="Ask if the deposit can be one month."
+        explanation="California limits deposits to one month."
+        quote="Tenant pays $9,600."
+        quoteLang="en"
+        matchedPhrase="$9,600"
+        stateCode="CA"
+        confidence="high"
+        verificationStatus="unverified"
+        compactUnverifiedTag
+        defaultOpen
+      />,
+    );
+
+    expect(screen.queryByText(/exact/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/not sure/i)).toBeInTheDocument();
+    expect(screen.getByTestId("flag-unconfirmed-tag")).toHaveTextContent("Not confirmed");
+    expect(screen.getByText("That is three months of rent.")).toBeInTheDocument();
+    expect(screen.getByText(/Ask if the deposit can be one month\./)).toBeInTheDocument();
+    expect(container.querySelector("blockquote")).toHaveAttribute("lang", "en");
+  });
 });

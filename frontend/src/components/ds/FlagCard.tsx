@@ -10,8 +10,11 @@ import { cn } from "@/lib/utils";
 export interface FlagCardProps {
   severity: Severity;
   title: string;
+  whatThisMeans?: string;
+  whatYouCanDo?: string;
   explanation: string;
   quote?: string;
+  quoteLang?: string;
   matchedPhrase?: string;
   citation?: string;
   /** The rule this flag rests on. Used to show that rule's own text, not another rule that shares the statute. */
@@ -19,6 +22,8 @@ export interface FlagCardProps {
   stateCode?: string;
   confidence?: Confidence;
   verificationStatus?: VerificationStatus;
+  /** Show a compact two-word unconfirmed tag when the page already carries one top-level notice. */
+  compactUnverifiedTag?: boolean;
   escalated?: boolean;
   defaultOpen?: boolean;
   className?: string;
@@ -82,14 +87,18 @@ function SeverityIcon({ severity }: { severity: Severity }) {
 export function FlagCard({
   severity,
   title,
+  whatThisMeans,
+  whatYouCanDo,
   explanation,
   quote,
+  quoteLang,
   matchedPhrase,
   citation,
   ruleId,
   stateCode,
   confidence,
   verificationStatus,
+  compactUnverifiedTag = false,
   escalated = false,
   defaultOpen = false,
   className,
@@ -101,52 +110,87 @@ export function FlagCard({
   const [detailsOpen, setDetailsOpen] = useState(defaultOpen);
   const [sureOpen, setSureOpen] = useState(false);
 
+  // Day-12 rule: an unconfirmed rule must never show Match: Exact.
+  const effectiveConfidence: Confidence | undefined =
+    verificationStatus === "unverified" && confidence === "high" ? "low" : confidence;
+
   const sureWord =
-    confidence === "high"
+    effectiveConfidence === "high"
       ? t("sure_high")
-      : confidence === "medium"
+      : effectiveConfidence === "medium"
         ? t("sure_medium")
-        : confidence === "low"
+        : effectiveConfidence === "low"
           ? t("sure_low")
           : null;
 
   const sureTip =
-    confidence === "high"
+    effectiveConfidence === "high"
       ? t("sure_high_tip")
-      : confidence === "medium"
+      : effectiveConfidence === "medium"
         ? t("sure_medium_tip")
-        : confidence === "low"
+        : effectiveConfidence === "low"
           ? t("sure_low_tip")
           : null;
 
+  const isHigh = severity === "high";
   const hasDetails = Boolean(quote || citation || explanation);
 
   return (
     <article
       className={cn(
-        "ctl-print-break-avoid rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-6 shadow-[var(--shadow-card)]",
-        meta.topBarClass,
+        "ctl-print-break-avoid overflow-hidden rounded-[var(--radius-md)] border-2 border-[var(--ink)]",
+        isHigh ? "bg-[var(--tint-burgundy)]" : "bg-[var(--paper)]",
+        !isHigh && meta.topBarClass,
         className,
       )}
     >
-      {/* Top row: severity word + icon, and "How sure we are" tap control */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border-2 px-3 py-1 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)]",
-            meta.badgeClasses,
+      {/* Top row: burgundy header band for high risk; clean row for medium/low */}
+      <div
+        data-surface={isHigh ? "dark" : "light"}
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2",
+          isHigh
+            ? "border-b-2 border-[var(--ink)] bg-[var(--burgundy)] px-5 py-3 text-[var(--on-dark)] sm:px-6"
+            : "px-5 pt-5 pb-2 sm:px-6 sm:pt-6",
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border-2 px-3 py-1 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)]",
+              isHigh
+                ? "border-[var(--paper)] bg-[var(--paper)] text-[var(--burgundy)]"
+                : meta.badgeClasses,
+            )}
+          >
+            <SeverityIcon severity={severity} />
+            <span>{t(meta.labelKey)}</span>
+          </span>
+
+          {compactUnverifiedTag && verificationStatus === "unverified" && (
+            <span
+              data-testid="flag-unconfirmed-tag"
+              className={cn(
+                "inline-flex items-center rounded-[var(--radius-pill)] border-2 px-2.5 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)]",
+                isHigh
+                  ? "border-[var(--sun)] bg-[var(--sun)] text-[var(--ink)]"
+                  : "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)]",
+              )}
+            >
+              {t("flag_status_unverified_tag")}
+            </span>
           )}
-        >
-          <SeverityIcon severity={severity} />
-          <span>{t(meta.labelKey)}</span>
-        </span>
+        </div>
 
         {sureWord && sureTip && (
           <button
             type="button"
             onClick={() => setSureOpen((v) => !v)}
             aria-expanded={sureOpen}
-            className="min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 px-2 font-mono text-[length:var(--text-label)] uppercase tracking-[var(--tracking-label)] text-[var(--ink-2)] underline underline-offset-4 cursor-pointer"
+            className={cn(
+              "min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 px-2 font-mono text-[length:var(--text-label)] uppercase tracking-[var(--tracking-label)] underline underline-offset-4 cursor-pointer",
+              isHigh ? "text-[var(--on-dark)]" : "text-[var(--ink-2)]",
+            )}
           >
             <span>
               {t("sure_label")}: {sureWord}
@@ -155,101 +199,133 @@ export function FlagCard({
         )}
       </div>
 
-      {sureOpen && sureTip && (
-        <p className="ctl-small m-0 mb-3 rounded-[var(--radius-sm)] bg-[var(--paper-2)] px-3.5 py-2.5 text-[var(--ink)]">
-          {sureTip}
-        </p>
-      )}
+      <div className="p-5 sm:p-6">
+        {sureOpen && sureTip && (
+          <p className="ctl-small m-0 mb-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] px-3.5 py-2.5 text-[var(--ink)]">
+            {sureTip}
+          </p>
+        )}
 
-      {/* Plain-word title first */}
-      <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{title}</h3>
+        {/* 1. Headline: what the lease says, then the rule */}
+        <h3 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{title}</h3>
 
-      {/* Rule verification status line (always visible for unverified/superseded; quiet line for verified/corrected) */}
-      {verificationStatus && (
-        <p className="ctl-small m-0 mb-3 text-[var(--ink-2)]">
-          {verificationStatus === "unverified"
-            ? t("flag_status_unverified")
-            : verificationStatus === "corrected"
-              ? t("flag_status_corrected")
-              : verificationStatus === "superseded"
-                ? t("flag_status_superseded")
-                : t("flag_status_verified")}
-        </p>
-      )}
+        {/* Standalone verification line when compact tag mode is not active, or when superseded/confirmed */}
+        {verificationStatus && !(compactUnverifiedTag && verificationStatus === "unverified") && (
+          <p className="ctl-small m-0 mb-3 text-[var(--ink-2)]">
+            {verificationStatus === "unverified"
+              ? t("flag_status_unverified")
+              : verificationStatus === "corrected"
+                ? t("flag_status_corrected")
+                : verificationStatus === "superseded"
+                  ? t("flag_status_superseded")
+                  : t("flag_status_verified")}
+          </p>
+        )}
 
-      {/* Tap to reveal quote, explanation, and law */}
-      {hasDetails && (
-        <div>
-          <button
-            type="button"
-            onClick={() => setDetailsOpen((v) => !v)}
-            aria-expanded={detailsOpen}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer ctl-no-print"
-          >
-            <span>{detailsOpen ? t("flag_hide_why") : t("flag_show_why")}</span>
-            <span aria-hidden="true">{detailsOpen ? "−" : "+"}</span>
-          </button>
+        {/* 2. What this means (one sentence) */}
+        {whatThisMeans && (
+          <div className="mb-3">
+            <div className="ctl-label mb-1 text-[var(--ink-2)]">{t("flag_what_this_means")}</div>
+            <p className="ctl-body m-0 text-[var(--ink)]">{whatThisMeans}</p>
+          </div>
+        )}
 
-          {detailsOpen && (
-            <div className="mt-4 flex flex-col gap-4">
-              <div className={cn("grid gap-4", quote ? "md:grid-cols-2" : "grid-cols-1")}>
-                {quote && (
-                  <QuoteBlock
-                    quote={quote}
-                    highlight={matchedPhrase}
-                    label={t("flag_quote_heading")}
-                  />
-                )}
-
-                <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper-2)] p-4">
-                  <div>
-                    <div className="ctl-label mb-1.5 text-[var(--ink-2)]">{t("flag_law_heading")}</div>
-                    <p className="ctl-body m-0 text-[var(--ink)]">{explanation}</p>
-                  </div>
-
-                  {citation && (
-                    <div className="pt-1">
-                      <CitationChip
-                        citation={citation}
-                        stateCode={stateCode}
-                        ruleText={findRuleById(ruleId)?.text}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {escalated && (
-                <div
-                  role="note"
-                  className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-4 py-3 text-[var(--ink)]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="font-mono text-[length:var(--text-small)] font-bold text-[var(--burgundy)]"
+        {/* 3. What you can do (matching question + link to free legal help) */}
+        {whatYouCanDo && (
+          <div className="mb-4 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] px-4 py-3">
+            <div className="ctl-label mb-1 text-[var(--action)]">{t("flag_what_you_can_do")}</div>
+            <p className="ctl-body m-0 text-[var(--ink)]">
+              {whatYouCanDo}
+              {stateCode && (
+                <>
+                  {" "}
+                  <a
+                    href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
+                    className="font-semibold text-[var(--action)] underline underline-offset-4"
                   >
-                    !
-                  </span>
-                  <p className="m-0 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]">
-                    {t("flag_get_help_note")}
-                    {stateCode && (
-                      <>
-                        {" "}
-                        <a
-                          href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
-                          className="font-semibold text-[var(--ink)] underline underline-offset-4"
-                        >
-                          {t("flag_get_help_link")}
-                        </a>
-                      </>
-                    )}
-                  </p>
-                </div>
+                    {t("flag_get_help_link")}
+                  </a>
+                </>
               )}
-            </div>
-          )}
-        </div>
-      )}
+            </p>
+          </div>
+        )}
+
+        {/* 4. Quote, rule, and law behind tap (open by default on card 1) */}
+        {hasDetails && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setDetailsOpen((v) => !v)}
+              aria-expanded={detailsOpen}
+              className="ctl-pressable min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--tint-sun)] cursor-pointer ctl-no-print"
+            >
+              <span>{detailsOpen ? t("flag_hide_why") : t("flag_show_why")}</span>
+              <span aria-hidden="true">{detailsOpen ? "−" : "+"}</span>
+            </button>
+
+            {detailsOpen && (
+              <div className="mt-4 flex flex-col gap-4">
+                <div className={cn("grid gap-4", quote ? "md:grid-cols-2" : "grid-cols-1")}>
+                  {quote && (
+                    <QuoteBlock
+                      quote={quote}
+                      quoteLang={quoteLang}
+                      highlight={matchedPhrase}
+                      label={t("flag_quote_heading")}
+                    />
+                  )}
+
+                  <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] p-4">
+                    <div>
+                      <div className="ctl-label mb-1.5 text-[var(--ink-2)]">{t("flag_law_heading")}</div>
+                      <p className="ctl-body m-0 text-[var(--ink)]">{explanation}</p>
+                    </div>
+
+                    {citation && (
+                      <div className="pt-1">
+                        <CitationChip
+                          citation={citation}
+                          stateCode={stateCode}
+                          ruleText={findRuleById(ruleId)?.text}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {escalated && (
+                  <div
+                    role="note"
+                    className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--paper)] px-4 py-3 text-[var(--ink)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="font-mono text-[length:var(--text-small)] font-bold text-[var(--burgundy)]"
+                    >
+                      !
+                    </span>
+                    <p className="m-0 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]">
+                      {t("flag_get_help_note")}
+                      {stateCode && (
+                        <>
+                          {" "}
+                          <a
+                            href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
+                            className="font-semibold text-[var(--ink)] underline underline-offset-4"
+                          >
+                            {t("flag_get_help_link")}
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </article>
   );
 }

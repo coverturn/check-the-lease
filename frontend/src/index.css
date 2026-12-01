@@ -246,6 +246,25 @@
   animation: ctl-step-pulse 1.1s ease-in-out infinite;
 }
 
+/* ── Highlighter sweep signature (yellow highlight sweep, reduced-motion safe) ── */
+@keyframes ctl-highlight-sweep {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+.ctl-highlight-sweep {
+  background-color: transparent;
+  background-image: linear-gradient(var(--sun), var(--sun));
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 100% 100%;
+  animation: ctl-highlight-sweep 420ms var(--ease-standard) both;
+}
+
 /* ── Map hover highlight ── */
 .ctl-map-geo {
   transition: filter var(--duration-fast) ease, stroke-width var(--duration-fast) ease;
@@ -254,6 +273,13 @@
 .ctl-map-geo:hover,
 .ctl-map-geo:focus-visible {
   filter: brightness(1.16);
+}
+
+.ctl-map-geo:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  stroke: var(--ink) !important;
+  stroke-width: 2.2 !important;
 }
 
 /* ── Print stylesheet for PDF export of Results ── */
@@ -295,6 +321,7 @@
   .ctl-pressable,
   .ctl-card-interactive,
   .ctl-step-active-dot,
+  .ctl-highlight-sweep,
   .ctl-map-geo {
     animation: none;
     transition: none;

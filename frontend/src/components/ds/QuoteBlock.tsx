@@ -4,6 +4,7 @@ export interface QuoteBlockProps {
   quote: string;
   highlight?: string;
   label?: string;
+  quoteLang?: string;
   tone?: "paper" | "dark";
   className?: string;
 }
@@ -12,6 +13,7 @@ export function QuoteBlock({
   quote,
   highlight,
   label,
+  quoteLang,
   tone = "paper",
   className,
 }: QuoteBlockProps) {
@@ -25,7 +27,7 @@ export function QuoteBlock({
     return (
       <>
         {before}
-        <mark className="bg-[var(--sun)] px-1 py-0.5 text-[var(--ink)]">
+        <mark className="ctl-highlight-sweep px-1 py-0.5 text-[var(--ink)]">
           {match}
         </mark>
         {after}
@@ -53,7 +55,7 @@ export function QuoteBlock({
           {label}
         </figcaption>
       )}
-      <blockquote className="ctl-quote m-0 italic">
+      <blockquote lang={quoteLang} className="ctl-quote m-0 italic">
         “{renderHighlighted()}”
       </blockquote>
     </figure>

@@ -261,6 +261,9 @@ export const T = {
   },
   flag_quote_heading: { en: "In your lease", es: "En tu contrato" },
   flag_law_heading: { en: "The rule", es: "La regla" },
+  flag_what_this_means: { en: "What this means", es: "Qué significa esto" },
+  flag_what_you_can_do: { en: "What you can do", es: "Qué puedes hacer" },
+  flag_status_unverified_tag: { en: "Not confirmed", es: "Sin confirmar" },
   flag_get_help_note: {
     en: "Get help before you act on this one.",
     es: "Busca ayuda antes de actuar.",
@@ -430,6 +433,18 @@ export const T = {
   ask_helper: {
     en: "Answers use the state rules we have. They can be wrong.",
     es: "Las respuestas usan las reglas del estado que tenemos. Pueden fallar.",
+  },
+  ask_mock_disabled: {
+    en: "Live answers switch on at launch.",
+    es: "Las respuestas en vivo se activan al lanzar.",
+  },
+  results_unconfirmed_banner: {
+    en: "Some rules in this report are not confirmed yet. Get free legal help before you act.",
+    es: "Algunas reglas de este reporte están sin confirmar. Busca ayuda legal gratis antes de actuar.",
+  },
+  results_msg_edit_label: {
+    en: "Edit your message before copying",
+    es: "Edita tu mensaje antes de copiarlo",
   },
 
   /* ── State Pages ── */
