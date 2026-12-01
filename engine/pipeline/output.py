@@ -47,7 +47,7 @@ _UNCHECKED_RULE_NOTE = {
 
 def _verification_note(status: str | None, language: str) -> str | None:
     """Plain note shown with a finding whose rule has not been checked."""
-    if status in ("unverified", "superseded"):
+    if status in ("unverified", "not_confirmed", "superseded", "retired"):
         return _UNCHECKED_RULE_NOTE.get(language, _UNCHECKED_RULE_NOTE["en"])
     return None
 
@@ -253,6 +253,8 @@ def build_output(
                 rule_id=finding.rule_id,
                 rule_verification=finding.rule_verification,
                 verification_note=_verification_note(finding.rule_verification, intake.language),
+                quotes=list(finding.quotes),
+                source_url=finding.source_url,
             )
         )
 

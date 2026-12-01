@@ -9,7 +9,7 @@ from engine.retrieval.embeddings import (
     FakeEmbedder,
     LocalEmbedder,
 )
-from engine.retrieval.factory import create_retriever
+from engine.retrieval.factory import create_retriever, is_confirmed_only
 from engine.retrieval.memory import InMemoryRuleRetriever
 from engine.retrieval.pgvector import PgVectorRuleRetriever
 
@@ -25,4 +25,5 @@ __all__ = [
     "StatuteChunk",
     "chunk_statute",
     "create_retriever",
+    "is_confirmed_only",
 ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 from engine.packs.schema import Pack
@@ -17,6 +18,10 @@ UNCLASSIFIED_RULE_SCORE = 0.5
 MIN_QUERY_SIMILARITY = 0.05
 
 
+def _env_confirmed_only() -> bool:
+    return os.environ.get("CONFIRMED_ONLY", "false").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _dot(a: list[float], b: list[float]) -> float:
     """Compute cosine similarity between two unit-normalised vectors."""
     return max(0.0, min(1.0, sum(x * y for x, y in zip(a, b, strict=True))))
@@ -25,9 +30,15 @@ def _dot(a: list[float], b: list[float]) -> float:
 class InMemoryRuleRetriever(RuleRetriever):
     """Filters pack rules in memory by jurisdiction, then by clause type."""
 
-    def __init__(self, pack: Pack) -> None:
+    def __init__(self, pack: Pack, *, confirmed_only: bool | None = None) -> None:
         self._pack = pack
         self._embedder = FakeEmbedder()
+        self._confirmed_only = confirmed_only
+
+    def _only_confirmed(self) -> bool:
+        if self._confirmed_only is not None:
+            return self._confirmed_only
+        return _env_confirmed_only()
 
     def _passages_for_refs(
         self,
@@ -71,6 +82,8 @@ class InMemoryRuleRetriever(RuleRetriever):
         from engine.pipeline.models import RetrievedRule
 
         rules = self._pack.active_rules_for(jurisdiction)
+        if self._only_confirmed():
+            rules = [r for r in rules if r.is_confirmed]
         if not rules:
             return []
 
@@ -113,6 +126,8 @@ class InMemoryRuleRetriever(RuleRetriever):
 
         code = self._pack.resolve_jurisdiction(jurisdiction)
         rules = self._pack.active_rules_for(code)
+        if self._only_confirmed():
+            rules = [r for r in rules if r.is_confirmed]
         if not rules or not query.strip():
             return [], []
 

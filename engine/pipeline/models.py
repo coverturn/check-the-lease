@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.packs.schema import Rule
+from engine.packs.schema import Rule, RuleQuote
 from engine.tracing.trace import TraceEntry
 
 Severity = Literal["low", "medium", "high"]
@@ -102,6 +102,8 @@ class Finding(BaseModel):
     confidence_label: ConfidenceLabel = "medium"
     verified: bool = False
     rule_verification: str | None = None
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
     escalated: bool = False
     escalation_reasons: list[str] = Field(default_factory=list)
 
@@ -128,6 +130,8 @@ class PotentialIssue(BaseModel):
     rule_id: str | None = None
     rule_verification: str | None = None
     verification_note: str | None = None
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
 
 
 class MissingProtection(BaseModel):

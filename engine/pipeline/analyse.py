@@ -26,6 +26,7 @@ from engine.pipeline.models import (
     RetrievedRule,
 )
 from engine.retrieval.base import RuleRetriever
+from engine.retrieval.factory import is_confirmed_only
 from engine.tracing.otel import run_in_otel_context
 
 DEFAULT_MAX_CONCURRENCY = 4
@@ -124,6 +125,8 @@ def _analyse_one_clause(
             )
 
     retrieved = retriever.retrieve(clause, plan.jurisdiction)
+    if is_confirmed_only():
+        retrieved = [item for item in retrieved if item.rule.is_confirmed]
     allowed_rule_ids = {item.rule.id for item in retrieved}
 
     fence = new_document_fence()

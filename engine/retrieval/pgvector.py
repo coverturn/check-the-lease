@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING, Any
 
 from engine.db.connection import connect
@@ -27,16 +28,28 @@ class PgVectorRuleRetriever(RuleRetriever):
         embedder: Embedder | None = None,
         top_k_rules: int = 5,
         top_k_passages_per_rule: int = 3,
+        confirmed_only: bool | None = None,
     ) -> None:
         self._pack = pack
         self._database_url = database_url
         self._embedder = embedder if embedder is not None else LocalEmbedder()
         self._top_k_rules = top_k_rules
         self._top_k_passages_per_rule = top_k_passages_per_rule
+        self._confirmed_only = confirmed_only
         self._version_checked = False
         self._pack_rules: dict[str, Rule] = {
             rule.id: rule for rules in pack.rules.values() for rule in rules
         }
+
+    def _only_confirmed(self) -> bool:
+        if self._confirmed_only is not None:
+            return self._confirmed_only
+        return os.environ.get("CONFIRMED_ONLY", "false").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
 
     def _hydrate_rule(self, row: Any) -> Rule:
         """Build a Rule from a SQL row while preserving pack verification and template metadata."""
@@ -137,6 +150,9 @@ class PgVectorRuleRetriever(RuleRetriever):
                 if not self._version_checked:
                     self.check_pack_version(cur)
                     self._version_checked = True
+                fetch_limit = (
+                    max(self._top_k_rules * 4, 25) if self._only_confirmed() else self._top_k_rules
+                )
                 cur.execute(
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
@@ -148,12 +164,17 @@ class PgVectorRuleRetriever(RuleRetriever):
                     ORDER BY embedding <=> %s::vector
                     LIMIT %s
                     """,
-                    (query_vec, code, clause_type, query_vec, self._top_k_rules),
+                    (query_vec, code, clause_type, query_vec, fetch_limit),
                 )
                 rule_rows: list[Any] = cur.fetchall()
 
+                only_confirmed = self._only_confirmed()
                 for row in rule_rows:
                     rule = self._hydrate_rule(row)
+                    if rule.is_inactive:
+                        continue
+                    if only_confirmed and not rule.is_confirmed:
+                        continue
                     score = round(float(row[6]), 4)
                     passages = self._fetch_passages(
                         cur,
@@ -165,6 +186,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                     results.append(
                         RetrievedRule(rule=rule, score=score, statute_passages=passages)
                     )
+                    if len(results) >= self._top_k_rules:
+                        break
 
         return results
 
@@ -192,6 +215,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                 if not self._version_checked:
                     self.check_pack_version(cur)
                     self._version_checked = True
+                only_confirmed = self._only_confirmed()
+                query_limit = max(top_k_rules * 4, 25) if only_confirmed else top_k_rules
                 cur.execute(
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
@@ -202,11 +227,15 @@ class PgVectorRuleRetriever(RuleRetriever):
                     ORDER BY embedding <=> %s::vector
                     LIMIT %s
                     """,
-                    (query_vec, code, query_vec, top_k_rules),
+                    (query_vec, code, query_vec, query_limit),
                 )
                 query_rule_rows: list[Any] = cur.fetchall()
                 for row in query_rule_rows:
                     rule = self._hydrate_rule(row)
+                    if rule.is_inactive:
+                        continue
+                    if only_confirmed and not rule.is_confirmed:
+                        continue
                     score = round(float(row[6]), 4)
                     passages = self._fetch_passages(
                         cur,
@@ -218,6 +247,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                     retrieved_rules.append(
                         RetrievedRule(rule=rule, score=score, statute_passages=passages)
                     )
+                    if len(retrieved_rules) >= top_k_rules:
+                        break
 
                 cur.execute(
                     """

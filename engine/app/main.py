@@ -349,6 +349,9 @@ def create_app(
         totals = {
             "total_rules": 0,
             "active_rules": 0,
+            "confirmed": 0,
+            "not_confirmed": 0,
+            "retired": 0,
             "verified": 0,
             "corrected": 0,
             "unverified": 0,
@@ -359,21 +362,27 @@ def create_app(
 
         for code in sorted(active_pack.config.jurisdictions):
             rules = active_pack.rules.get(code, [])
+            confirmed = sum(1 for r in rules if r.is_confirmed)
+            retired_count = sum(1 for r in rules if r.is_inactive)
+            not_confirmed = len(rules) - confirmed - retired_count
             verified = sum(1 for r in rules if r.verification.status == "verified")
             corrected = sum(1 for r in rules if r.verification.status == "corrected")
             unverified = sum(1 for r in rules if r.verification.status == "unverified")
             superseded = sum(1 for r in rules if r.verification.status == "superseded")
             active_count = sum(1 for r in rules if not r.is_inactive)
-            due_for_recheck = sum(1 for r in rules if r.verification.is_stale())
+            due_for_recheck = sum(1 for r in rules if r.is_stale())
             checked_dates = [
-                r.verification.checked_on
+                r.effective_last_checked
                 for r in rules
-                if r.verification.is_checked and r.verification.checked_on is not None
+                if r.is_confirmed and r.effective_last_checked is not None
             ]
             last_checked = max(checked_dates).isoformat() if checked_dates else None
 
             totals["total_rules"] += len(rules)
             totals["active_rules"] += active_count
+            totals["confirmed"] += confirmed
+            totals["not_confirmed"] += not_confirmed
+            totals["retired"] += retired_count
             totals["verified"] += verified
             totals["corrected"] += corrected
             totals["unverified"] += unverified
@@ -386,6 +395,9 @@ def create_app(
                     "name": active_pack.jurisdiction_name(code),
                     "total_rules": len(rules),
                     "active_rules": active_count,
+                    "confirmed": confirmed,
+                    "not_confirmed": not_confirmed,
+                    "retired": retired_count,
                     "verified": verified,
                     "corrected": corrected,
                     "unverified": unverified,
