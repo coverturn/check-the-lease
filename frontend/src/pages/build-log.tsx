@@ -82,8 +82,8 @@ const DATED_ENTRIES = [
     date: { en: "November 30, 2026 · Afternoon", es: "30 de noviembre de 2026 · Tarde" },
     heading: { en: "Cut the clutter on phones and wrote plain rules.", es: "Quitamos ruido en teléfonos y aclaramos reglas." },
     body: {
-      en: "Home dropped to three screens with a real US map. We wrote plain sixth-grade versions of all 527 rules and checked that no number changed.",
-      es: "El inicio quedó en tres pantallas con el mapa real. Escribimos versiones claras de las 527 reglas y revisamos que no cambiara ningún número.",
+      en: "Home dropped to three screens with a real US map. We wrote plain sixth-grade versions of our draft state rules and checked that no number changed.",
+      es: "El inicio quedó en tres pantallas con el mapa real. Escribimos versiones claras de las reglas iniciales y revisamos que no cambiara ningún número.",
     },
   },
   {

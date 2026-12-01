@@ -17,7 +17,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@assets/*": ["./attached_assets/*"],
-      "@state-data": ["../worker/data/state-previews.json"]
+      "@state-data": ["../worker/data/state-previews.json"],
+      "@coverage-data": ["./src/data/coverage.json"]
     }
   }
 }

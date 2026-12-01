@@ -69,12 +69,38 @@ const plainRules = JSON.parse(
 const stateVerification = JSON.parse(
   fs.readFileSync(path.join(frontendDir, "src", "data", "state-verification.json"), "utf8"),
 );
+const coverageCandidates = [
+  process.env.COVERAGE_JSON_PATH ? path.resolve(process.env.COVERAGE_JSON_PATH) : null,
+  path.join(repoRoot, "engine", "coverage.json"),
+  path.join(repoRoot, "packs", "coverage.json"),
+  path.join(repoRoot, "coverage.json"),
+  path.join(frontendDir, "src", "data", "coverage.json"),
+].filter(Boolean);
+const coveragePath =
+  coverageCandidates.find((p) => fs.existsSync(p)) ??
+  path.join(frontendDir, "src", "data", "coverage.json");
+const coverageData = JSON.parse(fs.readFileSync(coveragePath, "utf8"));
+const coveragePlaces = coverageData.places ?? {};
+const confirmedRulesTotal = Number(coverageData.confirmed_rules ?? 0);
+const placesWithConfirmedTotal = Number(coverageData.places_with_confirmed ?? 0);
+
 const omittedRuleIds = new Set(ruleCorrections.omit ?? []);
 const citationOverrides = ruleCorrections.citations ?? {};
-const rawRuleCount = Object.values(statePreviews.states).reduce(
-  (sum, entry) => sum + (entry.rights?.length ?? 0),
-  0,
-);
+
+const MONTHS_EN = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+function formatDateEn(raw) {
+  if (!raw || !String(raw).trim()) return null;
+  const trimmed = String(raw).trim();
+  const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!iso) return trimmed;
+  const monthIdx = Number(iso[2]) - 1;
+  const day = Number(iso[3]);
+  if (monthIdx < 0 || monthIdx > 11) return trimmed;
+  return `${MONTHS_EN[monthIdx]} ${day}, ${iso[1]}`;
+}
 
 const auditedRulesDir = path.join(frontendDir, "src", "data", "rules");
 const auditedByCode = {};
@@ -151,20 +177,29 @@ const states = Object.entries(statePreviews.states)
     }
 
     const rights = showUnconfirmed ? allRights : allRights.filter((r) => r.status === "confirmed");
-    const confirmedCount = allRights.filter((r) => r.status === "confirmed").length;
+    const placeCov = coveragePlaces[code] ?? {
+      confirmed: allRights.filter((r) => r.status === "confirmed").length,
+      not_confirmed: allRights.filter((r) => r.status === "not_confirmed").length,
+      retired: allRights.filter((r) => r.status === "retired").length,
+      last_checked: null,
+    };
+    const confirmedCount = placeCov.confirmed;
     const nonRetiredCount = allRights.filter((r) => r.status !== "retired").length;
+    const placeLastChecked = formatDateEn(placeCov.last_checked ?? dateEn);
 
     return {
       code,
       slug: code.toLowerCase(),
       name: entry.name,
       rights,
+      coverage: placeCov,
+      lastCheckedEn: placeLastChecked,
       programs: entry.programs ?? [],
       legalAid: resourcesHub.states[code]?.legal_aid ?? [],
       lawCheck:
-        confirmedCount > 0 && dateEn
+        confirmedCount > 0 && placeLastChecked
           ? {
-              date: { en: dateEn },
+              date: { en: placeLastChecked },
               checkedCount: confirmedCount,
               totalCount: showUnconfirmed ? nonRetiredCount : confirmedCount,
             }
@@ -173,24 +208,32 @@ const states = Object.entries(statePreviews.states)
   })
   .sort((a, b) => a.name.localeCompare(b.name));
 
+const coverageLeadEn =
+  confirmedRulesTotal > 0 && placesWithConfirmedTotal > 0
+    ? `${confirmedRulesTotal} ${confirmedRulesTotal === 1 ? "confirmed rule" : "confirmed rules"} in ${placesWithConfirmedTotal} ${placesWithConfirmedTotal === 1 ? "place" : "places"}. Free legal help for every state.`
+    : "We are still checking rules. Free legal help is below.";
+
 // 1. Prerender /states/index.html
 const statesDir = path.join(distDir, "states");
 fs.mkdirSync(statesDir, { recursive: true });
 
 const statesIndexHtml = injectMetaAndContent(template, {
   title: "State rules and free legal help · Check the Lease",
-  description: "Renter rules and free legal help for every US state.",
+  description: coverageLeadEn,
   canonicalUrl: `${SITE_ORIGIN}/states`,
   bodyHtml: `
     <main>
       <h1>State rules</h1>
-      <p>Renter rules with state laws, free legal help, and housing support across ${states.length} US states and territories.</p>
+      <p>${escapeHtml(coverageLeadEn)}</p>
       <ul>
         ${states
-          .map(
-            (s) =>
-              `<li><a href="/states/${s.slug}">${escapeHtml(s.name)} (${escapeHtml(s.code)}) · ${s.rights.length} rules, ${s.legalAid.length} legal aid links</a></li>`,
-          )
+          .map((s) => {
+            const statusText =
+              s.coverage.confirmed > 0
+                ? `${s.coverage.confirmed} confirmed`
+                : "Being checked";
+            return `<li><a href="/states/${s.slug}">${escapeHtml(s.name)} (${escapeHtml(s.code)}) · ${escapeHtml(statusText)}, ${s.legalAid.length} legal aid links</a></li>`;
+          })
           .join("\n        ")}
       </ul>
       <h2>Free help anywhere in the US</h2>
@@ -207,17 +250,19 @@ const statesIndexHtml = injectMetaAndContent(template, {
 });
 fs.writeFileSync(path.join(statesDir, "index.html"), statesIndexHtml, "utf8");
 
-// 2. Prerender /states/<code>/index.html for all 56 jurisdictions
+// 2. Prerender /states/<code>/index.html for every place
 for (const state of states) {
   const dir = path.join(statesDir, state.slug);
   fs.mkdirSync(dir, { recursive: true });
 
-  const bodyHtml = `
-    <main>
-      <nav><a href="/states">All ${states.length} state guides</a></nav>
-      <h1>${escapeHtml(state.name)} renter rules &amp; free legal help</h1>
-      <p><a href="/check?state=${escapeHtml(state.code)}">Check a ${escapeHtml(state.name)} lease</a></p>
-      <section>
+  const isZeroConfirmedStrict = state.coverage.confirmed === 0 && !showUnconfirmed;
+  const rulesSectionHtml = isZeroConfirmedStrict
+    ? `<section>
+        <h2>Renter rules</h2>
+        <p>We are still checking the rules for ${escapeHtml(state.name)}.</p>
+        <p><a href="#legalaid-heading">See free legal help</a></p>
+      </section>`
+    : `<section>
         <h2>Renter rules</h2>
         <p>${
           state.lawCheck
@@ -226,17 +271,25 @@ for (const state of states) {
         }</p>
         <ul>
           ${state.rights
-            .map(
-              (r) =>
-                `<li><p>${escapeHtml(r.plain ?? r.text)}</p><p>${r.checked ? "Confirmed" : "Not confirmed yet"}</p>${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`,
-            )
+            .map((r) => {
+              const checkedDate = r.checked ? formatDateEn(r.lastChecked ?? state.lastCheckedEn) : null;
+              const dateHtml = checkedDate ? `<p>Last checked ${escapeHtml(checkedDate)}</p>` : "";
+              return `<li><p>${escapeHtml(r.plain ?? r.text)}</p><p>${r.checked ? "Confirmed" : "Not confirmed yet"}</p>${dateHtml}${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`;
+            })
             .join("\n          ")}
         </ul>
-      </section>
+      </section>`;
+
+  const bodyHtml = `
+    <main>
+      <nav><a href="/states">All states and territories</a></nav>
+      <h1>${escapeHtml(state.name)} renter rules &amp; free legal help</h1>
+      <p><a href="/check?state=${escapeHtml(state.code)}">Check a ${escapeHtml(state.name)} lease</a></p>
+      ${rulesSectionHtml}
       ${
         state.legalAid.length > 0
           ? `<section>
-        <h2>Free legal help (${state.legalAid.length})</h2>
+        <h2 id="legalaid-heading">Free legal help (${state.legalAid.length})</h2>
         <ul>
           ${state.legalAid
             .map(

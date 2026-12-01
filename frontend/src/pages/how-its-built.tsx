@@ -1,68 +1,75 @@
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Card, ColorBlock, Footer, Nav, Notice } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getCoverageSummary } from "@/lib/coverage";
 import { usePageMeta } from "@/lib/page-meta";
 
 const REPO = "https://github.com/coverturn/check-the-lease/blob/v2";
 
-const PIPELINE_STEPS = [
-  {
-    n: "01",
-    name: "Ingest",
-    kind: "Code",
-    status: "PDF, Word (.docx), and text in memory",
-    detail: "Extracts text with magic-number and size checks in memory, never saving uploaded files to disk.",
-  },
-  {
-    n: "02",
-    name: "Plan",
-    kind: "Small model",
-    status: "v2 engine step",
-    detail: "Confirms the document is a home lease and checks the selected state against the document text.",
-  },
-  {
-    n: "03",
-    name: "Extract",
-    kind: "Model",
-    status: "v2 engine step",
-    detail: "Pulls key facts and candidate clauses with verbatim quotes.",
-  },
-  {
-    n: "04",
-    name: "Analyse",
-    kind: "Retrieval + Model",
-    status: "527 rules + pgvector statute text",
-    detail: "Checks clauses against state rules and retrieved statute text (527 rules across 56 states and territories).",
-  },
-  {
-    n: "05",
-    name: "Self-check",
-    kind: "Code + Model",
-    status: "Code grounding in worker/citations.ts + engine",
-    detail: "Runs before scoring: deterministic code strips any citation not on file for the state and any quote not found verbatim in the lease.",
-  },
-  {
-    n: "06",
-    name: "Score",
-    kind: "Code",
-    status: "v2 engine step",
-    detail: "Assigns severity and confidence only to findings that survived self-check.",
-  },
-  {
-    n: "07",
-    name: "Escalate",
-    kind: "Code",
-    status: "v2 engine step",
-    detail: "Flags high-risk, low-confidence, state-mismatch, or non-lease scans for legal help.",
-  },
-  {
-    n: "08",
-    name: "Output",
-    kind: "Model + Schema",
-    status: "Typed schema validation",
-    detail: "Validates structured JSON output in English or Spanish before returning to the browser.",
-  },
-] as const;
+function getPipelineSteps() {
+  const coverage = getCoverageSummary();
+  const ruleWord = coverage.confirmedRules === 1 ? "rule" : "rules";
+  const placeWord = coverage.placesWithConfirmed === 1 ? "place" : "places";
+
+  return [
+    {
+      n: "01",
+      name: "Ingest",
+      kind: "Code",
+      status: "PDF, Word (.docx), and text in memory",
+      detail: "Extracts text with magic-number and size checks in memory, never saving uploaded files to disk.",
+    },
+    {
+      n: "02",
+      name: "Plan",
+      kind: "Small model",
+      status: "v2 engine step",
+      detail: "Confirms the document is a home lease and checks the selected state against the document text.",
+    },
+    {
+      n: "03",
+      name: "Extract",
+      kind: "Model",
+      status: "v2 engine step",
+      detail: "Pulls key facts and candidate clauses with verbatim quotes.",
+    },
+    {
+      n: "04",
+      name: "Analyse",
+      kind: "Retrieval + Model",
+      status: `${coverage.confirmedRules} confirmed ${ruleWord} + pgvector statute text`,
+      detail: `Checks clauses against state rules and retrieved statute text (${coverage.confirmedRules} confirmed ${ruleWord} in ${coverage.placesWithConfirmed} ${placeWord} so far; other places are being checked).`,
+    },
+    {
+      n: "05",
+      name: "Self-check",
+      kind: "Code + Model",
+      status: "Code grounding in worker/citations.ts + engine",
+      detail: "Runs before scoring: deterministic code strips any citation not on file for the state and any quote not found verbatim in the lease.",
+    },
+    {
+      n: "06",
+      name: "Score",
+      kind: "Code",
+      status: "v2 engine step",
+      detail: "Assigns severity and confidence only to findings that survived self-check.",
+    },
+    {
+      n: "07",
+      name: "Escalate",
+      kind: "Code",
+      status: "v2 engine step",
+      detail: "Flags high-risk, low-confidence, state-mismatch, or non-lease scans for legal help.",
+    },
+    {
+      n: "08",
+      name: "Output",
+      kind: "Model + Schema",
+      status: "Typed schema validation",
+      detail: "Validates structured JSON output in English or Spanish before returning to the browser.",
+    },
+  ] as const;
+}
 
 const REAL_FILES = [
   { label: "SPEC.md", desc: "Full v2 architecture and front-end specification", href: `${REPO}/SPEC.md` },
@@ -75,6 +82,7 @@ const REAL_FILES = [
 
 export default function HowItsBuilt() {
   const { lang } = useLanguage();
+  const pipelineSteps = getPipelineSteps();
 
   usePageMeta(
     lang === "es"
@@ -153,7 +161,7 @@ export default function HowItsBuilt() {
                 role="img"
                 aria-label="Eight-step pipeline diagram: 01 Ingest, 02 Plan, 03 Extract, 04 Analyse, 05 Self-check, 06 Score, 07 Escalate, 08 Output"
               >
-                {PIPELINE_STEPS.map((s, idx) => {
+                {pipelineSteps.map((s, idx) => {
                   const x = 10 + idx * 114;
                   const isCheck = s.n === "05";
                   const fill = isCheck
@@ -200,7 +208,7 @@ export default function HowItsBuilt() {
                       >
                         {s.name}
                       </text>
-                      {idx < PIPELINE_STEPS.length - 1 && (
+                      {idx < pipelineSteps.length - 1 && (
                         <path
                           d={`M ${x + 96} 58 H ${x + 114} M ${x + 109} 53 L ${x + 114} 58 L ${x + 109} 63`}
                           stroke="var(--ink)"
@@ -223,7 +231,7 @@ export default function HowItsBuilt() {
               aria-label="Eight-step analysis pipeline"
               className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2 lg:grid-cols-4"
             >
-              {PIPELINE_STEPS.map((step) => (
+              {pipelineSteps.map((step) => (
                 <li key={step.n} className="flex flex-col">
                   <Card padding="md" shadow="none" className="flex h-full flex-col justify-between gap-3">
                     <div>
