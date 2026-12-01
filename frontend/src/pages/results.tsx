@@ -576,6 +576,7 @@ export default function Results() {
                       quote={issue.original_quote}
                       matchedPhrase={issue.matched_phrase}
                       citation={issue.citation}
+                      ruleId={issue.rule_ids[0]}
                       stateCode={stateCode}
                       confidence={issue.confidence}
                       verificationStatus={

@@ -4,6 +4,7 @@ import { useT } from "@/lib/translations";
 import type { Confidence, Severity, VerificationStatus } from "@/lib/api";
 import { QuoteBlock } from "./QuoteBlock";
 import { CitationChip } from "./CitationChip";
+import { findRuleById } from "@/lib/states";
 import { cn } from "@/lib/utils";
 
 export interface FlagCardProps {
@@ -13,6 +14,8 @@ export interface FlagCardProps {
   quote?: string;
   matchedPhrase?: string;
   citation?: string;
+  /** The rule this flag rests on. Used to show that rule's own text, not another rule that shares the statute. */
+  ruleId?: string;
   stateCode?: string;
   confidence?: Confidence;
   verificationStatus?: VerificationStatus;
@@ -83,6 +86,7 @@ export function FlagCard({
   quote,
   matchedPhrase,
   citation,
+  ruleId,
   stateCode,
   confidence,
   verificationStatus,
@@ -205,7 +209,11 @@ export function FlagCard({
 
                   {citation && (
                     <div className="pt-1">
-                      <CitationChip citation={citation} stateCode={stateCode} />
+                      <CitationChip
+                        citation={citation}
+                        stateCode={stateCode}
+                        ruleText={findRuleById(ruleId)?.text}
+                      />
                     </div>
                   )}
                 </div>

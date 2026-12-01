@@ -157,6 +157,14 @@ export function getStateName(code?: string | null): string {
   return getStateByCode(code)?.name ?? code ?? "";
 }
 
+/** Find a rule by its id. A citation alone is ambiguous: one statute can back several rules. */
+export function findRuleById(ruleId?: string | null): StateRule | null {
+  if (!ruleId) return null;
+  const code = ruleId.split(".")[1];
+  const state = getStateByCode(code);
+  return state?.rights.find((r) => r.id === ruleId) ?? null;
+}
+
 export function findRuleByCitation(stateCode: string, citation?: string): StateRule | null {
   if (!citation) return null;
   const state = getStateByCode(stateCode);
