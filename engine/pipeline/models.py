@@ -196,6 +196,7 @@ DecisionReason = Literal[
     "blank_model_text",
     "model_said_compliant_or_omission",
     "title_reads_as_compliant_or_omission",
+    "unconfirmed_rule_blocked",
     "finding_proposed",
     "quote_not_in_document",
     "checker_rejected",

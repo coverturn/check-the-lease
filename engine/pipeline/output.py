@@ -29,6 +29,7 @@ from engine.pipeline.models import (
     ScanStats,
 )
 from engine.pipeline.text_guard import clean_free_text
+from engine.retrieval.factory import is_confirmed_only
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
@@ -160,6 +161,16 @@ def build_output(
         sorted_findings.append(finding)
 
     # Free text from Analyse is checked in code before it is shown or passed on.
+    confirmed_only = is_confirmed_only()
+    if confirmed_only:
+        confirmed_rule_ids = {
+            r.id for r in pack.active_rules_for(plan.jurisdiction) if r.is_confirmed
+        }
+        sorted_findings = [
+            f
+            for f in sorted_findings
+            if f.rule_id is not None and f.rule_id in confirmed_rule_ids
+        ]
     known = known_citations(plan.jurisdiction, pack)
     sorted_findings, removed_sentences = _guard_findings(sorted_findings, known, intake.language)
 

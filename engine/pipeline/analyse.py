@@ -125,7 +125,8 @@ def _analyse_one_clause(
             )
 
     retrieved = retriever.retrieve(clause, plan.jurisdiction)
-    if is_confirmed_only():
+    confirmed_only = is_confirmed_only()
+    if confirmed_only:
         retrieved = [item for item in retrieved if item.rule.is_confirmed]
     allowed_rule_ids = {item.rule.id for item in retrieved}
 
@@ -167,7 +168,13 @@ def _analyse_one_clause(
     for item in parsed.findings:
         rule_id = item.rule_id.strip() if item.rule_id and item.rule_id.strip() else None
         if rule_id is not None and rule_id not in allowed_rule_ids:
+            if confirmed_only:
+                note("unconfirmed_rule_blocked", rule_id, False)
+                continue
             rule_id = None
+        if confirmed_only and rule_id is None:
+            note("unconfirmed_rule_blocked", None, False)
+            continue
 
         # The citation always comes from the chosen rule, never from model text, so a
         # finding cannot pair one rule with another rule's statute (audit finding 14).
