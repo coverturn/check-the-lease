@@ -14,6 +14,10 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
+from engine.packs.json_schema import (
+    validate_coverage_json,
+    validate_place_rules_json,
+)
 from engine.packs.loader import PackLoadError, load_pack
 from engine.packs.schema import Pack, Rule, RuleStatus
 
@@ -145,6 +149,9 @@ def export_rules_for_place(
         rules=pack.rules.get(code, []),
     )
 
+    serialized = payload.model_dump(mode="json")
+    validate_place_rules_json(serialized)
+
     if out_path is not None:
         target = out_path
     else:
@@ -153,7 +160,7 @@ def export_rules_for_place(
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        json.dumps(payload.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n",
+        json.dumps(serialized, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     return target, payload
@@ -190,10 +197,13 @@ def export_coverage_json(
         loaded = pack if pack is not None else load_pack(pack_path)
         summary = get_coverage_from_pack(loaded)
 
+    serialized = summary.to_export_payload()
+    validate_coverage_json(serialized)
+
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / "coverage.json"
     target.write_text(
-        json.dumps(summary.to_export_payload(), indent=2, ensure_ascii=False) + "\n",
+        json.dumps(serialized, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     return target, summary

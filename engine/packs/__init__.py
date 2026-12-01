@@ -21,6 +21,14 @@ from engine.packs.importer import (
     parse_place_approval_spec,
     resolve_statute_file,
 )
+from engine.packs.json_schema import (
+    COVERAGE_SCHEMA_PATH,
+    PLACE_RULES_SCHEMA_PATH,
+    ExportSchemaValidationError,
+    validate_against_schema,
+    validate_coverage_json,
+    validate_place_rules_json,
+)
 from engine.packs.loader import PackLoadError, load_pack
 from engine.packs.schema import (
     Pack,
@@ -36,9 +44,12 @@ from engine.packs.schema import (
 
 __all__ = [
     "BatchImportSummary",
+    "COVERAGE_SCHEMA_PATH",
+    "ExportSchemaValidationError",
     "ExportedPlace",
     "ExportedRule",
     "ExportedRuleQuote",
+    "PLACE_RULES_SCHEMA_PATH",
     "Pack",
     "PackConfig",
     "PackLoadError",
@@ -63,4 +74,7 @@ __all__ = [
     "load_place_approvals",
     "parse_place_approval_spec",
     "resolve_statute_file",
+    "validate_against_schema",
+    "validate_coverage_json",
+    "validate_place_rules_json",
 ]

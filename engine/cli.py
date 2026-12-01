@@ -13,6 +13,7 @@ from typing import Any
 from engine.db import load_pack_into_db, run_migrations
 from engine.llm import GroqLLM, LLMClient, LLMProviderError, LLMRateLimitError
 from engine.packs import (
+    ExportSchemaValidationError,
     Pack,
     PackLoadError,
     RuleImportError,
@@ -381,7 +382,7 @@ def run_cli(
                     LocalEmbedder(),
                     database_url=args.database_url,
                 )
-            except PackLoadError as exc:
+            except (PackLoadError, ExportSchemaValidationError) as exc:
                 print(f"Error: {exc}", file=sys.stderr)
                 return 1
             except Exception as exc:
@@ -549,7 +550,7 @@ def run_cli(
                     database_url=args.database_url,
                     require_db=args.require_db,
                 )
-            except PackLoadError as exc:
+            except (PackLoadError, ExportSchemaValidationError) as exc:
                 print(f"Error: {exc}", file=sys.stderr)
                 return 1
             print(
