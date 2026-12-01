@@ -18,8 +18,12 @@ from engine.packs import (
     RuleImportError,
     export_coverage_json,
     export_rules_for_place,
+    format_batch_import_line,
+    import_rules_directory,
     import_rules_for_place,
     load_pack,
+    load_place_approvals,
+    parse_place_approval_spec,
 )
 from engine.pipeline import Intake, PipelineError, PipelineRunResult, run_pipeline
 from engine.retrieval import LocalEmbedder, create_retriever
@@ -185,6 +189,48 @@ def _build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Validate everything and print planned changes without modifying any file.",
+    )
+    rules_import_dir = rules_subparsers.add_parser(
+        "import-dir",
+        help="Batch dry-run or per-place approved import for every <ST>-final-rules.yaml in a dir.",
+    )
+    rules_import_dir.add_argument(
+        "folder",
+        type=Path,
+        help="Folder containing <ST>-final-rules.yaml files.",
+    )
+    rules_import_dir.add_argument(
+        "--pack-path",
+        type=Path,
+        default=None,
+        help="Target pack directory (overrides PACK_PATH; defaults to packs/full when unset).",
+    )
+    rules_import_dir.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate every place and print one line per place without modifying files.",
+    )
+    rules_import_dir.add_argument(
+        "--approved-by",
+        default=None,
+        help="Approver name (for dry-run or single-place real run).",
+    )
+    rules_import_dir.add_argument(
+        "--approved-on",
+        default=None,
+        help="Approval date YYYY-MM-DD (for dry-run or single-place real run).",
+    )
+    rules_import_dir.add_argument(
+        "--approvals",
+        type=Path,
+        default=None,
+        help="YAML file mapping PLACE -> {approved_by, approved_on} for real multi-place runs.",
+    )
+    rules_import_dir.add_argument(
+        "--place-approval",
+        action="append",
+        default=[],
+        help="Per-place approval in PLACE=approver:YYYY-MM-DD form (repeatable).",
     )
     rules_export = rules_subparsers.add_parser(
         "export",
@@ -423,6 +469,32 @@ def run_cli(
             if import_summary.retired:
                 print(f"  - retire: {', '.join(import_summary.retired)}")
             return 0
+        if args.rules_command == "import-dir":
+            raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")
+            target_pack = (
+                Path(raw_pack).expanduser() if raw_pack.strip() else Path("packs/full")
+            )
+            try:
+                per_place_map = (
+                    load_place_approvals(args.approvals) if args.approvals is not None else {}
+                )
+                for spec in args.place_approval:
+                    code_spec, approver_spec, date_spec = parse_place_approval_spec(spec)
+                    per_place_map[code_spec] = (approver_spec, date_spec)
+                batch_summary = import_rules_directory(
+                    args.folder,
+                    pack_path=target_pack,
+                    dry_run=args.dry_run,
+                    approved_by=args.approved_by,
+                    approved_on=args.approved_on,
+                    place_approvals=per_place_map or None,
+                )
+            except RuleImportError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            for place_res in batch_summary.places:
+                print(format_batch_import_line(place_res, dry_run=batch_summary.dry_run))
+            return 1 if batch_summary.has_refusals else 0
         if args.rules_command == "export":
             raw_pack = str(args.pack_path) if args.pack_path else os.environ.get("PACK_PATH", "")
             target_pack = (

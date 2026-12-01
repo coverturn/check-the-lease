@@ -9,10 +9,16 @@ from engine.packs.exporter import (
     export_rules_for_place,
 )
 from engine.packs.importer import (
+    BatchImportSummary,
+    PlaceBatchImportResult,
     RuleImportError,
     RuleImportSummary,
     collapse_whitespace,
+    format_batch_import_line,
+    import_rules_directory,
     import_rules_for_place,
+    load_place_approvals,
+    parse_place_approval_spec,
     resolve_statute_file,
 )
 from engine.packs.loader import PackLoadError, load_pack
@@ -29,12 +35,14 @@ from engine.packs.schema import (
 )
 
 __all__ = [
+    "BatchImportSummary",
     "ExportedPlace",
     "ExportedRule",
     "ExportedRuleQuote",
     "Pack",
     "PackConfig",
     "PackLoadError",
+    "PlaceBatchImportResult",
     "Program",
     "Rule",
     "RuleImportError",
@@ -48,7 +56,11 @@ __all__ = [
     "collapse_whitespace",
     "export_coverage_json",
     "export_rules_for_place",
+    "format_batch_import_line",
+    "import_rules_directory",
     "import_rules_for_place",
     "load_pack",
+    "load_place_approvals",
+    "parse_place_approval_spec",
     "resolve_statute_file",
 ]
