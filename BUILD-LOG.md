@@ -260,3 +260,9 @@
 - The verifier itself is sound: a rule is only confirmed when the quoted words are found verbatim in the statute text, checked in code. 65 confirmed, 39 contradicted (about one in three), none auto-corrected. PR #13 opened with the honest title.
 - Mac display went to sleep, so Neon's approval prompts could not be read. Reviewer did not click blind; one push sent to the owner. Reviewer did the next copy items itself meanwhile.
 - Case study line: "done" in a commit message is a claim. The coverage table is the evidence.
+
+## 1 Dec 2026, 02:45 to 04:40: reviewer builds while the agent is blocked
+
+- Mac display asleep from about 01:35; Neon's approval prompts unreadable; no blind clicks.
+- Reviewer shipped on `v2-frontend-claude` (52 tests pass each time): errors in both languages, "We do not keep your file" at upload, "save a copy" on the report, Skip removed, one not-confirmed line per state, tick only when every rule is confirmed, "Copy a message to my landlord" (share sheet on phones), get-help note links to the state's legal aid, report section bar follows the scroll.
+- Cost of the stall: about three hours of agent time on the engine. Fix for next time: keep the display awake during agent runs (owner setting), or run the agent where approvals do not need a screen.
