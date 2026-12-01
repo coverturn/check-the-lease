@@ -33,8 +33,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: ["us-lease.CA.006"],
           verification_status: "corrected" as const,
           title: isEs
-            ? "El depósito parece pasar el límite del estado."
-            : "This deposit looks higher than the state limit.",
+            ? "Tu contrato pide $9,600 de depósito. La regla de California pone un límite de un mes de renta."
+            : "Your lease asks for a $9,600 deposit. California rules set the limit at one month's rent.",
+          what_this_means: isEs
+            ? "Eso es tres meses de renta, o sea $6,400 más que el límite normal."
+            : "That is three months of rent, which is $6,400 over the usual limit.",
+          what_you_can_do: isEs
+            ? "Pregunta: \"¿El depósito puede ser un mes de renta?\""
+            : "Ask: \"Can the deposit be one month's rent?\"",
           explanation: isEs
             ? "California limita casi todos los depósitos a un mes de renta. Este contrato pide $9,600. Son tres meses."
             : "California limits most deposits to one month's rent. This lease asks for $9,600. That is three months.",
@@ -50,8 +56,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: ["us-lease.CA.010"],
           verification_status: "verified" as const,
           title: isEs
-            ? "Este contrato deja que el dueño cambie las cerraduras."
-            : "This lease lets the landlord change the locks.",
+            ? "Tu contrato dice que el dueño puede cambiar las cerraduras si te atrasas. La regla de California pide ir a la corte primero."
+            : "Your lease says the landlord can change the locks if rent is late. California rules require a court order first.",
+          what_this_means: isEs
+            ? "Un dueño no puede sacarte cambiando cerraduras sin pasar por la corte."
+            : "A landlord has to go through court before removing a renter.",
+          what_you_can_do: isEs
+            ? "Pregunta: \"¿Puede quitar la parte sobre cambiar las cerraduras?\""
+            : "Ask: \"Can we remove the line about changing locks?\"",
           explanation: isEs
             ? "Las reglas de California piden una orden de la corte antes de sacar a un inquilino. Esta parte se salta ese paso."
             : "California rules call for a court order before a renter is removed. This line skips that step.",
@@ -68,8 +80,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: ["us-lease.CA.002"],
           verification_status: "verified" as const,
           title: isEs
-            ? "Este contrato dice que renuncias al aviso de entrada."
-            : "This lease says you give up entry notice.",
+            ? "Tu contrato dice que renuncias al aviso de entrada. La regla de California pide 24 horas de aviso."
+            : "Your lease says you give up entry notice. California rules call for 24 hours of written notice.",
+          what_this_means: isEs
+            ? "Con esta línea, el dueño podría entrar sin avisarte antes."
+            : "This line lets someone enter your home without telling you ahead of time.",
+          what_you_can_do: isEs
+            ? "Pregunta: \"¿Cuánto aviso me dará antes de entrar a la casa?\""
+            : "Ask: \"How much notice will you give before coming in?\"",
           explanation: isEs
             ? "California pide 24 horas de aviso por escrito antes de casi todas las visitas. Esta parte lo quita."
             : "California calls for 24 hours of written notice before most visits. This line drops it.",
@@ -86,8 +104,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: ["us-lease.CA.007"],
           verification_status: "unverified" as const,
           title: isEs
-            ? "El cargo por pago tarde no tiene un monto fijo."
-            : "The late fee has no set amount.",
+            ? "Tu contrato deja abierto el cargo por pago tarde. Las reglas de California piden un monto justo."
+            : "Your lease leaves the late fee open. California rules limit fees to real costs.",
+          what_this_means: isEs
+            ? "Sin una suma fija, no sabes cuánto pagarías si la renta se atrasa."
+            : "Without a dollar amount, you do not know what a late payment would cost.",
+          what_you_can_do: isEs
+            ? "Pregunta: \"¿Cuánto cuesta exactamente el cargo por pago tarde?\""
+            : "Ask: \"What is the late fee in dollars?\"",
           explanation: isEs
             ? "El contrato deja que el dueño elija el cargo. Pide un monto en dólares por escrito."
             : "The lease lets the landlord pick the fee. Ask for a dollar amount in writing.",
@@ -105,8 +129,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: [`us-lease.${stateCode}.001`],
           verification_status: "unverified" as const,
           title: isEs
-            ? `Compara este depósito con las reglas de ${stateName}.`
-            : `Compare this deposit with ${stateName} rules.`,
+            ? `Tu contrato pide $9,600 de depósito. Compara esto con las reglas de ${stateName}.`
+            : `Your lease asks for a $9,600 deposit. Check the limit in ${stateName}.`,
+          what_this_means: isEs
+            ? "Es igual a tres meses de renta. Muchos estados ponen un tope más bajo."
+            : "That equals three months of rent. Many states cap deposits lower.",
+          what_you_can_do: isEs
+            ? "Pregunta: \"¿El depósito puede ser un mes de renta?\""
+            : "Ask: \"Can the deposit be one month's rent?\"",
           explanation: isEs ? `Busca el límite de depósito en ${stateName}.` : `Look up the deposit limit in ${stateName}.`,
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
@@ -119,8 +149,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: [`us-lease.${stateCode}.002`],
           verification_status: "unverified" as const,
           title: isEs
-            ? `Este contrato deja que el dueño cambie las cerraduras.`
-            : `This lease lets the landlord change the locks.`,
+            ? `Tu contrato deja que el dueño cambie las cerraduras. Revisa las reglas de ${stateName}.`
+            : `Your lease lets the landlord change the locks. Check ${stateName} rules.`,
+          what_this_means: isEs
+            ? "En casi todos los estados se pide una orden de la corte antes de sacarte."
+            : "Most states require a court order before a renter can be locked out.",
+          what_you_can_do: isEs
+            ? "Pregunta: \"¿Puede quitar la parte sobre cambiar las cerraduras?\""
+            : "Ask: \"Can we remove the line about changing locks?\"",
           explanation: isEs ? `Busca las reglas de cierre en ${stateName}.` : `Look up the lockout rules in ${stateName}.`,
           original_quote:
             "If rent is 5 days late, Landlord may change the locks without going to court.",
@@ -134,8 +170,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: [`us-lease.${stateCode}.003`],
           verification_status: "unverified" as const,
           title: isEs
-            ? `Este contrato dice que renuncias al aviso de entrada.`
-            : `This lease says you give up entry notice.`,
+            ? `Tu contrato dice que renuncias al aviso de entrada. Revisa las reglas de ${stateName}.`
+            : `Your lease says you give up entry notice. Check ${stateName} rules.`,
+          what_this_means: isEs
+            ? "Esta línea permite visitas sin avisarte antes."
+            : "This line allows visits with no notice ahead of time.",
+          what_you_can_do: isEs
+            ? "Pregunta: \"¿Cuánto aviso me dará antes de entrar a la casa?\""
+            : "Ask: \"How much notice will you give before coming in?\"",
           explanation: isEs ? `Busca las reglas de entrada en ${stateName}.` : `Look up the entry rules in ${stateName}.`,
           original_quote:
             "Tenant gives up the right to notice. Landlord may enter at any time.",
@@ -151,8 +193,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
                 rule_ids: [`us-lease.${stateCode}.004`],
                 verification_status: "unverified" as const,
                 title: isEs
-                  ? `El cargo por pago tarde no tiene un monto fijo.`
-                  : `The late fee has no set amount.`,
+                  ? "El cargo por pago tarde no tiene un monto fijo."
+                  : "Your lease leaves the late fee open with no set dollar amount.",
+                what_this_means: isEs
+                  ? "Sin una suma fija, no sabes cuánto pagarías si te atrasas."
+                  : "Without a set amount, you cannot plan for a late fee.",
+                what_you_can_do: isEs
+                  ? "Pregunta: \"¿Cuánto cuesta exactamente el cargo por pago tarde?\""
+                  : "Ask: \"What is the late fee in dollars?\"",
                 explanation: isEs
                   ? "El contrato deja que el dueño elija el cargo. Pide un monto en dólares por escrito."
                   : "The lease lets the landlord pick the fee. Ask for a dollar amount in writing.",
@@ -180,7 +228,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
         helps: "both" as const,
       },
       {
-        title: isEs ? "Lista del estado al entrar" : "No move-in checklist",
+        title: isEs ? "Lista de daños al mudarte" : "No move-in checklist",
         explanation: isEs
           ? "Anotar daños al inicio te protege cuando pides tu depósito al final."
           : "A list of damage on day one protects your deposit later.",
@@ -273,7 +321,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
     rule_verifications,
     scan_warnings: [],
     key_terms: [
-      { label: isEs ? "RENTA" : "RENT", value: "$3,200/mo", original_quote: "$3,200 each month" },
+      { label: isEs ? "RENTA" : "RENT", value: isEs ? "$3,200/mes" : "$3,200/mo", original_quote: "$3,200 each month" },
       { label: isEs ? "DEPÓSITO" : "DEPOSIT", value: "$9,600", original_quote: "$9,600 (three months' rent)" },
       { label: isEs ? "PLAZO" : "LENGTH", value: isEs ? "12 meses" : "12 months", original_quote: "12 months" },
       { label: isEs ? "ENTRADA" : "ENTRY", value: isEs ? "Sin aviso" : "No notice", original_quote: "Landlord may enter at any time." },

@@ -52,6 +52,8 @@ export interface PotentialIssue {
   rule_ids: string[];
   verification_status?: VerificationStatus;
   title: string;
+  what_this_means?: string;
+  what_you_can_do?: string;
   explanation: string;
   citation?: string;
   original_quote?: string;
