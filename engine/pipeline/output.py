@@ -71,7 +71,11 @@ def _guard_findings(
         explanation, removed_explanation = clean_free_text(finding.explanation, known)
         removed_total += removed_title + removed_explanation
         if not explanation:
-            matched = [h.rule.text for h in finding.retrieved_rules if h.rule.id == finding.rule_id]
+            matched = [
+                h.rule.text
+                for h in finding.retrieved_rules
+                if h.rule.id == finding.rule_id and h.rule.text
+            ]
             rule_text = matched[0] if matched else None
             if rule_text is None:
                 continue
@@ -263,6 +267,7 @@ def build_output(
                 escalated=finding.escalated,
                 rule_id=finding.rule_id,
                 rule_verification=finding.rule_verification,
+                approval_stage=finding.approval_stage,
                 verification_note=_verification_note(finding.rule_verification, intake.language),
                 quotes=list(finding.quotes),
                 source_url=finding.source_url,

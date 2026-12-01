@@ -581,6 +581,9 @@ def test_quotes_check_export_and_tracker_cli(
         "source_url",
         "last_checked",
         "status",
+        "approval_stage",
+        "review_by",
+        "review_reason",
     }
     assert r0["id"] == "us-lease.TX.001"
     assert r0["plain"] == "Deposit must be returned within 30 days."

@@ -80,7 +80,10 @@
         "quotes",
         "source_url",
         "last_checked",
-        "status"
+        "status",
+        "approval_stage",
+        "review_by",
+        "review_reason"
       ],
       "properties": {
         "id": {
@@ -94,8 +97,7 @@
           "type": ["string", "null"]
         },
         "full": {
-          "type": "string",
-          "minLength": 1
+          "type": ["string", "null"]
         },
         "full_es": {
           "type": ["string", "null"]
@@ -126,6 +128,17 @@
         "status": {
           "type": "string",
           "enum": ["confirmed", "not_confirmed", "retired"]
+        },
+        "approval_stage": {
+          "type": ["string", "null"],
+          "enum": ["provisional", "final", null]
+        },
+        "review_by": {
+          "type": ["string", "null"],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "review_reason": {
+          "type": ["string", "null"]
         }
       }
     }

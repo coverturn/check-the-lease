@@ -111,6 +111,7 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
 
         confidence = round(max(0.0, min(1.0, raw_confidence)), 2)
         rule_verification: str | None = None
+        approval_stage = finding.approval_stage
         rule_quotes = list(finding.quotes)
         source_url = finding.source_url
         plain_es = finding.plain_es
@@ -121,6 +122,8 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
                 rule_verification = "confirmed"
             else:
                 rule_verification = matched_rule.verification.status
+            if matched_rule.approval_stage is not None:
+                approval_stage = matched_rule.approval_stage
             if not matched_rule.is_confirmed or matched_rule.is_stale():
                 # A finding can be no surer than the rule it rests on. An unchecked or
                 # stale (>120 days) rule can never score "high".
@@ -150,6 +153,7 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
                     "confidence": confidence,
                     "confidence_label": confidence_label,
                     "rule_verification": rule_verification,
+                    "approval_stage": approval_stage,
                     "quotes": rule_quotes,
                     "source_url": source_url,
                     "plain_es": plain_es,

@@ -132,7 +132,9 @@ class InMemoryRuleRetriever(RuleRetriever):
             return [], []
 
         query_vec = self._embedder.embed([query])[0]
-        rule_texts = [f"{r.text} ({r.citation})" if r.citation else r.text for r in rules]
+        rule_texts = [
+            f"{r.text or ''} ({r.citation})" if r.citation else (r.text or "") for r in rules
+        ]
         rule_vecs = self._embedder.embed(rule_texts)
 
         ranked_rules: list[RetrievedRule] = []

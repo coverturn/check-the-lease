@@ -12,7 +12,17 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from engine.db.connection import connect
-from engine.packs.schema import STALE_CHECK_DAYS, Pack
+from engine.packs.schema import REVIEW_DUE_WINDOW_DAYS, STALE_CHECK_DAYS, Pack
+
+
+class ReviewDueRule(BaseModel):
+    """Active rule whose ``review_by`` date is within 60 days or already past."""
+
+    id: str
+    place: str
+    review_by: str
+    review_reason: str | None = None
+    overdue: bool = False
 
 
 class PlaceCoverage(BaseModel):
@@ -73,6 +83,7 @@ class CoverageSummary(BaseModel):
     retired: int
     totals: CoverageTotals
     places: list[PlaceCoverage] = Field(default_factory=list)
+    review_due: list[ReviewDueRule] = Field(default_factory=list)
 
     def to_api_payload(self) -> dict[str, Any]:
         """Serialize to the ``GET /v1/coverage`` JSON shape (preserving existing keys)."""
@@ -89,6 +100,7 @@ class CoverageSummary(BaseModel):
             "totals": self.totals.model_dump(mode="json"),
             "places": place_dicts,
             "jurisdictions": place_dicts,
+            "review_due": [r.model_dump(mode="json") for r in self.review_due],
         }
 
     def to_export_payload(self) -> dict[str, Any]:
@@ -110,6 +122,7 @@ class CoverageSummary(BaseModel):
                 "active_rules": self.totals.active_rules,
             },
             "places": [p.to_export_dict() for p in self.places],
+            "review_due": [r.model_dump(mode="json") for r in self.review_due],
         }
 
 
@@ -133,6 +146,7 @@ def _build_summary(
     pack_version: str,
     source: Literal["database", "pack"],
     places: list[PlaceCoverage],
+    review_due: list[ReviewDueRule] | None = None,
 ) -> CoverageSummary:
     totals = CoverageTotals(
         places_with_confirmed_rules=sum(1 for p in places if p.confirmed > 0),
@@ -147,6 +161,10 @@ def _build_summary(
         superseded=sum(p.superseded for p in places),
         due_for_recheck=sum(p.due_for_recheck for p in places),
     )
+    sorted_due = sorted(
+        review_due or [],
+        key=lambda item: (item.review_by, item.place, item.id),
+    )
     return CoverageSummary(
         pack_id=pack_id,
         pack_version=pack_version,
@@ -158,6 +176,7 @@ def _build_summary(
         retired=totals.retired,
         totals=totals,
         places=places,
+        review_due=sorted_due,
     )
 
 
@@ -214,7 +233,8 @@ def get_coverage_from_db(
 
             cur.execute(
                 """
-                SELECT jurisdiction_code, status, verification_status, last_checked, checked_on
+                SELECT jurisdiction_code, status, verification_status, last_checked, checked_on,
+                       id, review_by, review_reason
                 FROM rules
                 WHERE pack_id = %s
                 """,
@@ -247,7 +267,9 @@ def get_coverage_from_db(
             "checked_dates": [],
         }
 
-    for j_code, status, v_status, last_checked_raw, checked_on_raw in active_rows:
+    review_due: list[ReviewDueRule] = []
+    for active_row in active_rows:
+        j_code, status, v_status, last_checked_raw, checked_on_raw = active_row[:5]
         code = str(j_code)
         entry = stats_by_code.setdefault(
             code,
@@ -285,6 +307,22 @@ def get_coverage_from_db(
                     entry["due_for_recheck"] += 1
         else:
             entry["not_confirmed"] += 1
+
+        if len(active_row) >= 8:
+            rule_id_raw, review_by_raw, review_reason_raw = active_row[5:8]
+            rev_date = _parse_iso_date(review_by_raw)
+            if rev_date is not None and (rev_date - ref_date).days <= REVIEW_DUE_WINDOW_DAYS:
+                review_due.append(
+                    ReviewDueRule(
+                        id=str(rule_id_raw),
+                        place=code,
+                        review_by=rev_date.isoformat(),
+                        review_reason=(
+                            str(review_reason_raw) if review_reason_raw is not None else None
+                        ),
+                        overdue=rev_date < ref_date,
+                    )
+                )
 
     for j_code, v_status in retired_rows:
         code = str(j_code)
@@ -343,12 +381,15 @@ def get_coverage_from_db(
         pack_version=pack_version,
         source="database",
         places=places,
+        review_due=review_due,
     )
 
 
 def get_coverage_from_pack(pack: Pack, *, today: date | None = None) -> CoverageSummary:
     """Compute the same coverage summary from an in-memory ``Pack`` when no DB is configured."""
+    ref_date = today if today is not None else datetime.now(UTC).date()
     places: list[PlaceCoverage] = []
+    review_due: list[ReviewDueRule] = []
     for code in sorted(pack.config.jurisdictions):
         rules = pack.rules.get(code, [])
         confirmed = sum(1 for r in rules if r.is_confirmed)
@@ -359,13 +400,24 @@ def get_coverage_from_pack(pack: Pack, *, today: date | None = None) -> Coverage
         unverified = sum(1 for r in rules if r.verification.status == "unverified")
         superseded = sum(1 for r in rules if r.verification.status == "superseded")
         active_count = sum(1 for r in rules if not r.is_inactive)
-        due_for_recheck = sum(1 for r in rules if r.is_stale(today=today))
+        due_for_recheck = sum(1 for r in rules if r.is_stale(today=ref_date))
         checked_dates = [
             r.effective_last_checked
             for r in rules
             if r.is_confirmed and r.effective_last_checked is not None
         ]
         last_checked = max(checked_dates).isoformat() if checked_dates else None
+        for r in rules:
+            if r.is_review_due(today=ref_date) and r.review_by is not None:
+                review_due.append(
+                    ReviewDueRule(
+                        id=r.id,
+                        place=code,
+                        review_by=r.review_by.isoformat(),
+                        review_reason=r.review_reason,
+                        overdue=r.review_by < ref_date,
+                    )
+                )
 
         places.append(
             PlaceCoverage(
@@ -390,4 +442,5 @@ def get_coverage_from_pack(pack: Pack, *, today: date | None = None) -> Coverage
         pack_version=pack.version_tag(),
         source="pack",
         places=places,
+        review_due=review_due,
     )

@@ -23,6 +23,7 @@ from engine.db.coverage import (
     CoverageSummary,
     CoverageTotals,
     PlaceCoverage,
+    ReviewDueRule,
     get_coverage_from_db,
     get_coverage_from_pack,
 )
@@ -44,6 +45,7 @@ __all__ = [
     "InMemorySpendTracker",
     "LoadPackSummary",
     "PlaceCoverage",
+    "ReviewDueRule",
     "RuleDiffItem",
     "RuleDiffReport",
     "RuleImportAuditEntry",

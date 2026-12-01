@@ -79,9 +79,10 @@ class LoadPackSummary(BaseModel):
 
 def _rule_embedding_text(rule: Rule) -> str:
     """Build the text string embedded for a rule."""
+    body = rule.text or ""
     if rule.citation:
-        return f"{rule.text} ({rule.citation})"
-    return rule.text
+        return f"{body} ({rule.citation})"
+    return body
 
 
 def _chunk_embedding_text(chunk: StatuteChunk) -> str:
@@ -167,11 +168,12 @@ def load_pack_into_db(
                         clause_types, statute_refs, applies_to,
                         verification_status, checked_on, source_url, checked_by, template,
                         status, last_checked, plain, plain_es, full_es, gaps,
+                        approval_stage, review_by, review_reason,
                         embedding, updated_at
                     )
                     VALUES (
                         %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s, %s, %s, NOW()
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW()
                     )
                     ON CONFLICT (id) DO UPDATE SET
                         pack_id = EXCLUDED.pack_id,
@@ -192,6 +194,9 @@ def load_pack_into_db(
                         plain_es = EXCLUDED.plain_es,
                         full_es = EXCLUDED.full_es,
                         gaps = EXCLUDED.gaps,
+                        approval_stage = EXCLUDED.approval_stage,
+                        review_by = EXCLUDED.review_by,
+                        review_reason = EXCLUDED.review_reason,
                         embedding = EXCLUDED.embedding,
                         updated_at = NOW()
                     """,
@@ -199,7 +204,7 @@ def load_pack_into_db(
                         rule.id,
                         pack_id,
                         code,
-                        rule.text,
+                        rule.text or "",
                         rule.citation,
                         rule.clause_types,
                         rule.statute_refs,
@@ -217,6 +222,9 @@ def load_pack_into_db(
                         rule.plain_es,
                         rule.full_es,
                         rule.gaps,
+                        rule.approval_stage,
+                        rule.review_by.isoformat() if rule.review_by is not None else None,
+                        rule.review_reason,
                         vector,
                     ),
                 )

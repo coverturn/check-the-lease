@@ -40,7 +40,9 @@ class ScoringThresholds(BaseModel):
 
 VerificationStatus = Literal["verified", "unverified", "corrected", "superseded"]
 RuleStatus = Literal["confirmed", "not_confirmed", "retired"]
+ApprovalStage = Literal["provisional", "final"]
 STALE_CHECK_DAYS = 120
+REVIEW_DUE_WINDOW_DAYS = 60
 
 
 class RuleQuote(BaseModel):
@@ -82,7 +84,7 @@ class Rule(BaseModel):
     id: str = Field(min_length=1)
     plain: str | None = None
     plain_es: str | None = None
-    text: str = Field(min_length=1)
+    text: str | None = None
     full_es: str | None = None
     gaps: list[str] = Field(default_factory=list)
     citation: str | None = None
@@ -92,6 +94,9 @@ class Rule(BaseModel):
     source_url: str | None = None
     last_checked: date | None = None
     status: RuleStatus = "not_confirmed"
+    approval_stage: ApprovalStage | None = None
+    review_by: date | None = None
+    review_reason: str | None = None
     approved_by: str | None = None
     note: str | None = None
     applies_to: list[str] = Field(default_factory=lambda: ["renter", "landlord"])
@@ -107,6 +112,8 @@ class Rule(BaseModel):
             self.retired = True
         elif self.retired or self.superseded_by:
             self.status = "retired"
+        if not self.is_inactive and (self.text is None or not self.text.strip()):
+            raise ValueError("Active rule must provide non-empty 'text'")
         return self
 
     @property
@@ -140,6 +147,18 @@ class Rule(BaseModel):
             return False
         ref_date = today if today is not None else datetime.now(UTC).date()
         return (ref_date - checked).days > STALE_CHECK_DAYS
+
+    def is_review_due(
+        self,
+        today: date | None = None,
+        *,
+        window_days: int = REVIEW_DUE_WINDOW_DAYS,
+    ) -> bool:
+        """True when an active rule's ``review_by`` date is within ``window_days`` or past."""
+        if self.is_inactive or self.review_by is None:
+            return False
+        ref_date = today if today is not None else datetime.now(UTC).date()
+        return (self.review_by - ref_date).days <= window_days
 
 
 class Program(BaseModel):

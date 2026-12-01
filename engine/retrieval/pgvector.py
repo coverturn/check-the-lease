@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from engine.db.connection import connect
@@ -55,10 +56,24 @@ class PgVectorRuleRetriever(RuleRetriever):
         """Build a Rule from a SQL row while preserving pack verification and template metadata."""
         rule_id = str(row[0])
         has_extra = len(row) >= 11
+        has_stage = len(row) >= 14
         plain = row[7] if has_extra else None
         plain_es = row[8] if has_extra else None
         full_es = row[9] if has_extra else None
         gaps = list(row[10] or []) if has_extra else []
+        raw_stage = row[11] if has_stage else None
+        approval_stage = raw_stage if raw_stage in ("provisional", "final") else None
+        raw_review_by = row[12] if has_stage else None
+        review_by: date | None = None
+        if isinstance(raw_review_by, date):
+            review_by = raw_review_by
+        elif isinstance(raw_review_by, str) and raw_review_by.strip():
+            try:
+                review_by = date.fromisoformat(raw_review_by.strip())
+            except ValueError:
+                review_by = None
+        review_reason = str(row[13]) if has_stage and row[13] is not None else None
+
         pack_rule = self._pack_rules.get(rule_id)
         if pack_rule is not None:
             updates: dict[str, Any] = {
@@ -77,6 +92,13 @@ class PgVectorRuleRetriever(RuleRetriever):
                     updates["full_es"] = full_es
                 if gaps:
                     updates["gaps"] = gaps
+            if has_stage:
+                if approval_stage is not None:
+                    updates["approval_stage"] = approval_stage
+                if review_by is not None:
+                    updates["review_by"] = review_by
+                if review_reason is not None:
+                    updates["review_reason"] = review_reason
             return pack_rule.model_copy(update=updates)
         return Rule(
             id=rule_id,
@@ -89,6 +111,9 @@ class PgVectorRuleRetriever(RuleRetriever):
             clause_types=list(row[3] or []),
             statute_refs=list(row[4] or []),
             applies_to=list(row[5] or ["renter", "landlord"]),
+            approval_stage=approval_stage,
+            review_by=review_by,
+            review_reason=review_reason,
         )
 
     def check_pack_version(self, cur: Any) -> bool:
@@ -174,7 +199,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
                            GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score,
-                           plain, plain_es, full_es, gaps
+                           plain, plain_es, full_es, gaps,
+                           approval_stage, review_by, review_reason
                     FROM rules
                     WHERE jurisdiction_code = %s
                       AND embedding IS NOT NULL
@@ -239,7 +265,8 @@ class PgVectorRuleRetriever(RuleRetriever):
                     """
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
                            GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score,
-                           plain, plain_es, full_es, gaps
+                           plain, plain_es, full_es, gaps,
+                           approval_stage, review_by, review_reason
                     FROM rules
                     WHERE jurisdiction_code = %s
                       AND embedding IS NOT NULL

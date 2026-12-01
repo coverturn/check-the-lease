@@ -19,7 +19,7 @@ from engine.packs.json_schema import (
     validate_place_rules_json,
 )
 from engine.packs.loader import PackLoadError, load_pack
-from engine.packs.schema import Pack, Rule, RuleStatus
+from engine.packs.schema import ApprovalStage, Pack, Rule, RuleStatus
 
 if TYPE_CHECKING:
     from engine.db.coverage import CoverageSummary
@@ -38,7 +38,7 @@ class ExportedRule(BaseModel):
     id: str
     plain: str | None = None
     plain_es: str | None = None
-    full: str
+    full: str | None = None
     full_es: str | None = None
     gaps: list[str] = Field(default_factory=list)
     citation: str | None = None
@@ -46,6 +46,9 @@ class ExportedRule(BaseModel):
     source_url: str | None = None
     last_checked: str | None = None
     status: RuleStatus
+    approval_stage: ApprovalStage | None = None
+    review_by: str | None = None
+    review_reason: str | None = None
 
 
 class ExportedPlace(BaseModel):
@@ -115,6 +118,9 @@ def build_exported_place(code: str, name: str, rules: list[Rule]) -> ExportedPla
                 source_url=rule.effective_source_url,
                 last_checked=checked.isoformat() if checked is not None else None,
                 status=status,
+                approval_stage=rule.approval_stage,
+                review_by=rule.review_by.isoformat() if rule.review_by is not None else None,
+                review_reason=rule.review_reason,
             )
         )
 

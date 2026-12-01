@@ -151,7 +151,7 @@ def _format_rule_statutes(
     per_doc_budget = max(4000, MAX_STATUTE_CONTEXT_CHARS // len(docs))
     blocks: list[str] = []
     for doc in docs:
-        snippet = _truncate_statute_for_prompt(doc.text, rule.text, per_doc_budget)
+        snippet = _truncate_statute_for_prompt(doc.text, rule.text or "", per_doc_budget)
         blocks.append(
             f"=== STATUTE_REF: {doc.statute_ref} ===\n"
             f"CITATION: {doc.citation}\n"
@@ -177,7 +177,9 @@ def estimate_verification_cost(
         if not docs:
             continue
         verifiable_count += 1
-        total_prompt_chars += len(VERIFY_SYSTEM_PROMPT) + len(rule.text) + len(statute_block) + 300
+        total_prompt_chars += (
+            len(VERIFY_SYSTEM_PROMPT) + len(rule.text or "") + len(statute_block) + 300
+        )
 
     est_prompt_tokens = max(0, total_prompt_chars // 4)
     est_completion_tokens = verifiable_count * ESTIMATED_OUTPUT_TOKENS_PER_RULE
@@ -275,7 +277,7 @@ def _write_template_report(
             if not rule.template:
                 continue
             bucket = by_sentence.setdefault(
-                rule.text.strip(),
+                (rule.text or "").strip(),
                 {"supported": [], "contradicted": [], "unverified": []},
             )
             status = records.get(rule.id, {}).get("status", rule.verification.status)

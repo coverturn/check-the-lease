@@ -14,7 +14,8 @@
     "not_confirmed",
     "retired",
     "totals",
-    "places"
+    "places",
+    "review_due"
   ],
   "properties": {
     "pack_id": {
@@ -86,9 +87,41 @@
       "items": {
         "$ref": "#/$defs/placeCoverage"
       }
+    },
+    "review_due": {
+      "type": "array",
+      "description": "Active rules whose review_by date is within 60 days or already past.",
+      "items": {
+        "$ref": "#/$defs/reviewDueRule"
+      }
     }
   },
   "$defs": {
+    "reviewDueRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "place", "review_by", "review_reason", "overdue"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "place": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,3}$"
+        },
+        "review_by": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "review_reason": {
+          "type": ["string", "null"]
+        },
+        "overdue": {
+          "type": "boolean"
+        }
+      }
+    },
     "placeCoverage": {
       "type": "object",
       "additionalProperties": false,
