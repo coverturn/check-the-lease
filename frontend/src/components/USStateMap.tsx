@@ -42,7 +42,15 @@ export const STATE_NAMES: Record<string, string> = {
 
 const TERRITORY_CODES = ["DC", "PR", "GU", "VI", "AS", "MP"] as const;
 
-export function USFlag({ width: w = 52, height: h = 28 }: { width?: number; height?: number }) {
+export function USFlag({
+  width: w = 52,
+  height: h = 28,
+  lang = "en",
+}: {
+  width?: number;
+  height?: number;
+  lang?: "en" | "es";
+}) {
   const stripeH = h / 13;
   const cantonW = w * 0.384;
   const cantonH = stripeH * 7;
@@ -55,7 +63,7 @@ export function USFlag({ width: w = 52, height: h = 28 }: { width?: number; heig
       height={h}
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label="United States flag"
+      aria-label={lang === "es" ? "Bandera de Estados Unidos" : "United States flag"}
       className="block shrink-0 rounded-none border border-[var(--ink)]"
     >
       {Array.from({ length: 13 }, (_, i) => (

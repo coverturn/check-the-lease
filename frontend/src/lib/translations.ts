@@ -204,6 +204,15 @@ export const T = {
     en: "Keep this page open.",
     es: "Deja esta página abierta.",
   },
+  check_progress_slow: {
+    en: "Taking longer than usual. You can wait or cancel.",
+    es: "Tarda más de lo normal. Puedes esperar o cancelar.",
+  },
+  check_cancel: { en: "Cancel", es: "Cancelar" },
+  check_place_unsupported: {
+    en: "We do not cover that place yet. Pick a state or territory below.",
+    es: "Todavía no cubrimos ese lugar. Elige un estado o territorio abajo.",
+  },
 
   /* ── FileDrop ── */
   filedrop_label: { en: "Lease file", es: "Archivo del contrato" },
@@ -412,6 +421,14 @@ export const T = {
     en: "Try another file",
     es: "Probar otro archivo",
   },
+  results_unsupported_place_title: {
+    en: "We do not cover that place yet.",
+    es: "Todavía no cubrimos ese lugar.",
+  },
+  results_unsupported_place_body: {
+    en: "Pick a US state or territory and try again.",
+    es: "Elige un estado o territorio de EE. UU. y prueba otra vez.",
+  },
   results_report_heading: { en: "Report a mistake", es: "Reportar un error" },
   results_report_note_label: {
     en: "What did we get wrong?",
@@ -569,6 +586,15 @@ export const T = {
   results_msg_thanks: { en: "Thank you.", es: "Gracias." },
   flag_get_help_link: { en: "Find free legal help", es: "Buscar ayuda legal gratis" },
   state_retry: { en: "Try again", es: "Intentar de nuevo" },
+  action_dismiss: { en: "Dismiss", es: "Cerrar" },
+  state_not_found_title: {
+    en: "We could not find that place.",
+    es: "No encontramos ese lugar.",
+  },
+  state_not_found_body: {
+    en: "Pick one from the list.",
+    es: "Elige uno de la lista.",
+  },
 } as const;
 
 export type TranslationKey = keyof typeof T;

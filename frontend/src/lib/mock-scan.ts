@@ -1,4 +1,4 @@
-import { getStateByCode } from "@/lib/states";
+import { getStateByCode, getStateDisplayName } from "@/lib/states";
 import type { ScanIntake, ScanResult } from "@/lib/api";
 
 export const SAMPLE_LEASE_EXCERPT =
@@ -13,7 +13,7 @@ export const SAMPLE_LEASE_EXCERPT =
 export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult {
   const stateCode = (intake.state || "CA").toUpperCase();
   const stateData = getStateByCode(stateCode);
-  const stateName = stateData?.name ?? "California";
+  const stateName = getStateDisplayName(stateCode, intake.language) || stateData?.name || "California";
   const isEs = intake.language === "es";
 
   const firstRule = stateData?.rights[0];

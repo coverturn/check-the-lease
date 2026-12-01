@@ -172,12 +172,8 @@ export default function StateDetailPage() {
         <Nav />
         <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
           <EmptyState
-            title={lang === "es" ? "No encontramos ese estado." : "We could not find that state."}
-            body={
-              lang === "es"
-                ? "Elige uno de la lista."
-                : "Pick one from the list."
-            }
+            title={t("state_not_found_title")}
+            body={t("state_not_found_body")}
             actionLabel={t("state_back_all")}
             actionHref="/states"
           />

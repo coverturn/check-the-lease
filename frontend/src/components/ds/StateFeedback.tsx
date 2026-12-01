@@ -79,7 +79,7 @@ export function ErrorState({ title, message, onRetry, onDismiss }: ErrorStatePro
         )}
         {onDismiss && (
           <Button variant="secondary" onClick={onDismiss}>
-            {lang === "es" ? "Cerrar" : "Dismiss"}
+            {t("action_dismiss")}
           </Button>
         )}
       </div>

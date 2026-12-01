@@ -16,7 +16,7 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
-import { getStateName } from "@/lib/states";
+import { getStateDisplayName } from "@/lib/states";
 import { getStateColorTheme } from "@/lib/state-colors";
 import {
   loadScanFromSession,
@@ -198,7 +198,7 @@ export default function Results() {
   const tabInitRef = useRef(false);
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
-  const stateName = getStateName(stateCode);
+  const stateName = getStateDisplayName(stateCode, lang);
 
   usePageMeta(
     result
@@ -475,9 +475,15 @@ export default function Results() {
       `Check the Lease · ${stateName}`,
       bigHeadline,
       "",
-      ...sortedIssues.map(
-        (item) => `- [${item.severity.toUpperCase()}] ${item.title}${item.citation ? ` (${item.citation})` : ""}`,
-      ),
+      ...sortedIssues.map((item) => {
+        const sevLabel =
+          item.severity === "high"
+            ? t("sev_high")
+            : item.severity === "medium"
+              ? t("sev_medium")
+              : t("sev_low");
+        return `- [${sevLabel}] ${item.title}${item.citation ? ` (${item.citation})` : ""}`;
+      }),
       "",
       t("notice_title"),
     ];
