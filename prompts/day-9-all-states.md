@@ -1,7 +1,23 @@
 # Stage 9: every state and territory, live (owner request, 30 Nov)
 
-Do this after stage 4 is finished and committed, and after
-`prompts/day-8-audit-fixes.md` and `prompts/day-7-precision.md`.
+TOP PRIORITY from the owner, 1 December: "finish the database ... for all
+states and territories, so there isn't any unchecked state". The end state is
+zero unverified rules. A rule that the law does not support is corrected or
+retired through `packs/corrections.yaml`, with the statute sentence as
+evidence, and listed in `packs/full/REVIEW.md` for the owner. A rule that
+cannot be checked because no official text can be fetched is listed with the
+reason; it is never marked verified to make the number look good.
+
+Step 1 is already built by the reviewer on `origin/v2-decisions` (it includes
+`v2-verification`): the status on every rule, `verification.yaml` with a
+verbatim quote per checked rule and a test that proves each quote is in the
+statute text, the confidence cap, and `template: true` on the 196 template
+rules. Merge it and build on that exact format. Start at step 2.
+
+Work one jurisdiction at a time, largest population first (CA is done for 7 of
+10; then TX, FL, NY, PA, IL, OH, GA, NC, MI, and on). Commit after every
+jurisdiction so a usage limit never loses work. After each one, append a line
+to `packs/full/statutes/COVERAGE.md`.
 
 The owner wants every jurisdiction working in the deployed engine, not only
 California. Today the cloud service loads `packs/sample` (California). The

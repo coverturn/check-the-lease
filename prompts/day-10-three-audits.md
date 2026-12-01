@@ -79,10 +79,13 @@ each group, do not push, redeploy the mock preview with
     November 30, 2026. Not reviewed by a lawyer."
 15. "Made for both sides": the report speaks only to renters. Either remove the
     landlord claim or say "Landlord view coming".
-16. Privacy and the upload step need one plain sentence about the AI provider.
-    DO NOT write it yourself. Leave a clearly marked placeholder in the DRAFT
-    privacy page for the owner: the engine sends lease text to an outside model
-    provider, and the wording must be true and approved.
+16. Owner's rule, 1 December: the copy overshares. Reveal as little as is
+    needed. No vendor or provider names, no tool names, no storage mechanics,
+    no explaining internals on user pages. Remove "sessionStorage", "PostHog",
+    "in memory", "rate limits" and any provider name from Privacy, Terms, About
+    and the check flow. Do NOT invent the replacement privacy wording: three
+    copywriting audits are running and their approved lines will follow as a
+    copy deck. Until then leave a short neutral placeholder in the DRAFT pages.
 17. US spelling and US dates everywhere ("itemized", "program", "November 30,
     2026"). "Month-to-month", not "month-by-month".
 
