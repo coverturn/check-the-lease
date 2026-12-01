@@ -51,7 +51,7 @@ describe("Home to Check to Results flow", () => {
 
     // Tapping Next without a file shows the error
     fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/choose a file first/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/add your lease first/i);
 
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(fileInput).not.toBeNull();
@@ -61,7 +61,7 @@ describe("Home to Check to Results flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
 
     // Step 3: optional details -> submit
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/anything we should know/i);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/a bit about you/i);
     fireEvent.click(screen.getByRole("button", { name: /^check my lease$/i }));
 
     // Progress screen ticks through and navigates to /results/:id
@@ -72,8 +72,8 @@ describe("Home to Check to Results flow", () => {
       { timeout: 6000 },
     );
 
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/we found 4 things to look at/i);
-    expect(screen.getByRole("heading", { name: /things to look at \(4\)/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/we found 4 things to check/i);
+    expect(screen.getByRole("heading", { name: /things to check \(4\)/i })).toBeInTheDocument();
   });
 
   it("skips Step 1 when arriving from a state portal (?state=CA)", async () => {

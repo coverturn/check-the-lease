@@ -24,10 +24,10 @@ describe("FlagCard", () => {
       />,
     );
 
-    expect(screen.getByText("High")).toBeInTheDocument();
+    expect(screen.getByText("High risk")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Security deposit is too high.");
     expect(screen.getByText("$9,600.00").tagName).toBe("MARK");
-    expect(screen.getByText(/talk to a lawyer or free legal aid/i)).toBeInTheDocument();
+    expect(screen.getByText(/get help before you act on this one/i)).toBeInTheDocument();
 
     // CitationChip toggles rule text from single state dataset and never duplicates §
     const chip = screen.getByRole("button", { name: /Cal\. Civ\. Code § 1950\.5/i });
@@ -58,11 +58,11 @@ describe("FlagCard", () => {
     expect(showWhy).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("12 hours").tagName).toBe("MARK");
 
-    const sureBtn = screen.getByRole("button", { name: /how sure we are/i });
+    const sureBtn = screen.getByRole("button", { name: /match/i });
     expect(sureBtn).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(sureBtn);
     expect(sureBtn).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/matched exact words/i)).toBeInTheDocument();
+    expect(screen.getByText(/these exact words are in your lease/i)).toBeInTheDocument();
   });
 
   it("does not show help notice when escalated is false", () => {
@@ -76,8 +76,8 @@ describe("FlagCard", () => {
       />,
     );
 
-    expect(screen.getByText("Low")).toBeInTheDocument();
-    expect(screen.queryByText(/talk to a lawyer or free legal aid/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Low risk")).toBeInTheDocument();
+    expect(screen.queryByText(/get help before you act on this one/i)).not.toBeInTheDocument();
   });
 
   it("displays the quiet unchecked-law notice when verificationStatus is unverified (even collapsed)", () => {
@@ -91,7 +91,7 @@ describe("FlagCard", () => {
     );
 
     expect(
-      screen.getByText("We have not yet checked this rule against the law."),
+      screen.getByText("Not confirmed yet. We have not compared this rule with the law's text."),
     ).toBeInTheDocument();
   });
 
@@ -104,7 +104,7 @@ describe("FlagCard", () => {
         verificationStatus="corrected"
       />,
     );
-    expect(screen.getByText("Checked and updated against state law.")).toBeInTheDocument();
+    expect(screen.getByText("Rule confirmed.")).toBeInTheDocument();
 
     rerender(
       <LanguageProvider>
@@ -116,7 +116,7 @@ describe("FlagCard", () => {
         />
       </LanguageProvider>,
     );
-    expect(screen.getByText("Checked against state law.")).toBeInTheDocument();
+    expect(screen.getByText("Rule confirmed.")).toBeInTheDocument();
 
     rerender(
       <LanguageProvider>
@@ -128,6 +128,6 @@ describe("FlagCard", () => {
         />
       </LanguageProvider>,
     );
-    expect(screen.getByText("This rule was replaced by a newer law.")).toBeInTheDocument();
+    expect(screen.getByText("This rule has changed. Ask free legal aid.")).toBeInTheDocument();
   });
 });

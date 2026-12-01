@@ -1,39 +1,31 @@
 import { SkipLink } from "@/components/SkipLink";
-import { Button, Card, Footer, Nav, Notice } from "@/components/ds";
+import { Button, Card, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
 const PRINCIPLES = [
   {
     n: "01",
-    title: { en: "Be honest.", es: "Ser honestos." },
+    title: { en: "Honest.", es: "Honestos." },
     body: {
-      en: "We try hard to be right. We tell you when we have not checked a rule.",
-      es: "Tratamos de acertar. Te decimos cuando no hemos revisado una regla.",
+      en: "We can be wrong. We tell you when we have not confirmed a rule.",
+      es: "Podemos fallar. Te decimos cuando no hemos confirmado una regla.",
     },
   },
   {
     n: "02",
-    title: { en: "Keep it private.", es: "Cuidar tu privacidad." },
+    title: { en: "Private.", es: "Privado." },
     body: {
-      en: "We read your file in memory and do not store it. When you close the tab, it is gone.",
-      es: "Leemos tu archivo en memoria y no lo guardamos. Al cerrar la pestaña, desaparece.",
+      en: "We do not keep your file.",
+      es: "No guardamos tu archivo.",
     },
   },
   {
     n: "03",
-    title: { en: "Help both sides.", es: "Ayudar a ambos lados." },
+    title: { en: "Plain.", es: "Claro." },
     body: {
-      en: "A clear lease helps both renters and landlords avoid fights later.",
-      es: "Un contrato claro ayuda a inquilinos y dueños a evitar problemas después.",
-    },
-  },
-  {
-    n: "04",
-    title: { en: "Use plain words.", es: "Usar palabras claras." },
-    body: {
-      en: "You should not need a law degree to know what your lease says.",
-      es: "No necesitas estudiar leyes para entender qué dice tu contrato.",
+      en: "No legal talk.",
+      es: "Sin palabras legales.",
     },
   },
 ] as const;
@@ -45,8 +37,8 @@ export default function About() {
   usePageMeta(
     isEs ? "Acerca de · Check the Lease" : "About · Check the Lease",
     isEs
-      ? "Por qué hicimos Check the Lease: un lector de contratos gratis con 527 reglas en 56 estados y territorios."
-      : "Why Check the Lease was made: a free lease reader with 527 rules in 56 states and territories.",
+      ? "Por qué hicimos Check the Lease. Una revisión de contratos gratis para inquilinos en Estados Unidos."
+      : "Why Check the Lease was made. A free lease check for US renters.",
   );
 
   return (
@@ -68,19 +60,18 @@ export default function About() {
               <h1 id="about-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
                 {isEs ? (
                   <>
-                    Un lector de contratos gratis{" "}
-                    <em className="italic text-[var(--sun)]">para todos.</em>
+                    Entiende lo que <em className="italic text-[var(--sun)]">firmas.</em>
                   </>
                 ) : (
                   <>
-                    A free lease reader <em className="italic text-[var(--sun)]">for all of us.</em>
+                    Know what you are <em className="italic text-[var(--sun)]">signing.</em>
                   </>
                 )}
               </h1>
               <p className="ctl-lead m-0 text-[var(--on-dark-2)]">
                 {isEs
-                  ? "Mostramos partes riesgosas y reglas estatales. Gratis, sin cuenta, en inglés y español."
-                  : "We flag risky parts and show state rules. Free, no account, in English and Spanish."}
+                  ? "Una revisión de contratos gratis para inquilinos. En inglés y español."
+                  : "A free lease check for renters. In English and Spanish."}
               </p>
             </div>
           </div>
@@ -91,8 +82,8 @@ export default function About() {
             <Card padding="lg" shadow="sun">
               <blockquote className="m-0 font-display text-[length:var(--text-lead)] italic leading-relaxed text-[var(--ink)]">
                 {isEs
-                  ? "“Hice Check the Lease porque nadie debería firmar 35 páginas de texto legal sin ayuda. Tanto inquilinos como dueños merecen una lectura justa. Ahora es gratis.”"
-                  : "“I built Check the Lease because no one should have to sign 35 pages of legal talk without help. Both renters and landlords deserve a fair read. Now it is free.”"}
+                  ? "“Casi todos firmamos un contrato sin leerlo todo. Hice esto para que sepas lo que firmas.”"
+                  : "“Most people sign a lease without reading all of it. I built this so you know what you are signing.”"}
               </blockquote>
               <p className="ctl-label m-0 mt-4 text-[var(--ink-2)]">
                 {isEs
@@ -101,25 +92,9 @@ export default function About() {
               </p>
             </Card>
 
-            <section aria-labelledby="about-story">
-              <h2 id="about-story" className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
-                {isEs ? "Por qué lo hicimos" : "Why we made it"}
-              </h2>
-              <p className="ctl-body m-0 mb-4 text-[var(--ink)]">
-                {isEs
-                  ? "Casi todos los contratos son largos y difíciles de leer. Los inquilinos firman sin abogado. Los dueños pequeños usan formatos viejos que chocan con leyes nuevas."
-                  : "Most leases are long and hard to read. Renters sign without a lawyer. Small landlords reuse old forms that break new state rules."}
-              </p>
-              <p className="ctl-body m-0 text-[var(--ink)]">
-                {isEs
-                  ? "Check the Lease da a ambos lados un inicio claro. Sacamos datos clave, marcamos líneas riesgosas y enlazamos ayuda legal gratis en los 56 estados y territorios."
-                  : "Check the Lease gives both sides a clear start. We pull out key facts, flag risky lines, and link you to free legal help in all 56 states and territories."}
-              </p>
-            </section>
-
             <section aria-labelledby="about-principles">
               <h2 id="about-principles" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                {isEs ? "Cuatro reglas que seguimos" : "Four rules we stick to"}
+                {isEs ? "Cómo trabajamos" : "How we work"}
               </h2>
               <ol className="m-0 flex list-none flex-col gap-5 p-0">
                 {PRINCIPLES.map((item) => (
@@ -135,14 +110,12 @@ export default function About() {
               </ol>
             </section>
 
-            <Notice />
-
             <div className="flex flex-wrap gap-3">
               <Button href="/check" variant="primary">
                 {isEs ? "Revisar mi contrato" : "Check my lease"}
               </Button>
-              <Button href="/states" variant="secondary">
-                {isEs ? "Guías por estado" : "State guides"}
+              <Button href="/how-its-built" variant="secondary">
+                {isEs ? "Cómo está hecho" : "How it's built"}
               </Button>
             </div>
           </div>

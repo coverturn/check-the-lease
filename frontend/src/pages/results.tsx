@@ -373,8 +373,8 @@ export default function Results() {
     counts.flags === 0
       ? t("results_clean_title")
       : lang === "es"
-        ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} para revisar.`
-        : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to look at.`;
+        ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar.`
+        : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check.`;
 
   const handleCopy = async () => {
     const lines = [
@@ -775,8 +775,6 @@ export default function Results() {
               </Button>
             </div>
           </ColorBlock>
-
-          <Notice />
 
           {/* Feedback & Report a mistake (moved from hero to bottom of report) */}
           <Card padding="md" shadow="ink" surface="paper-2" className="ctl-no-print">

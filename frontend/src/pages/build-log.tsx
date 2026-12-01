@@ -40,7 +40,7 @@ const ENTRIES = [
     hours: { en: "Version 2", es: "Versión 2" },
     heading: { en: "Cut the clutter.", es: "Quitamos el ruido." },
     body: {
-      en: "Split the check into one question per screen, made home three bold screens, and gave each state page its own map colour.",
+      en: "Split the check into one question per screen, made home three bold screens, and gave each state page its own map color.",
       es: "Dividimos la revisión en una pregunta por pantalla, hicimos el inicio en tres bloques y dimos a cada estado su color del mapa.",
     },
   },

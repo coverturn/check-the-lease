@@ -99,9 +99,9 @@ export default function StateDetailPage() {
       : "State not found · Check the Lease",
     state
       ? lang === "es"
-        ? `Ve las reglas principales para inquilinos y ayuda legal gratis en ${state.name}.`
-        : `See the main renter rules, free legal help, and housing help in ${state.name}.`
-      : "Find renter rules and free legal help in all 56 states and territories.",
+        ? `Reglas para inquilinos y ayuda legal gratis en ${state.name}.`
+        : `Renter rules and free legal help in ${state.name}.`
+      : "Renter rules and free legal help for every US state.",
   );
 
   useEffect(() => {
@@ -118,11 +118,11 @@ export default function StateDetailPage() {
         <Nav />
         <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
           <EmptyState
-            title={lang === "es" ? "No encontramos ese estado." : "State not found."}
+            title={lang === "es" ? "No encontramos ese estado." : "We could not find that state."}
             body={
               lang === "es"
-                ? "Elige uno de los 56 estados y territorios."
-                : "Pick from all 56 states and territories."
+                ? "Elige uno de la lista."
+                : "Pick one from the list."
             }
             actionLabel={t("state_back_all")}
             actionHref="/states"
@@ -342,15 +342,15 @@ export default function StateDetailPage() {
         )}
 
         {/* Ask about this state's law */}
-        <section aria-label={`Ask about ${state.name}'s law`} className="bg-[var(--paper)] py-12 sm:py-16">
+        <section aria-label={`Ask about ${state.name} renter rules`} className="bg-[var(--paper)] py-12 sm:py-16">
           <div className="ctl-container flex flex-col gap-8">
             <AskPanel
               stateCode={state.code}
               stateName={state.name}
               heading={
                 lang === "es"
-                  ? `Pregunta sobre la ley de ${state.name}`
-                  : `Ask about ${state.name}'s law`
+                  ? `Pregunta sobre las reglas de ${state.name}`
+                  : `Ask about ${state.name} renter rules`
               }
             />
             <Notice />

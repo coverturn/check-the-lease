@@ -90,11 +90,11 @@ describe("all 56 states and territories: map, state pages, and /check flow", () 
       if (st.code === "CA") {
         // California is part checked. The page must say how many, not claim all.
         expect(
-          screen.getByText(/7 of 10 rules checked against the law · 30 November 2026/i),
+          screen.getByText(/7 of 10 rules confirmed · November 30, 2026/i),
         ).toBeInTheDocument();
       } else {
         expect(
-          screen.getByText("We have not yet checked these rules against the law."),
+          screen.getByText("We have not matched these rules to the law yet. Use them as a guide."),
         ).toBeInTheDocument();
       }
 

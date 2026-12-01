@@ -4,11 +4,11 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import Results from "@/pages/results";
 
 const STATES = [
-  { view: "clean", heading: /no big problems found/i, cta: /check another lease/i },
-  { view: "not-a-lease", heading: /does not look like a lease/i, cta: /upload a lease/i },
-  { view: "wrong-state", heading: /wrong state picked/i, cta: /pick the right state/i },
+  { view: "clean", heading: /we did not flag anything/i, cta: /check another lease/i },
+  { view: "not-a-lease", heading: /does not look like a lease/i, cta: /try another file/i },
+  { view: "wrong-state", heading: /the state does not match/i, cta: /change state/i },
   { view: "error", heading: /something went wrong/i, cta: /try again/i },
-  { view: "unreadable", heading: /could not read this file/i, cta: /upload another file/i },
+  { view: "unreadable", heading: /could not read this file/i, cta: /try another file/i },
 ] as const;
 
 describe("Report designed empty and failure states (mock mode)", () => {
@@ -52,7 +52,7 @@ describe("Report designed empty and failure states (mock mode)", () => {
     // Flags: 3 shown initially (first open, rest closed), Show more reveals the 4th
     const flagsSection = container.querySelector("#section-flags")!;
     expect(flagsSection.querySelectorAll("article")).toHaveLength(3);
-    expect(within(flagsSection as HTMLElement).getAllByRole("button", { name: /hide details/i })).toHaveLength(1);
+    expect(within(flagsSection as HTMLElement).getAllByRole("button", { name: /hide why/i })).toHaveLength(1);
     expect(within(flagsSection as HTMLElement).getAllByRole("button", { name: /show why/i })).toHaveLength(2);
     fireEvent.click(within(flagsSection as HTMLElement).getByRole("button", { name: /show more/i }));
     expect(flagsSection.querySelectorAll("article")).toHaveLength(4);

@@ -31,8 +31,8 @@ describe("Scan-in-progress screen", () => {
     expect(items).toHaveLength(4);
     expect(items[0]).toHaveTextContent("Reading your lease");
     expect(items[1]).toHaveTextContent("Finding the rules for California");
-    expect(items[2]).toHaveTextContent("Checking each clause");
-    expect(items[3]).toHaveTextContent("Double-checking");
+    expect(items[2]).toHaveTextContent("Checking each part");
+    expect(items[3]).toHaveTextContent("Almost done");
 
     // Step 1 active initially, zero fake percentage anywhere
     expect(items[0]).toHaveAttribute("aria-current", "step");

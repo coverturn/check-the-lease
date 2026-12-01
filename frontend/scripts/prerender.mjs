@@ -116,12 +116,12 @@ const statesDir = path.join(distDir, "states");
 fs.mkdirSync(statesDir, { recursive: true });
 
 const statesIndexHtml = injectMetaAndContent(template, {
-  title: "State guides and free legal help · Check the Lease",
+  title: "State rules and free legal help · Check the Lease",
   description: `Read ${rawRuleCount} renter rules across ${states.length} US states and territories, plus free legal help.`,
   canonicalUrl: `${SITE_ORIGIN}/states`,
   bodyHtml: `
     <main>
-      <h1>State guides</h1>
+      <h1>State rules</h1>
       <p>Renter rules with state laws, free legal help, and housing support across ${states.length} US states and territories.</p>
       <ul>
         ${states
@@ -131,7 +131,7 @@ const statesIndexHtml = injectMetaAndContent(template, {
           )
           .join("\n        ")}
       </ul>
-      <h2>National legal aid and housing help</h2>
+      <h2>Free help anywhere in the US</h2>
       <ul>
         ${resourcesHub.national
           .map(
@@ -156,17 +156,17 @@ for (const state of states) {
       <h1>${escapeHtml(state.name)} renter rules &amp; free legal help</h1>
       <p><a href="/check?state=${escapeHtml(state.code)}">Check a ${escapeHtml(state.name)} lease</a></p>
       <section>
-        <h2>Main rules (${state.rights.length})</h2>
+        <h2>Renter rules</h2>
         <p>${
           state.lawCheck
-            ? `${state.lawCheck.checkedCount} of ${state.lawCheck.totalCount} rules checked against the law · ${escapeHtml(state.lawCheck.date.en)}`
-            : "We have not yet checked these rules against the law."
+            ? `${state.lawCheck.checkedCount} of ${state.lawCheck.totalCount} rules confirmed · ${escapeHtml(state.lawCheck.date.en)}`
+            : "We have not matched these rules to the law yet. Use them as a guide."
         }</p>
         <ul>
           ${state.rights
             .map(
               (r) =>
-                `<li><p>${escapeHtml(r.plain ?? r.text)}</p><p>${r.checked ? "Checked" : "Not yet checked"}</p>${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`,
+                `<li><p>${escapeHtml(r.plain ?? r.text)}</p><p>${r.checked ? "Confirmed" : "Not confirmed yet"}</p>${r.citation ? `<cite>${escapeHtml(r.citation)}</cite>` : ""}</li>`,
             )
             .join("\n          ")}
         </ul>
@@ -206,7 +206,7 @@ for (const state of states) {
 
   const stateHtml = injectMetaAndContent(template, {
     title: `${state.name} renter rules · Check the Lease`,
-    description: `See ${state.rights.length} renter rules, ${state.legalAid.length} free legal help links, and housing help in ${state.name}.`,
+    description: `Renter rules and free legal help in ${state.name}.`,
     canonicalUrl: `${SITE_ORIGIN}/states/${state.slug}`,
     bodyHtml,
   });
@@ -239,7 +239,7 @@ const appShellRoutes = [
   {
     route: "/about",
     title: "About · Check the Lease",
-    description: "Why Check the Lease was made: a free lease reader with 527 rules in 56 states and territories.",
+    description: "Why Check the Lease was made. A free lease check for US renters.",
   },
   {
     route: "/build-log",

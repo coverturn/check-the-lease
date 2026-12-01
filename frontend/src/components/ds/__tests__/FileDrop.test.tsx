@@ -30,7 +30,7 @@ describe("FileDrop", () => {
     fireEvent.change(input!, { target: { files: [exe] } });
 
     expect(onFileChange).toHaveBeenCalledWith(null);
-    expect(screen.getByRole("alert")).toHaveTextContent(/wrong file type/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/can't read that file type/i);
   });
 
   it("shows an error when file exceeds 25 MB", () => {

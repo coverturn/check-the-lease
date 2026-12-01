@@ -17,19 +17,11 @@ export function Footer() {
   const { lang } = useLanguage();
   const t = useT(lang);
 
-  const colProduct = [
+  const links = [
     { label: t("footer_check_lease"), href: "/check" },
     { label: t("footer_state_guides"), href: "/states" },
     { label: t("footer_sample_report"), href: "/results/demo" },
-  ];
-
-  const colProject = [
     { label: t("footer_how_it_works"), href: "/how-it-works" },
-    { label: t("footer_how_its_built"), href: "/how-its-built" },
-    { label: t("footer_build_log"), href: "/build-log" },
-  ];
-
-  const colLegal = [
     { label: t("footer_about"), href: "/about" },
     { label: t("footer_privacy"), href: "/privacy" },
     { label: t("footer_terms"), href: "/terms" },
@@ -59,31 +51,19 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Three short columns */}
-        <div className="mb-10 grid grid-cols-1 gap-8 sm:grid-cols-3">
-          {[
-            { heading: t("footer_col_product"), links: colProduct, dot: "bg-[var(--sage)]" },
-            { heading: t("footer_col_project"), links: colProject, dot: "bg-[var(--clay)]" },
-            { heading: t("footer_col_legal"), links: colLegal, dot: "bg-[var(--sun)]" },
-          ].map(({ heading, links, dot }) => (
-            <div key={heading}>
-              <h2 className="ctl-label m-0 mb-3 text-[var(--on-dark-muted)]">{heading}</h2>
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                {links.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className="inline-flex min-h-[44px] items-center gap-2.5 font-sans text-[length:var(--text-small)] text-[var(--on-dark-2)] no-underline hover:text-[var(--on-dark)] hover:underline underline-offset-4"
-                    >
-                      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-                      <span>{item.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        {/* One short row of links */}
+        <ul className="m-0 mb-10 flex list-none flex-wrap gap-x-6 gap-y-1 p-0">
+          {links.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] text-[var(--on-dark-2)] no-underline hover:text-[var(--on-dark)] hover:underline underline-offset-4"
+              >
+                {item.label}
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
 
         <Notice compact onDark className="mb-8" />
 

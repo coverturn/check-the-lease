@@ -1,5 +1,5 @@
 import { SkipLink } from "@/components/SkipLink";
-import { Button, Footer, Nav, Notice } from "@/components/ds";
+import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
@@ -8,40 +8,32 @@ const TERMS_SECTIONS = [
     n: "01",
     title: { en: "Information, not legal advice", es: "Información, no asesoría legal" },
     body: {
-      en: "Check the Lease flags risky lines and shows state renter rules. It is not a law firm and does not give legal advice. Talk to a lawyer or free legal aid before acting on your lease.",
-      es: "Check the Lease marca líneas riesgosas y muestra reglas estatales. No somos abogados ni damos asesoría legal. Habla con un abogado o ayuda legal gratis antes de actuar.",
+      en: "Check the Lease is a free information tool. We are not a law firm and do not give legal advice. For advice, talk to a lawyer or free legal aid.",
+      es: "Check the Lease es una herramienta de información gratis. No somos un bufete de abogados ni damos asesoría legal. Para asesoría, habla con un abogado o con ayuda legal gratis.",
     },
   },
   {
     n: "02",
-    title: { en: "Rule check labels", es: "Estado de revisión de reglas" },
+    title: { en: "Results can be wrong", es: "Los resultados pueden fallar" },
     body: {
-      en: "Every state page and report finding tells you if we checked that rule against state law or have not checked it yet.",
-      es: "Cada página estatal y cada alerta del reporte te dice si ya revisamos esa regla contra la ley o todavía no.",
+      en: "This check can be wrong or miss things. We label rules we have not confirmed yet. Read your full lease before you sign.",
+      es: "Esta revisión puede fallar o pasar cosas por alto. Marcamos las reglas que aún no confirmamos. Lee todo tu contrato antes de firmar.",
     },
   },
   {
     n: "03",
-    title: { en: "Read your full lease", es: "Lee todo tu contrato" },
+    title: { en: "Fair use", es: "Uso justo" },
     body: {
-      en: "Automated checks can make mistakes or miss lines. Always read every page of your lease before you sign.",
-      es: "Las revisiones automáticas pueden equivocarse o pasar cosas por alto. Lee siempre cada página antes de firmar.",
+      en: "Use it for leases you have a right to share. We may limit use to keep the site working.",
+      es: "Úsala con contratos que tienes derecho a compartir. Podemos limitar el uso para que el sitio siga funcionando.",
     },
   },
   {
     n: "04",
-    title: { en: "Free to use with fair limits", es: "Gratis y con límites justos" },
+    title: { en: "Free, with no promises", es: "Gratis y sin promesas" },
     body: {
-      en: "You do not need an account. You can upload PDF, Word (.docx), or plain text files up to 25 MB. Rate limits help keep the site working for everyone.",
-      es: "No necesitas cuenta. Puedes subir archivos PDF, Word (.docx) o de texto hasta 25 MB. Los límites de uso ayudan a mantener el sitio activo para todos.",
-    },
-  },
-  {
-    n: "05",
-    title: { en: "Provided as-is", es: "Se ofrece tal cual" },
-    body: {
-      en: "Check the Lease is a free public tool provided as-is without legal guarantees. Please use it carefully and do not abuse the service.",
-      es: "Check the Lease es una herramienta pública gratuita tal cual, sin garantías legales. Úsala con cuidado y sin abusar del servicio.",
+      en: "Check the Lease is free. We offer it as it is.",
+      es: "Check the Lease es gratis. Lo ofrecemos tal como es.",
     },
   },
 ] as const;
@@ -105,13 +97,13 @@ export default function Terms() {
             >
               <div className="ctl-label mb-1.5 text-[var(--burgundy)]">
                 {isEs
-                  ? "BORRADOR · NO FINAL · PENDIENTE DE APROBACIÓN DEL DUEÑO"
-                  : "DRAFT · NOT FINAL · FOR OWNER APPROVAL"}
+                  ? "BORRADOR · NO ES FINAL"
+                  : "DRAFT · NOT FINAL"}
               </div>
               <p className="ctl-body m-0 text-[var(--ink)]">
                 {isEs
-                  ? "Este es un borrador en palabras claras para la versión 2 de Check the Lease. Todavía no es final ni reemplaza los términos anteriores hasta que el dueño lo apruebe."
-                  : "This is a plain-word draft for version 2 of Check the Lease. It is not final and must be reviewed and approved by the owner before launch."}
+                  ? "Esta página es un borrador. Todavía no es final."
+                  : "This page is a draft. It is not final."}
               </p>
             </div>
 
@@ -127,8 +119,6 @@ export default function Terms() {
                 </li>
               ))}
             </ol>
-
-            <Notice />
 
             <div className="flex flex-wrap gap-3">
               <Button href="/check" variant="primary">

@@ -31,11 +31,11 @@ export default function StatesPage() {
 
   usePageMeta(
     lang === "es"
-      ? "Guías por estado y ayuda gratis · Check the Lease"
-      : "State guides and free legal help · Check the Lease",
+      ? "Reglas por estado y ayuda gratis · Check the Lease"
+      : "State rules and free legal help · Check the Lease",
     lang === "es"
-      ? "Lee 527 reglas de renta en 56 estados y territorios, más ayuda legal gratis."
-      : "Read 527 renter rules across 56 US states and territories, plus free legal help.",
+      ? "Reglas para inquilinos y ayuda legal gratis en cada estado."
+      : "Renter rules and free legal help for every US state.",
   );
 
   const [query, setQuery] = useState("");
@@ -70,11 +70,6 @@ export default function StatesPage() {
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
         >
           <div className="ctl-container">
-            <div className="ctl-label mb-2 text-[var(--sun)]">
-              {STATE_TOTALS.jurisdictions}{" "}
-              {lang === "es" ? "estados y territorios" : "states and territories"} ·{" "}
-              {STATE_TOTALS.rules} {lang === "es" ? "reglas" : "rules"}
-            </div>
             <h1 id="states-heading" className="ctl-display m-0 mb-3 text-[var(--on-dark)]">
               {t("states_title")}
             </h1>
@@ -139,7 +134,7 @@ export default function StatesPage() {
                 <p className="ctl-body m-0 text-[var(--ink-2)]">
                   {lang === "es"
                     ? `No hay nada para "${query}". Prueba otro nombre.`
-                    : `No match for "${query}". Try another name.`}
+                    : `Nothing for "${query}". Check the spelling.`}
                 </p>
               </Card>
             ) : (
@@ -166,9 +161,6 @@ export default function StatesPage() {
                         <div className="min-w-0">
                           <div className="truncate font-display text-[length:var(--text-lead)] font-medium leading-tight text-[var(--ink)]">
                             {state.name}
-                          </div>
-                          <div className="ctl-small text-[var(--ink-2)]">
-                            {state.rights.length} {lang === "es" ? "reglas" : "rules"}
                           </div>
                         </div>
                       </div>

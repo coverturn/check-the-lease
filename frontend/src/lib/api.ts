@@ -181,15 +181,15 @@ export async function runScan(
       body: formData,
     });
   } catch {
-    throw new ApiError("Could not reach the analysis service. Check your connection and try again.", 0, "network");
+    throw new ApiError("We could not connect. Check your internet and try again.", 0, "network");
   }
 
   if (response.status === 429) {
-    throw new ApiError("The service is busy right now. Please wait a moment and try again.", 429, "busy");
+    throw new ApiError("We are busy. Try again in a minute.", 429, "busy");
   }
 
   if (!response.ok) {
-    throw new ApiError("We could not complete this lease check right now. Please try again.", response.status, response.status >= 500 ? "server" : "invalid");
+    throw new ApiError("We could not finish your check. Try again.", response.status, response.status >= 500 ? "server" : "invalid");
   }
 
   const data = (await response.json()) as ScanResult;
@@ -210,7 +210,7 @@ export async function askQuestion(req: AskRequest): Promise<AskResponse> {
       return {
         answer: isEs
           ? "No encontramos reglas para ese estado en nuestro conjunto actual."
-          : "We do not have state rules on file for that jurisdiction.",
+          : "We do not have rules for that state yet.",
         citations: [],
         grounded: false,
       };
@@ -235,8 +235,8 @@ export async function askQuestion(req: AskRequest): Promise<AskResponse> {
     if (scored.length === 0) {
       return {
         answer: isEs
-          ? `No encontramos una regla específica sobre eso en el resumen actual de ${state.name}. Revisa las reglas estatales abajo o consulta con asistencia legal local.`
-          : `I did not find a direct match for that question in our ${state.name} rules on file. Check the state rules listed on this page or reach out to a local legal aid office for guidance.`,
+          ? `No tenemos una regla sobre eso en ${state.name}. La ayuda legal gratis te puede ayudar.`
+          : `We have no rule on file for that in ${state.name}. Free legal aid can help.`,
         citations: [],
         grounded: false,
       };
@@ -266,15 +266,15 @@ export async function askQuestion(req: AskRequest): Promise<AskResponse> {
       body: JSON.stringify(req),
     });
   } catch {
-    throw new ApiError("Could not reach the service. Please try again.", 0, "network");
+    throw new ApiError("We could not connect. Try again.", 0, "network");
   }
 
   if (response.status === 429) {
-    throw new ApiError("Too many questions right now. Please wait a minute and try again.", 429, "busy");
+    throw new ApiError("We are busy. Try again in a minute.", 429, "busy");
   }
 
   if (!response.ok) {
-    throw new ApiError("Could not answer that question right now.", response.status, "server");
+    throw new ApiError("We could not answer that. Try again.", response.status, "server");
   }
 
   return (await response.json()) as AskResponse;
@@ -296,11 +296,11 @@ export async function submitFeedback(req: FeedbackRequest): Promise<FeedbackResp
       body: JSON.stringify(req),
     });
   } catch {
-    throw new ApiError("Could not send feedback right now.", 0, "network");
+    throw new ApiError("Your note did not send. Try again.", 0, "network");
   }
 
   if (!response.ok) {
-    throw new ApiError("Could not send feedback right now.", response.status, "server");
+    throw new ApiError("Your note did not send. Try again.", response.status, "server");
   }
 
   return (await response.json()) as FeedbackResponse;

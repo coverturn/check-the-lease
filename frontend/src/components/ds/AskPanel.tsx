@@ -41,9 +41,9 @@ export function AskPanel({
           `¿Qué reglas hay para arreglos en ${stateName}?`,
         ]
       : [
-          `What is the deposit cap in ${stateName}?`,
-          `How much notice before entry in ${stateName}?`,
-          `What are the repair rules in ${stateName}?`,
+          `How much can a deposit be in ${stateName}?`,
+          `When can a landlord come in in ${stateName}?`,
+          `Who fixes what in ${stateName}?`,
         ];
 
   const chips = suggestions ?? defaultSuggestions;
@@ -85,7 +85,7 @@ export function AskPanel({
         {heading ??
           (lang === "es"
             ? `Pregunta sobre las reglas de ${stateName}`
-            : `Ask about ${stateName}'s law`)}
+            : `Ask about ${stateName} renter rules`)}
       </h2>
       <p className="ctl-small m-0 mb-4 text-[var(--ink-2)]">{t("ask_helper")}</p>
 

@@ -1,47 +1,47 @@
 import { SkipLink } from "@/components/SkipLink";
-import { Button, Footer, Nav, Notice } from "@/components/ds";
+import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageMeta } from "@/lib/page-meta";
 
 const PRIVACY_SECTIONS = [
   {
     n: "01",
-    title: { en: "Your lease file is not stored", es: "Tu archivo no se guarda" },
+    title: { en: "We do not keep your file", es: "No guardamos tu archivo" },
     body: {
-      en: "We read your PDF, Word (.docx), or text file in memory to run your check. We do not save your file to a disk or database.",
-      es: "Leemos tu archivo PDF, Word (.docx) o de texto en memoria para hacer la revisión. No guardamos tu archivo en disco ni en base de datos.",
+      en: "We use your lease to make your report. We do not keep your file after the check.",
+      es: "Usamos tu contrato para hacer tu reporte. No guardamos tu archivo después de la revisión.",
     },
   },
   {
     n: "02",
-    title: { en: "No lease text in logs or counts", es: "Sin texto del contrato en registros" },
+    title: { en: "Who helps us", es: "Quién nos ayuda" },
     body: {
-      en: "Server logs keep only basic technical checks, like rate limits and error codes. They never keep your lease text, quotes, or file names.",
-      es: "Los registros del servidor solo guardan datos técnicos básicos, como límites de uso y códigos de error. Nunca guardan tu contrato, citas ni nombres de archivo.",
+      en: "We use service providers to read your lease and run this site.",
+      es: "Usamos proveedores de servicios para leer tu contrato y operar este sitio.",
     },
   },
   {
     n: "03",
     title: { en: "Your report stays in your browser", es: "Tu reporte queda en tu navegador" },
     body: {
-      en: "Your scan results live only in your browser session (sessionStorage). When you close the tab, they go away.",
-      es: "Tus resultados viven solo en la sesión de tu navegador (sessionStorage). Cuando cierras la pestaña, desaparecen.",
+      en: "It goes away when you close the tab. Save a copy if you want to keep it.",
+      es: "Se borra cuando cierras la pestaña. Guarda una copia si la quieres.",
     },
   },
   {
     n: "04",
-    title: { en: "Site counts only after you tap Allow", es: "Conteo de visitas solo si das permiso" },
+    title: { en: "Usage counts are your choice", es: "Tú decides si contamos el uso" },
     body: {
-      en: "Site counts (PostHog) stay off until you tap Allow. Even then, we only count basic page visits and totals from a short safe list. We never send lease text, file names, questions, or personal details. Fonts load from our own site, with no ad trackers.",
-      es: "El conteo de visitas (PostHog) está apagado hasta que tocas Permitir. Aun así, solo contamos visitas básicas de una lista segura. Nunca enviamos tu contrato, nombres de archivo, preguntas ni datos personales.",
+      en: "Usage counts stay off unless you tap Allow. We do not include your lease text.",
+      es: "El conteo de uso está apagado hasta que tocas Permitir. No incluimos el texto de tu contrato.",
     },
   },
   {
     n: "05",
-    title: { en: "Optional mistake reports", es: "Reportes de error opcionales" },
+    title: { en: "Mistake reports", es: "Reportes de error" },
     body: {
-      en: "If you tap Report a mistake and choose to include your check, we use it only to fix errors and delete it within 30 days.",
-      es: "Si tocas Reportar error y eliges enviar tu revisión, la usamos solo para corregir fallas y se borra en 30 días.",
+      en: "If you report a mistake and choose to send your report, we use it to fix errors. We delete it within 30 days.",
+      es: "Si reportas un error y eliges enviar tu reporte, lo usamos para corregir fallas. Lo borramos en 30 días.",
     },
   },
 ] as const;
@@ -55,8 +55,8 @@ export default function Privacy() {
       ? "Política de privacidad (Borrador v2) · Check the Lease"
       : "Privacy Policy (Version 2 Draft) · Check the Lease",
     isEs
-      ? "Borrador de la política de privacidad v2 de Check the Lease: lectura en memoria, sin guardar archivos, conteo solo con permiso."
-      : "Version 2 draft privacy policy for Check the Lease: read in memory, not stored, no lease text in logs, analytics only after consent.",
+      ? "Qué hace Check the Lease con tu contrato. No guardamos tu archivo."
+      : "What Check the Lease does with your lease. We do not keep your file.",
   );
 
   return (
@@ -79,18 +79,18 @@ export default function Privacy() {
               <h1 id="privacy-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
                 {isEs ? (
                   <>
-                    Tu contrato queda <em className="italic text-[var(--sun)]">contigo.</em>
+                    Qué hacemos con tu <em className="italic text-[var(--sun)]">contrato.</em>
                   </>
                 ) : (
                   <>
-                    Your lease stays <em className="italic text-[var(--sun)]">private.</em>
+                    What we do with your <em className="italic text-[var(--sun)]">lease.</em>
                   </>
                 )}
               </h1>
               <p className="ctl-lead m-0 text-[var(--on-dark-2)]">
                 {isEs
-                  ? "Leemos tu archivo en memoria y no lo guardamos. Sin cuenta."
-                  : "We read your file in memory and do not store it. No account needed."}
+                  ? "No guardamos tu archivo. Sin cuenta."
+                  : "We do not keep your file. No account needed."}
               </p>
             </div>
           </div>
@@ -105,13 +105,13 @@ export default function Privacy() {
             >
               <div className="ctl-label mb-1.5 text-[var(--burgundy)]">
                 {isEs
-                  ? "BORRADOR · NO FINAL · PENDIENTE DE APROBACIÓN DEL DUEÑO"
-                  : "DRAFT · NOT FINAL · FOR OWNER APPROVAL"}
+                  ? "BORRADOR · NO ES FINAL"
+                  : "DRAFT · NOT FINAL"}
               </div>
               <p className="ctl-body m-0 text-[var(--ink)]">
                 {isEs
-                  ? "Este es un borrador en palabras claras para la versión 2 de Check the Lease. Todavía no es final ni reemplaza el texto anterior hasta que el dueño lo apruebe."
-                  : "This is a plain-word draft for version 2 of Check the Lease. It is not final and must be reviewed and approved by the owner before launch."}
+                  ? "Esta página es un borrador. Todavía no es final."
+                  : "This page is a draft. It is not final."}
               </p>
             </div>
 
@@ -127,8 +127,6 @@ export default function Privacy() {
                 </li>
               ))}
             </ol>
-
-            <Notice />
 
             <div className="flex flex-wrap gap-3">
               <Button href="/check" variant="primary">
