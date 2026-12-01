@@ -17,6 +17,7 @@ from scripts.law.checks import (
     format_tracker_table,
 )
 from scripts.law.collectors import collect_chapter, collect_page, collect_pdf
+from scripts.law.daily import run_daily_check
 from scripts.law.http import DEFAULT_TIMEOUT_SECONDS, PoliteHttpClient
 
 
@@ -87,6 +88,25 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_track.add_argument("--pack-path", type=Path, required=True)
     p_track.add_argument("--integrity-report", type=Path, default=None)
+
+    # 8: daily check runner (report-only by default; --apply runs Day-11 downgrades)
+    p_daily = subparsers.add_parser(
+        "daily",
+        help="Re-download sources politely, compare fingerprints, and write a Markdown report.",
+    )
+    p_daily.add_argument("--pack", type=Path, required=True, help="Pack directory to check.")
+    p_daily.add_argument(
+        "--report",
+        type=Path,
+        required=True,
+        help="Markdown report file path to write (unchanged, changed, unreachable).",
+    )
+    p_daily.add_argument("--delay", type=float, default=1.0)
+    p_daily.add_argument(
+        "--apply",
+        action="store_true",
+        help="Also run the Day-11 downgrade path to mark changed rules not_confirmed.",
+    )
 
     return parser
 
@@ -227,6 +247,35 @@ def run_law_cli(
             return 1
         print(format_tracker_table(rows), end="")
         return 0
+
+    if args.command == "daily":
+        owns_http = http is None
+        active_http = (
+            http
+            if http is not None
+            else PoliteHttpClient(timeout=DEFAULT_TIMEOUT_SECONDS, delay_seconds=args.delay)
+        )
+        try:
+            daily_report = run_daily_check(
+                args.pack,
+                report_path=args.report,
+                http=active_http,
+                delay_seconds=args.delay,
+                apply=args.apply,
+            )
+        except Exception as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+        finally:
+            if owns_http:
+                active_http.close()
+        print(
+            f"Daily check ({'applied' if daily_report.applied else 'report-only'}): "
+            f"total={daily_report.total_sources}, unchanged={daily_report.unchanged}, "
+            f"changed={daily_report.changed}, unreachable={daily_report.unreachable}, "
+            f"downgraded={len(daily_report.downgraded_rules)} -> {args.report}"
+        )
+        return daily_report.exit_code
 
     parser.print_help()
     return 2

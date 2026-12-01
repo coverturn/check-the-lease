@@ -148,9 +148,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Polite delay in seconds between official requests (default: 1.0).",
     )
     src_check.add_argument(
+        "--apply",
+        action="store_true",
+        help="Explicitly apply downgrades and update sources.yaml/rules/verification files.",
+    )
+    src_check.add_argument(
         "--no-update",
         action="store_true",
-        help="Dry run: write report without modifying sources.yaml or verification.yaml.",
+        help="Report-only (now the default unless --apply is given).",
     )
 
     rules_parser = subparsers.add_parser("rules", help="Manage audited rules inside a pack.")
@@ -414,11 +419,12 @@ def run_cli(
             return 0
         if args.sources_command == "check":
             try:
+                apply_changes = bool(args.apply) and not bool(args.no_update)
                 report = check_sources(
                     target_pack,
                     report_path=args.report_path,
                     delay_seconds=args.delay,
-                    update_files=not args.no_update,
+                    update_files=apply_changes,
                 )
             except Exception as exc:
                 print(f"Error: source check failed ({exc}).", file=sys.stderr)

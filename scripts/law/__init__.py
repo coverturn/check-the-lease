@@ -25,6 +25,12 @@ from scripts.law.collectors import (
     extract_pdf_text,
     split_sections_by_regex,
 )
+from scripts.law.daily import (
+    DailyCheckReport,
+    DailySourceItem,
+    format_daily_report_markdown,
+    run_daily_check,
+)
 from scripts.law.http import (
     DEFAULT_USER_AGENT,
     FetchResult,
@@ -41,6 +47,8 @@ __all__ = [
     "CompletenessFileResult",
     "CompletenessReport",
     "DEFAULT_USER_AGENT",
+    "DailyCheckReport",
+    "DailySourceItem",
     "FetchResult",
     "IntegrityFileResult",
     "IntegrityReport",
@@ -58,9 +66,11 @@ __all__ = [
     "collect_pdf",
     "extract_effective_wording",
     "extract_pdf_text",
+    "format_daily_report_markdown",
     "format_tracker_table",
     "html_to_text",
     "read_statute_file",
+    "run_daily_check",
     "sha256_text",
     "split_sections_by_regex",
     "write_statute_file",
