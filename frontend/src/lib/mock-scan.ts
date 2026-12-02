@@ -22,8 +22,27 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
   const fourthRule = stateData?.rights[3];
 
   const isCA = stateCode === "CA";
+  const hasRealAudited = Boolean(stateData?.hasAuditedFile);
 
-  const potential_issues = isCA
+  const potential_issues = hasRealAudited
+    ? (stateData?.rights ?? []).slice(0, 3).map((rule, idx) => ({
+        id: `audited-${idx + 1}`,
+        severity: (idx === 0 ? "high" : idx === 1 ? "medium" : "low") as "high" | "medium" | "low",
+        confidence: (rule.checked ? "high" : "low") as "high" | "medium" | "low",
+        escalated: idx === 0,
+        rule_ids: rule.id ? [rule.id] : [],
+        verification_status: (rule.checked ? "verified" : "unverified") as "verified" | "unverified",
+        title:
+          (isEs ? rule.plain?.es : rule.plain?.en) ??
+          rule.plain?.en ??
+          rule.full,
+        explanation:
+          (isEs ? rule.plain?.es : rule.plain?.en) ??
+          rule.plain?.en ??
+          rule.full,
+        citation: rule.citation,
+      }))
+    : isCA
     ? [
         {
           id: "flag-1",

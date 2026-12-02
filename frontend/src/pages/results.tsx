@@ -18,8 +18,10 @@ import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import { getStateByCode, getStateDisplayName } from "@/lib/states";
 import { getPlaceCoverage } from "@/lib/coverage";
+import { formatRuleDate } from "@/lib/rule-loader";
 import { getStateColorTheme } from "@/lib/state-colors";
 import {
+  fetchReportById,
   loadScanFromSession,
   submitFeedback,
   type ScanIntake,
@@ -36,6 +38,7 @@ type FailureView =
   | "not-a-lease"
   | "wrong-state"
   | "unsupported-place"
+  | "slow"
   | "error"
   | "unreadable"
   | null;
@@ -59,6 +62,7 @@ function readFailureParam(): FailureView {
       val === "not-a-lease" ||
       val === "wrong-state" ||
       val === "unsupported-place" ||
+      val === "slow" ||
       val === "error" ||
       val === "unreadable"
     ) {
@@ -151,9 +155,10 @@ export default function Results() {
   const { lang } = useLanguage();
   const t = useT(lang);
 
-  const [{ intake, result }, setLoaded] = useState<{
+  const [{ intake, result, needsLiveFetchId }, setLoaded] = useState<{
     intake: ScanIntake | null;
     result: ScanResult | null;
+    needsLiveFetchId?: string;
   }>(() => {
     if (isDemo) {
       const demoIntake = { ...DEFAULT_DEMO_INTAKE, language: lang };
@@ -166,8 +171,14 @@ export default function Results() {
       }
       return { intake: demoIntake, result: base };
     }
-    return loadScanFromSession();
+    return loadScanFromSession(routeId);
   });
+
+  const [reportLoading, setReportLoading] = useState(
+    () => failureView === "slow" || Boolean(needsLiveFetchId),
+  );
+  const [reportSlow, setReportSlow] = useState(() => failureView === "slow");
+  const [fetchRetryKey, setFetchRetryKey] = useState(0);
 
   useEffect(() => {
     if (isDemo) {
@@ -181,10 +192,43 @@ export default function Results() {
       } else {
         setLoaded({ intake: demoIntake, result: base });
       }
-    } else {
-      setLoaded(loadScanFromSession());
+      setReportLoading(failureView === "slow");
+      setReportSlow(failureView === "slow");
+      return;
     }
-  }, [isDemo, lang, routeId, failureView]);
+
+    const session = loadScanFromSession(routeId);
+    setLoaded(session);
+
+    if (!session.needsLiveFetchId) {
+      setReportLoading(failureView === "slow");
+      setReportSlow(failureView === "slow");
+      return;
+    }
+
+    const controller = new AbortController();
+    setReportLoading(true);
+    setReportSlow(false);
+    const slowTimer = window.setTimeout(() => setReportSlow(true), 4000);
+
+    fetchReportById(session.needsLiveFetchId, controller.signal)
+      .then((fetched) => {
+        if (controller.signal.aborted) return;
+        setLoaded({ intake: null, result: fetched });
+        setReportLoading(false);
+        setReportSlow(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setReportLoading(false);
+        setReportSlow(false);
+      });
+
+    return () => {
+      window.clearTimeout(slowTimer);
+      controller.abort();
+    };
+  }, [isDemo, lang, routeId, failureView, fetchRetryKey]);
 
   const [checkedQuestions, setCheckedQuestions] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState(false);
@@ -221,6 +265,18 @@ export default function Results() {
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
   const stateName = getStateDisplayName(stateCode, lang);
+  const stateObj = getStateByCode(stateCode);
+  const placeCoverage = getPlaceCoverage(stateCode);
+  const placeHasAuditedData = Boolean(stateObj?.hasAuditedFile || placeCoverage.confirmed > 0);
+  const rawPlaceCheckedDate = stateObj?.hasAuditedFile
+    ? stateObj.lastChecked ?? placeCoverage.last_checked
+    : placeCoverage.last_checked ?? stateObj?.lastChecked ?? null;
+  const formattedPlaceCheckedDate = formatRuleDate(rawPlaceCheckedDate, lang);
+  const printCheckedMeta = formattedPlaceCheckedDate
+    ? t("results_print_checked_meta")
+        .replace("{place}", stateName)
+        .replace("{date}", formattedPlaceCheckedDate)
+    : t("results_print_unchecked_meta").replace("{place}", stateName);
 
   usePageMeta(
     result
@@ -304,14 +360,19 @@ export default function Results() {
 
   const defaultLandlordMessage = useMemo(() => {
     if (questions.length === 0) return "";
+    const intro = formattedPlaceCheckedDate
+      ? t("results_msg_intro_checked")
+          .replace("{place}", stateName)
+          .replace("{date}", formattedPlaceCheckedDate)
+      : t("results_msg_intro_unchecked").replace("{place}", stateName);
     return [
-      t("results_msg_intro"),
+      intro,
       "",
       ...questions.map((q) => `- ${q}`),
       "",
       t("results_msg_thanks"),
     ].join("\n");
-  }, [questions, lang]);
+  }, [questions, lang, stateName, formattedPlaceCheckedDate]);
 
   useEffect(() => {
     setMessageDraft(defaultLandlordMessage);
@@ -319,7 +380,7 @@ export default function Results() {
 
   useEffect(() => {
     if (!result || failureView) return;
-    track("results_viewed", {
+    const payload = {
       state: result.state,
       language: lang,
       perspective: intake?.perspective ?? "renter",
@@ -332,7 +393,9 @@ export default function Results() {
       question_count: counts.questions,
       escalated: result.escalated,
       mode: result.mode,
-    });
+    };
+    track("report_shown", payload);
+    track("results_viewed", payload);
   }, [result?.id]);
 
   // Dedicated failure & clean-lease designed states (reachable in mock mode via ?view=...)
@@ -433,6 +496,43 @@ export default function Results() {
     );
   }
 
+  if (reportLoading || failureView === "slow") {
+    return (
+      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
+        <SkipLink />
+        <Nav />
+        <main id="main" className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16" role="main">
+          <div className="ctl-container max-w-lg text-center">
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="report-slow-state"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-10"
+            >
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{t("results_loading_title")}</h1>
+              <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
+                {reportSlow || failureView === "slow" ? t("results_slow_body") : t("check_progress_wait")}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => setFetchRetryKey((n) => n + 1)}
+                >
+                  {t("state_retry")}
+                </Button>
+                <Button href="/check" variant="secondary" size="md">
+                  {t("nav_check_lease")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   if (!result) {
     return (
       <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
@@ -498,10 +598,6 @@ export default function Results() {
               eyebrow: "text-[var(--sun)]",
             };
 
-  const stateObj = getStateByCode(stateCode);
-  const placeCoverage = getPlaceCoverage(stateCode);
-  const placeHasAuditedData = Boolean(stateObj?.hasAuditedFile || placeCoverage.confirmed > 0);
-
   const hasUnconfirmed = sortedIssues.some((issue) => {
     const status =
       issue.verification_status ??
@@ -511,7 +607,7 @@ export default function Results() {
 
   const handleCopy = async () => {
     const lines = [
-      `Check the Lease · ${stateName}`,
+      `Check the Lease · ${printCheckedMeta}`,
       bigHeadline,
       "",
       ...sortedIssues.map((item) => {
@@ -549,7 +645,8 @@ export default function Results() {
     } catch {
       /* ignore */
     }
-    track("exported_or_copied", { state: stateCode, language: lang, action: "copy" });
+    track("copy_message_used", { state: stateCode, language: lang });
+    track("exported_or_copied", { state: stateCode, language: lang, action: "copy_message" });
   };
 
   const handlePrint = () => {
@@ -593,15 +690,19 @@ export default function Results() {
   };
 
   const tabs = [
-    { id: "section-flags", headingId: "flags-heading", label: t("results_tab_flags") },
-    { id: "section-terms", headingId: "terms-heading", label: t("results_tab_terms") },
-    { id: "section-missing", headingId: "missing-heading", label: t("results_tab_missing") },
-    { id: "section-questions", headingId: "questions-heading", label: t("results_tab_questions") },
-    { id: "section-ask", headingId: "section-ask", label: t("results_tab_ask") },
+    { id: "section-flags", key: "flags" as const, headingId: "flags-heading", label: t("results_tab_flags") },
+    { id: "section-terms", key: "terms" as const, headingId: "terms-heading", label: t("results_tab_terms") },
+    { id: "section-missing", key: "missing" as const, headingId: "missing-heading", label: t("results_tab_missing") },
+    { id: "section-questions", key: "questions" as const, headingId: "questions-heading", label: t("results_tab_questions") },
+    { id: "section-ask", key: "ask" as const, headingId: "section-ask", label: t("results_tab_ask") },
   ];
 
   const activateSectionTab = (tabId: string, headingId?: string, focusTarget = false) => {
     setActiveTab(tabId);
+    const matched = tabs.find((item) => item.id === tabId);
+    if (matched) {
+      track("tab_opened", { tab: matched.key, state: stateCode, language: lang });
+    }
     if (focusTarget) {
       const target =
         (headingId ? document.getElementById(headingId) : null) ?? document.getElementById(tabId);
@@ -701,7 +802,7 @@ export default function Results() {
               <span className={`ctl-label ${verdictHero.eyebrow}`}>
                 {t("results_eyebrow")} · {stateName}
               </span>
-              {(isDemo || result.mode === "mock") && (
+              {(isDemo || (result.mode === "mock" && !stateObj?.hasAuditedFile)) && (
                 <span
                   className={
                     verdictHero.surface === "dark"
@@ -718,8 +819,16 @@ export default function Results() {
               {bigHeadline}
             </h1>
 
+            {/* Place name and checked date from data (shown in print and subtly below verdict) */}
+            <p
+              data-testid="report-print-meta"
+              className={`ctl-small m-0 mt-2 font-medium ${verdictHero.subText}`}
+            >
+              {printCheckedMeta}
+            </p>
+
             {/* One short disclaimer line under the headline; full box sits once at the bottom */}
-            <p className={`ctl-small m-0 mt-2 ${verdictHero.subText}`}>{t("notice_title")}</p>
+            <p className={`ctl-small m-0 mt-1 ${verdictHero.subText}`}>{t("notice_title")}</p>
           </div>
         </section>
 

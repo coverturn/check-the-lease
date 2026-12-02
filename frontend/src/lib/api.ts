@@ -191,7 +191,9 @@ export async function runScan(
       steps[i] = { ...steps[i], status: "done" };
       options?.onProgress?.([...steps]);
     }
-    const scanId = `scan-${Math.random().toString(36).slice(2, 10)}`;
+    const stateTag = (intake.state || "CA").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    const langTag = intake.language === "es" ? "es" : "en";
+    const scanId = `scan-${stateTag}-${langTag}-${Math.random().toString(36).slice(2, 10)}`;
     return buildMockScanResult(intake, scanId);
   }
 
@@ -336,29 +338,104 @@ export async function submitFeedback(req: FeedbackRequest): Promise<FeedbackResp
 }
 
 export const SESSION_KEYS = {
-  intake: "ctl-intake",
-  result: "ctl-scan-result",
+  reportId: "ctl-report-id",
   preselectState: "ctl-preselect-state",
 } as const;
 
+const memoryReports = new Map<string, { intake: ScanIntake; result: ScanResult }>();
+
+const MOCK_REPORT_ID_RE = /^scan-([A-Z][A-Z0-9]{1,3})-(en|es)-[a-z0-9]+$/;
+
+/**
+ * Keep the report in memory for SPA navigation and store ONLY the report ID in sessionStorage.
+ * Never writes lease text, quotes, findings, or intake free text to browser storage.
+ */
 export function saveScanToSession(intake: ScanIntake, result: ScanResult): void {
+  memoryReports.set(result.id, { intake, result });
   try {
-    sessionStorage.setItem(SESSION_KEYS.intake, JSON.stringify(intake));
-    sessionStorage.setItem(SESSION_KEYS.result, JSON.stringify(result));
+    sessionStorage.setItem(SESSION_KEYS.reportId, result.id);
+    // Clean up any legacy keys so lease text is never left behind in storage
+    sessionStorage.removeItem("ctl-intake");
+    sessionStorage.removeItem("ctl-scan-result");
   } catch {
     /* sessionStorage unavailable */
   }
 }
 
-export function loadScanFromSession(): { intake: ScanIntake | null; result: ScanResult | null } {
+export function getStoredReportId(): string | null {
   try {
-    const rawIntake = sessionStorage.getItem(SESSION_KEYS.intake);
-    const rawResult = sessionStorage.getItem(SESSION_KEYS.result);
-    return {
-      intake: rawIntake ? (JSON.parse(rawIntake) as ScanIntake) : null,
-      result: rawResult ? (JSON.parse(rawResult) as ScanResult) : null,
-    };
+    return sessionStorage.getItem(SESSION_KEYS.reportId);
   } catch {
+    return null;
+  }
+}
+
+export function loadScanFromSession(
+  routeId?: string,
+): { intake: ScanIntake | null; result: ScanResult | null; needsLiveFetchId?: string } {
+  const targetId = routeId || getStoredReportId() || "";
+  if (targetId && memoryReports.has(targetId)) {
+    return memoryReports.get(targetId)!;
+  }
+
+  const storedId = getStoredReportId();
+  if (!storedId || (routeId && storedId !== routeId)) {
     return { intake: null, result: null };
   }
+
+  // Mock report ID carries only non-sensitive place + language tags; rebuild without stored lease text
+  const mockMatch = storedId.match(MOCK_REPORT_ID_RE);
+  if (mockMatch) {
+    const [, state, lang] = mockMatch;
+    const restoredIntake: ScanIntake = {
+      state,
+      stage: "before",
+      perspective: "renter",
+      isParent: false,
+      receivesHousingAid: false,
+      isStudent: false,
+      reviewingForSomeoneElse: false,
+      language: lang === "es" ? "es" : "en",
+    };
+    return {
+      intake: restoredIntake,
+      result: buildMockScanResult(restoredIntake, storedId),
+    };
+  }
+
+  if (getApiMode() === "live") {
+    return { intake: null, result: null, needsLiveFetchId: storedId };
+  }
+
+  return { intake: null, result: null };
+}
+
+export async function fetchReportById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ScanResult | null> {
+  if (getApiMode() !== "live") return null;
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1/scans/${encodeURIComponent(id)}`, {
+      method: "GET",
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+      throw new ApiError("Cancelled.", 0, "aborted");
+    }
+    throw new ApiError("We could not connect. Check your internet and try again.", 0, "network");
+  }
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new ApiError("We could not load your report.", response.status, "server");
+  }
+  const data = (await response.json()) as ScanResult;
+  return { ...data, mode: "live" };
+}
+
+/** Test-only hook to simulate a full browser tab refresh (clears RAM cache, keeps sessionStorage). */
+export function _clearMemoryReportsForTest(): void {
+  memoryReports.clear();
 }

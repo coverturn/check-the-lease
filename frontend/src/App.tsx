@@ -1,7 +1,9 @@
 import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
 import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ConsentBanner } from "@/components/ds/ConsentBanner";
+import { track } from "@/lib/analytics";
 import Home from "@/pages/home";
 
 const CheckPage = lazy(() => import("@/pages/check"));
@@ -84,7 +86,8 @@ function RouteChromeSync() {
     if (!window.location.hash) {
       window.scrollTo(0, 0);
     }
-  }, [loc]);
+    track("page_view", { page: loc, language: lang });
+  }, [loc, lang]);
 
   return null;
 }
@@ -122,10 +125,12 @@ function AppRoutes() {
 export default function App() {
   return (
     <LanguageProvider>
-      <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-        <AppRoutes />
-        <ConsentBanner />
-      </WouterRouter>
+      <ErrorBoundary>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <AppRoutes />
+          <ConsentBanner />
+        </WouterRouter>
+      </ErrorBoundary>
     </LanguageProvider>
   );
 }
