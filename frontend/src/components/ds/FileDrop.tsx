@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
+import { track, type UploadFailureReason } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 export const MAX_LEASE_FILE_BYTES = 25 * 1024 * 1024;
@@ -14,10 +15,10 @@ export function formatFileSize(bytes: number): string {
   return `${val >= 10 || idx === 0 ? Math.round(val) : val.toFixed(1)} ${units[idx]}`;
 }
 
-export function validateLeaseFile(
+export function validateLeaseFileWithReason(
   file: File,
   messages: { typeError: string; sizeError: string },
-): string | null {
+): { error: string; reason: UploadFailureReason } | null {
   const lower = file.name.toLowerCase();
   const hasAllowedExt = ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
   const hasAllowedMime =
@@ -26,12 +27,19 @@ export function validateLeaseFile(
     file.type.startsWith("text/");
 
   if (!hasAllowedExt && !hasAllowedMime) {
-    return messages.typeError;
+    return { error: messages.typeError, reason: "invalid_type" };
   }
   if (file.size > MAX_LEASE_FILE_BYTES) {
-    return messages.sizeError;
+    return { error: messages.sizeError, reason: "file_too_large" };
   }
   return null;
+}
+
+export function validateLeaseFile(
+  file: File,
+  messages: { typeError: string; sizeError: string },
+): string | null {
+  return validateLeaseFileWithReason(file, messages)?.error ?? null;
 }
 
 export interface FileDropProps {
@@ -74,13 +82,14 @@ export function FileDrop({
 
   const handleCandidate = (candidate: File | undefined) => {
     if (!candidate) return;
-    const validationErr = validateLeaseFile(candidate, {
+    const validation = validateLeaseFileWithReason(candidate, {
       typeError: t("filedrop_err_type"),
       sizeError: t("filedrop_err_size"),
     });
-    if (validationErr) {
-      setError(validationErr);
+    if (validation) {
+      setError(validation.error);
       onFileChange(null);
+      track("upload_failed", { reason_code: validation.reason, language: lang });
       return;
     }
     setError(null);

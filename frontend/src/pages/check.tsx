@@ -200,6 +200,7 @@ export default function CheckPage() {
   const goNextFromStep2 = () => {
     if (!file) {
       setFileError(t("check_s2_err_missing"));
+      track("upload_failed", { reason_code: "missing_file", language: lang });
       return;
     }
     setFileError(null);
@@ -271,13 +272,21 @@ export default function CheckPage() {
       navigate(`/results/${result.id}`);
     } catch (err) {
       if (controller.signal.aborted || (err instanceof ApiError && err.code === "aborted")) {
+        track("upload_failed", { reason_code: "cancelled", state: stateCode, language: lang });
         setStep(3);
         return;
       }
       if (err instanceof ApiError && err.code === "busy") {
+        track("upload_failed", { reason_code: "busy", state: stateCode, language: lang });
         setIsBusy(true);
       } else {
-        setScanError(err instanceof ApiError && err.code === "network" ? t("err_network") : t("err_server"));
+        const isNetwork = err instanceof ApiError && err.code === "network";
+        track("upload_failed", {
+          reason_code: isNetwork ? "network_error" : "server_error",
+          state: stateCode,
+          language: lang,
+        });
+        setScanError(isNetwork ? t("err_network") : t("err_server"));
       }
       setStep(3);
     } finally {

@@ -9,16 +9,34 @@ let posthogClient: PosthogClient | null = null;
 let posthogLoading: Promise<PosthogClient | null> | null = null;
 
 export type AnalyticsEvent =
+  | "page_view"
   | "landed"
   | "upload_started"
   | "upload_succeeded"
+  | "upload_failed"
   | "scan_started"
   | "scan_completed"
+  | "report_shown"
   | "results_viewed"
+  | "tab_opened"
+  | "copy_message_used"
+  | "language_switched"
   | "exported_or_copied"
   | "feedback_given"
   | "wrong_result_reported"
   | "state_page_viewed";
+
+export type UploadFailureReason =
+  | "missing_file"
+  | "invalid_type"
+  | "file_too_large"
+  | "network_error"
+  | "server_error"
+  | "busy"
+  | "cancelled"
+  | "unsupported_place";
+
+export type ReportTabName = "flags" | "terms" | "missing" | "questions" | "ask";
 
 export type ConsentStatus = "accepted" | "rejected" | "unset";
 
@@ -27,11 +45,14 @@ export const CONSENT_STORAGE_KEY = "ctl-analytics-consent";
 export const ALLOWED_ANALYTICS_PROPERTIES = new Set<string>([
   "state",
   "language",
+  "from_language",
   "perspective",
   "stage",
   "page",
   "file_type",
   "file_size_bucket",
+  "reason_code",
+  "tab",
   "issue_count",
   "high_count",
   "medium_count",
@@ -46,6 +67,32 @@ export const ALLOWED_ANALYTICS_PROPERTIES = new Set<string>([
   "duration_ms",
 ]);
 
+const ENUM_VALUE_GUARDS: Record<string, Set<string>> = {
+  language: new Set(["en", "es"]),
+  from_language: new Set(["en", "es"]),
+  perspective: new Set(["renter", "landlord", "both"]),
+  stage: new Set(["before", "already"]),
+  file_type: new Set(["pdf", "docx", "text", "image", "other"]),
+  file_size_bucket: new Set(["<1mb", "1-5mb", "5-25mb"]),
+  reason_code: new Set([
+    "missing_file",
+    "invalid_type",
+    "file_too_large",
+    "network_error",
+    "server_error",
+    "busy",
+    "cancelled",
+    "unsupported_place",
+  ]),
+  tab: new Set(["flags", "terms", "missing", "questions", "ask"]),
+  action: new Set(["copy", "print", "copy_message"]),
+  rating: new Set(["up", "down"]),
+  mode: new Set(["mock", "live"]),
+};
+
+const STATE_CODE_RE = /^[A-Z][A-Z0-9]{1,3}$/;
+const SAFE_PAGE_RE = /^\/[a-zA-Z0-9/_:-]{0,63}$/;
+
 export type SafePropertyValue = string | number | boolean;
 export type AnalyticsProperties = Record<string, unknown>;
 
@@ -56,6 +103,14 @@ export interface AnalyticsTransport {
 let initialized = false;
 let customTransport: AnalyticsTransport | null = null;
 const listeners = new Set<(status: ConsentStatus) => void>();
+
+export function sanitizeAnalyticsPagePath(raw: string): string {
+  const pathOnly = raw.split("?")[0].split("#")[0].replace(/\/+$/, "") || "/";
+  if (pathOnly.startsWith("/results/") && pathOnly !== "/results/demo") {
+    return "/results/:id";
+  }
+  return SAFE_PAGE_RE.test(pathOnly) ? pathOnly : "/";
+}
 
 export function getConsentStatus(): ConsentStatus {
   try {
@@ -126,9 +181,9 @@ export function setConsentStatus(status: "accepted" | "rejected"): void {
 }
 
 /**
- * Strips any property key not explicitly on ALLOWED_ANALYTICS_PROPERTIES.
- * Guarantees document text, questions, file names, emails, addresses, and
- * other PII can never be sent through the analytics wrapper.
+ * Strips any property key not on ALLOWED_ANALYTICS_PROPERTIES and validates string values
+ * against closed enums or sanitized route patterns. Guarantees lease text, file names,
+ * finding text, and free text can never be sent through the analytics wrapper.
  */
 export function sanitizeAnalyticsProperties(
   properties?: AnalyticsProperties,
@@ -138,8 +193,31 @@ export function sanitizeAnalyticsProperties(
 
   for (const [key, value] of Object.entries(properties)) {
     if (!ALLOWED_ANALYTICS_PROPERTIES.has(key)) continue;
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+
+    if (typeof value === "boolean") {
       clean[key] = value;
+      continue;
+    }
+
+    if (typeof value === "number" && Number.isFinite(value)) {
+      clean[key] = value;
+      continue;
+    }
+
+    if (typeof value === "string") {
+      if (key === "page") {
+        clean[key] = sanitizeAnalyticsPagePath(value);
+        continue;
+      }
+      if (key === "state") {
+        const upper = value.trim().toUpperCase();
+        if (STATE_CODE_RE.test(upper)) clean[key] = upper;
+        continue;
+      }
+      const allowedValues = ENUM_VALUE_GUARDS[key];
+      if (allowedValues && allowedValues.has(value)) {
+        clean[key] = value;
+      }
     }
   }
   return clean;
