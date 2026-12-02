@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -165,12 +166,24 @@ def _run_parser_subprocess(
     limits: DocumentLimits,
 ) -> tuple[str, int]:
     """Parse untrusted PDF/DOCX bytes in an isolated child process with timeout and rlimits."""
+    child_env = dict(os.environ)
+    child_env.update(
+        {
+            "CTL_MAX_FILE_BYTES": str(limits.max_file_bytes),
+            "CTL_MAX_DOCX_UNCOMPRESSED_BYTES": str(limits.max_docx_uncompressed_bytes),
+            "CTL_MAX_DOCX_MEMBERS": str(limits.max_docx_members),
+            "CTL_MAX_PDF_PAGES": str(limits.max_pdf_pages),
+            "CTL_PARSE_TIMEOUT_SECONDS": str(limits.parse_timeout_seconds),
+            "CTL_PARSE_MEMORY_LIMIT_BYTES": str(limits.parse_memory_limit_bytes),
+        }
+    )
     try:
         completed = subprocess.run(
             [sys.executable, "-m", "engine.pipeline._parse_worker", mode],
             input=file_bytes,
             capture_output=True,
             timeout=limits.parse_timeout_seconds,
+            env=child_env,
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -236,7 +249,7 @@ def _ingest_docx(file_bytes: bytes, limits: DocumentLimits | None = None) -> Doc
     active = limits or get_document_limits()
     # Fast pre-check before spawning so obvious zip bombs are rejected in <1 ms.
     _check_docx_archive(file_bytes, active)
-    raw_text, _ = _run_parser_subprocess("docx", file_bytes, active)
+    raw_text, parsed_pages = _run_parser_subprocess("docx", file_bytes, active)
 
     text = _normalise_paragraphs(raw_text)
     _check_length(text, active)
@@ -246,7 +259,14 @@ def _ingest_docx(file_bytes: bytes, limits: DocumentLimits | None = None) -> Doc
             code="EMPTY_DOCUMENT",
         )
 
-    pages = max(1, (len(text) + 2999) // 3000)
+    pages = max(1, parsed_pages, (len(text) + 2999) // 3000)
+    if pages > active.max_pdf_pages:
+        raise IngestError(
+            f"This Word (.docx) file has about {pages} pages. The limit is "
+            f"{active.max_pdf_pages}. Please upload the lease on its own, without "
+            "attachments or appendices.",
+            code="DOCUMENT_TOO_LONG",
+        )
     return Document(
         text=text,
         pages=pages,
@@ -308,8 +328,8 @@ def _ingest_plain_text(file_bytes: bytes, limits: DocumentLimits | None = None) 
     )
 
 
-def ingest(file_bytes: bytes, *, limits: DocumentLimits | None = None) -> Document:
-    """Detect file type from content bytes and return a normalised Document."""
+def prevalidate_upload(file_bytes: bytes, *, limits: DocumentLimits | None = None) -> None:
+    """Reject empty, oversized, or unsupported file types strictly before parsing begins."""
     active = limits or get_document_limits()
     if not file_bytes:
         raise IngestError("The uploaded file is empty.", code="EMPTY_FILE")
@@ -318,6 +338,33 @@ def ingest(file_bytes: bytes, *, limits: DocumentLimits | None = None) -> Docume
             "File is too large. Maximum supported file size is 25 MB.",
             code="FILE_TOO_LARGE",
         )
+    if file_bytes.startswith(_PDF_MAGIC):
+        return
+    if file_bytes.startswith(_ZIP_MAGIC):
+        if _is_docx_zip(file_bytes):
+            return
+        raise IngestError(
+            "Unsupported archive file. Please upload a PDF, Word (.docx), or plain text file.",
+            code="UNSUPPORTED_FILE_TYPE",
+        )
+    if b"\x00" in file_bytes or file_bytes.startswith(_BINARY_SIGNATURES):
+        raise IngestError(
+            "Unsupported file type. Please upload a PDF, Word (.docx), or plain text file.",
+            code="UNSUPPORTED_FILE_TYPE",
+        )
+    try:
+        file_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise IngestError(
+            "Unsupported file type. Please upload a PDF, Word (.docx), or plain text file.",
+            code="UNSUPPORTED_FILE_TYPE",
+        ) from exc
+
+
+def ingest(file_bytes: bytes, *, limits: DocumentLimits | None = None) -> Document:
+    """Detect file type from content bytes and return a normalised Document."""
+    active = limits or get_document_limits()
+    prevalidate_upload(file_bytes, limits=active)
 
     if file_bytes.startswith(_PDF_MAGIC):
         return _ingest_pdf(file_bytes, active)
@@ -336,4 +383,5 @@ __all__ = [
     "MAX_SECTIONS",
     "PARSE_TIMEOUT_SECONDS",
     "ingest",
+    "prevalidate_upload",
 ]

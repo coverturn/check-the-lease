@@ -56,11 +56,13 @@ from engine.llm import (
 from engine.packs import Pack, PackLoadError, load_pack
 from engine.pipeline import (
     AskRequest,
+    IngestError,
     Intake,
     PipelineError,
     answer_question,
     run_pipeline,
 )
+from engine.pipeline.ingest import MAX_FILE_BYTES, prevalidate_upload
 from engine.retrieval import RuleRetriever, create_retriever
 from engine.tracing import (
     configure_logging,
@@ -449,8 +451,17 @@ def create_app(
             )
 
         file_bytes = await file.read()
-        if len(file_bytes) > MAX_SCAN_REQUEST_BYTES:
-            return _error_response(413, "Request body is too large.", "REQUEST_TOO_LARGE")
+        if len(file_bytes) > MAX_FILE_BYTES or len(file_bytes) > MAX_SCAN_REQUEST_BYTES:
+            return _error_response(
+                413,
+                "File is too large. Maximum supported file size is 25 MB.",
+                "FILE_TOO_LARGE",
+            )
+        try:
+            prevalidate_upload(file_bytes)
+        except IngestError as exc:
+            status = 413 if exc.code == "FILE_TOO_LARGE" else exc.http_status
+            return _error_response(status, exc.user_message, exc.code)
 
         if scan_slots.locked():
             logger.warning(

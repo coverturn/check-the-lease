@@ -189,7 +189,9 @@ class GroqLLM(LLMClient):
                     if wait > 0:
                         self._sleep(wait)
                     continue
-                raise LLMProviderError("Model provider request failed", detail=str(exc)) from exc
+                raise LLMProviderError(
+                    "Model provider request failed", detail=type(exc).__name__
+                ) from exc
 
             if response.status_code == 429:
                 wait_seconds = max(0.25, parse_retry_after_seconds(response, rate_limit_attempts))
