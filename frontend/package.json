@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "validate:audited": "node scripts/validate-audited.mjs",
-    "build": "node scripts/validate-audited.mjs && tsc -p tsconfig.json --noEmit && vite build --config vite.config.ts && node scripts/prerender.mjs",
+    "check:budget": "node scripts/check-perf-budget.mjs",
+    "build": "node scripts/validate-audited.mjs && tsc -p tsconfig.json --noEmit && vite build --config vite.config.ts && node scripts/prerender.mjs && node scripts/check-perf-budget.mjs",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"

@@ -76,6 +76,7 @@ function injectMetaAndContent(
     `<meta name="twitter:image:alt" content="${escapeHtml(title)}" />`,
   );
   const headAdditions = [
+    isPreviewNoIndex ? `    <meta name="robots" content="noindex, nofollow" />` : null,
     `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
     `    <link rel="alternate" hreflang="en" href="${escapeHtml(canonicalUrl)}" />`,
     `    <link rel="alternate" hreflang="es" href="${escapeHtml(esUrl)}" />`,
@@ -521,12 +522,15 @@ if (!template.includes('rel="canonical"')) {
     },
   ];
   const rootHead = [
+    isPreviewNoIndex ? `    <meta name="robots" content="noindex, nofollow" />` : null,
     `    <link rel="canonical" href="${SITE_ORIGIN}/" />`,
     `    <link rel="alternate" hreflang="en" href="${SITE_ORIGIN}/" />`,
     `    <link rel="alternate" hreflang="es" href="${SITE_ORIGIN}/?lang=es" />`,
     `    <link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}/" />`,
     `    <script type="application/ld+json" data-ctl-jsonld="true">${JSON.stringify(rootJsonLd)}</script>`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   const rootHtml = template.replace("</head>", `${rootHead}\n  </head>`);
   fs.writeFileSync(indexPath, rootHtml, "utf8");
 }
