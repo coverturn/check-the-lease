@@ -109,7 +109,41 @@ Measured with Lighthouse mobile (`--form-factor=mobile`) against the deployed pr
 - `quotes[]` items accept optional `section` alongside the required `file` and `quote` fields from `place-rules.schema.json`.
 - `review_reason` is never rendered as prose; if `review_by` is present as a non-ISO flag, only an ISO `YYYY-MM-DD` date extracted from `review_reason` is used for the quiet change-date line.
 
+## 8. SEO, analytics privacy, resilience, Home JS CI budget, and print/share
+
+**1. Search basics (EN & ES)**
+- Every route sets unique bilingual `<title>` and `<meta name="description">` from `translations.ts`, plus `<link rel="canonical">`, `hreflang` pairs (`en`, `es`, `x-default`), Open Graph tags, and Twitter card tags via `frontend/src/lib/page-meta.ts` and `frontend/scripts/prerender.mjs`.
+- Four static 1200x630 share PNGs live in `frontend/public/og/` (`home.png`, `check.png`, `states.png`, `report.png`), mapped by page type.
+- `sitemap.xml` includes `xhtml:link` `hreflang="en"`, `hreflang="es"`, and `hreflang="x-default"` alternates for all 65 routes.
+- Preview builds (`PREVIEW_NOINDEX=1`) keep `robots.txt` on `Disallow: /`, emit `X-Robots-Tag: noindex, nofollow` in `_headers`, and add `<meta name="robots" content="noindex, nofollow" />` on prerendered HTML.
+- JSON-LD uses only `WebSite`, `Organization`, and `BreadcrumbList` (zero `FAQPage`, `LegalService`, `Attorney`, or `LawFirm` markup).
+
+**2. Analytics wiring and privacy guard**
+- Single module (`frontend/src/lib/analytics.ts`) wired for all 7 events: `page_view`, `upload_started`, `upload_failed` (with enum `reason_code`), `report_shown`, `tab_opened`, `copy_message_used`, and `language_switched`.
+- Respects `ctl-analytics-consent` from the footer banner: zero events fire before explicit `"accepted"` consent.
+- Strict property allow-list plus enum guards and known-route path sanitizer (`sanitizeAnalyticsPagePath`) prevent lease text, filenames, finding text, or free text from ever entering any payload.
+- Verified by a marker-string leak test in `frontend/src/lib/__tests__/analytics-resilience-print.test.tsx` that plants `"MARKER_SECRET_LEASE_991827"` in a fake lease file, filename, finding, and landlord message and asserts it never appears in any captured payload.
+
+**3. Resilience and ID-only session refresh**
+- Added bilingual `ErrorBoundary` (`frontend/src/components/ErrorBoundary.tsx`) wrapping all routes with friendly copy, `role="alert"`, and a working Retry action (`axe-core`: 0 violations in EN and ES).
+- Hardened `NotFound` (`<h1>` heading, bilingual copy, `axe-core`: 0 violations in EN and ES) and added a bilingual slow-network report state (`data-testid="report-slow-state"`, reachable via `?view=slow` or slow live fetch, `axe-core`: 0 violations).
+- Tab refresh keeps the report during the session by storing **only** the report ID in `sessionStorage["ctl-report-id"]` (and cleaning up legacy storage keys). Full report objects remain in memory only; zero lease text or quotes are written to `sessionStorage` or `localStorage`.
+
+**4. Home JS performance budget (CI enforced)**
+- Added `frontend/scripts/check-perf-budget.mjs`, wired at the end of `npm run build` in `frontend/package.json` and into the `frontend` job in `.github/workflows/ci.yml`.
+- Baseline measured from commit `f098705` (before SEO, analytics, and resilience additions):
+
+| Metric | Baseline (`f098705`) | Current build | Delta | +10% CI ceiling | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Home JS raw (`/assets/index-*.js`) | 335,568 B (335.57 kB) | 345,935 B (345.94 kB) | +3.09% | 369,124 B (369.12 kB) | PASS |
+| Home JS gzip (`/assets/index-*.js`) | 109,957 B (109.96 kB) | 113,108 B (113.11 kB) | +2.87% | 120,952 B (120.95 kB) | PASS |
+
+**5. Print and share**
+- Report print header (`data-testid="report-print-meta"`) and the editable/copied landlord message (`#landlord-message-draft`) both carry the place name and checked date from the place data (EN and ES).
+- When real audited data is present for a place (tested with synthetic `WY` fixture), findings come strictly from that place's audited rules, the `"Sample report"` badge is suppressed, and zero mock California text appears in the report body or copied message.
+
 ## Test suite summary
 
-- `npm --prefix frontend test`: **22 test files, 82 tests passed**.
-- `PREVIEW_NOINDEX=1 npm --prefix frontend run build`: passed (`validate-audited.mjs`, `tsc --noEmit`, Vite build, prerender).
+- `npm --prefix frontend test`: **24 test files, 89 tests passed**.
+- `SHOW_UNCONFIRMED=false PREVIEW_NOINDEX=1 npm --prefix frontend run build`: passed (`validate-audited.mjs`, `tsc --noEmit`, Vite build, prerender, `check-perf-budget.mjs`).
+- `PREVIEW_NOINDEX=1 npm --prefix frontend run build`: passed (`validate-audited.mjs`, `tsc --noEmit`, Vite build, prerender, `check-perf-budget.mjs`).
