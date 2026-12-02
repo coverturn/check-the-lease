@@ -91,7 +91,19 @@ const ENUM_VALUE_GUARDS: Record<string, Set<string>> = {
 };
 
 const STATE_CODE_RE = /^[A-Z][A-Z0-9]{1,3}$/;
-const SAFE_PAGE_RE = /^\/[a-zA-Z0-9/_:-]{0,63}$/;
+const KNOWN_STATIC_PAGES = new Set([
+  "/",
+  "/check",
+  "/states",
+  "/how-it-works",
+  "/how-its-built",
+  "/about",
+  "/build-log",
+  "/privacy",
+  "/terms",
+  "/results/demo",
+]);
+const STATE_PAGE_RE = /^\/states\/[a-z]{2}$/;
 
 export type SafePropertyValue = string | number | boolean;
 export type AnalyticsProperties = Record<string, unknown>;
@@ -105,11 +117,11 @@ let customTransport: AnalyticsTransport | null = null;
 const listeners = new Set<(status: ConsentStatus) => void>();
 
 export function sanitizeAnalyticsPagePath(raw: string): string {
-  const pathOnly = raw.split("?")[0].split("#")[0].replace(/\/+$/, "") || "/";
-  if (pathOnly.startsWith("/results/") && pathOnly !== "/results/demo") {
-    return "/results/:id";
-  }
-  return SAFE_PAGE_RE.test(pathOnly) ? pathOnly : "/";
+  const pathOnly = (raw.split("?")[0].split("#")[0].replace(/\/+$/, "") || "/").toLowerCase();
+  if (KNOWN_STATIC_PAGES.has(pathOnly)) return pathOnly;
+  if (STATE_PAGE_RE.test(pathOnly)) return pathOnly;
+  if (pathOnly.startsWith("/results/")) return "/results/:id";
+  return "/not-found";
 }
 
 export function getConsentStatus(): ConsentStatus {
