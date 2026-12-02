@@ -39,12 +39,15 @@ export default function StatesPage() {
   const coverageSummary = getCoverageSummary();
   const coverageLead = formatConfirmedCoverageLine(lang, coverageSummary);
 
-  usePageMeta(
-    lang === "es"
-      ? "Reglas por estado y ayuda gratis · Check the Lease"
-      : "State rules and free legal help · Check the Lease",
-    coverageLead,
-  );
+  usePageMeta(t("meta_states_title"), coverageLead, {
+    path: "/states",
+    lang,
+    pageType: "states",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("states_title"), path: "/states" },
+    ],
+  });
 
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState<"All" | StateRegion>("All");

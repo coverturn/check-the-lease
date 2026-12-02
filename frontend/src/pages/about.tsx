@@ -1,6 +1,7 @@
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Card, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 
 const PRINCIPLES = [
@@ -32,14 +33,19 @@ const PRINCIPLES = [
 
 export default function About() {
   const { lang } = useLanguage();
+  const t = useT(lang);
   const isEs = lang === "es";
 
-  usePageMeta(
-    isEs ? "Acerca de · Check the Lease" : "About · Check the Lease",
-    isEs
-      ? "Por qué hicimos Check the Lease. Una revisión de contratos gratis para inquilinos en Estados Unidos."
-      : "Why Check the Lease was made. A free lease check for US renters.",
-  );
+  usePageMeta(t("meta_about_title"), t("meta_about_desc"), {
+    path: "/about",
+    lang,
+    pageType: "home",
+    includeOrganization: true,
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("footer_about"), path: "/about" },
+    ],
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">

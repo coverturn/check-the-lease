@@ -64,14 +64,15 @@ export default function CheckPage() {
   const { lang } = useLanguage();
   const t = useT(lang);
 
-  usePageMeta(
-    lang === "es"
-      ? "Revisar mi contrato · Check the Lease"
-      : "Check my lease · Check the Lease",
-    lang === "es"
-      ? "Elige tu estado, sube tu contrato y revisa las partes riesgosas."
-      : "Pick your state, upload your lease, and see what looks risky.",
-  );
+  usePageMeta(t("meta_check_title"), t("meta_check_desc"), {
+    path: "/check",
+    lang,
+    pageType: "check",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("nav_check_lease"), path: "/check" },
+    ],
+  });
 
   const initialStateInfo = useMemo(() => readInitialStateInfo(), []);
   const initialState = initialStateInfo.code;

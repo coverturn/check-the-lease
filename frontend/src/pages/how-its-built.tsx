@@ -1,6 +1,7 @@
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Card, ColorBlock, Footer, Nav, Notice } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
 import { getCoverageSummary } from "@/lib/coverage";
 import { usePageMeta } from "@/lib/page-meta";
 
@@ -82,14 +83,18 @@ const REAL_FILES = [
 
 export default function HowItsBuilt() {
   const { lang } = useLanguage();
+  const t = useT(lang);
   const pipelineSteps = getPipelineSteps();
 
-  usePageMeta(
-    lang === "es"
-      ? "Para desarrolladores · Cómo está hecho Check the Lease"
-      : "For developers · How Check the Lease is built",
-    "Architecture, eight-step pipeline diagram, current evaluation numbers, tracing, Google Cloud setup, and source links.",
-  );
+  usePageMeta(t("meta_how_its_built_title"), t("meta_how_its_built_desc"), {
+    path: "/how-its-built",
+    lang,
+    pageType: "home",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("footer_how_its_built"), path: "/how-its-built" },
+    ],
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">

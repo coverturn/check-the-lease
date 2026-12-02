@@ -595,10 +595,50 @@ export const T = {
     en: "Hi. I have a few questions about the lease:",
     es: "Hola. Tengo unas preguntas sobre el contrato:",
   },
+  results_msg_intro_checked: {
+    en: "Hi. I have a few questions about this {place} lease (rules last checked {date}):",
+    es: "Hola. Tengo unas preguntas sobre este contrato de {place} (reglas revisadas el {date}):",
+  },
+  results_msg_intro_unchecked: {
+    en: "Hi. I have a few questions about this {place} lease (rules not confirmed yet):",
+    es: "Hola. Tengo unas preguntas sobre este contrato de {place} (reglas sin confirmar todavía):",
+  },
+  results_print_checked_meta: {
+    en: "{place} · Last checked {date}",
+    es: "{place} · Última revisión: {date}",
+  },
+  results_print_unchecked_meta: {
+    en: "{place} · Rules not confirmed yet",
+    es: "{place} · Reglas sin confirmar",
+  },
+  results_loading_title: {
+    en: "Loading your report.",
+    es: "Cargando tu reporte.",
+  },
+  results_slow_body: {
+    en: "The connection is slow. Keep waiting or try again.",
+    es: "La conexión está lenta. Sigue esperando o prueba otra vez.",
+  },
   results_msg_thanks: { en: "Thank you.", es: "Gracias." },
   flag_get_help_link: { en: "Find free legal help", es: "Buscar ayuda legal gratis" },
   state_retry: { en: "Try again", es: "Intentar de nuevo" },
   action_dismiss: { en: "Dismiss", es: "Cerrar" },
+  error_boundary_body: {
+    en: "This page hit a snag. Try again or go back home.",
+    es: "Esta página tuvo un fallo. Prueba otra vez o vuelve al inicio.",
+  },
+  not_found_title: {
+    en: "Page not found.",
+    es: "Página no encontrada.",
+  },
+  not_found_body: {
+    en: "Go back home or start a lease check.",
+    es: "Vuelve al inicio o revisa un contrato.",
+  },
+  not_found_back_home: {
+    en: "Back home",
+    es: "Ir al inicio",
+  },
   state_not_found_title: {
     en: "We could not find that place.",
     es: "No encontramos ese lugar.",
@@ -606,6 +646,108 @@ export const T = {
   state_not_found_body: {
     en: "Pick one from the list.",
     es: "Elige uno de la lista.",
+  },
+
+  /* ── Page Meta Titles & Descriptions ── */
+  meta_home_title: {
+    en: "Check the Lease · Check your lease before you sign",
+    es: "Check the Lease · Revisa tu contrato antes de firmar",
+  },
+  meta_home_desc: {
+    en: "We read your lease and show you what looks risky using your state's rules. Free, no account, not stored.",
+    es: "Leemos tu contrato y te mostramos qué puede ser riesgoso con las reglas de tu estado. Gratis y sin cuenta.",
+  },
+  meta_check_title: {
+    en: "Check my lease · Check the Lease",
+    es: "Revisar mi contrato · Check the Lease",
+  },
+  meta_check_desc: {
+    en: "Pick your state, upload your lease, and see what looks risky.",
+    es: "Elige tu estado, sube tu contrato y revisa las partes riesgosas.",
+  },
+  meta_states_title: {
+    en: "State rules and free legal help · Check the Lease",
+    es: "Reglas por estado y ayuda gratis · Check the Lease",
+  },
+  meta_state_title: {
+    en: "{place} renter rules · Check the Lease",
+    es: "Reglas de renta en {place} · Check the Lease",
+  },
+  meta_state_desc: {
+    en: "Renter rules and free legal help in {place}.",
+    es: "Reglas para inquilinos y ayuda legal gratis en {place}.",
+  },
+  meta_state_not_found_title: {
+    en: "Place not found · Check the Lease",
+    es: "Lugar no encontrado · Check the Lease",
+  },
+  meta_results_title: {
+    en: "Your {place} lease report · Check the Lease",
+    es: "Tu reporte de contrato de {place} · Check the Lease",
+  },
+  meta_results_generic_title: {
+    en: "Your lease report · Check the Lease",
+    es: "Tu reporte de contrato · Check the Lease",
+  },
+  meta_results_desc: {
+    en: "See what looks risky in your lease, what is missing, and questions to ask.",
+    es: "Ve las partes riesgosas de tu contrato, lo que falta y preguntas para hacer.",
+  },
+  meta_how_it_works_title: {
+    en: "How it works · Check the Lease",
+    es: "Cómo funciona · Check the Lease",
+  },
+  meta_how_it_works_desc: {
+    en: "How Check the Lease reads your lease and shows what looks risky.",
+    es: "Cómo Check the Lease lee tu contrato y muestra qué se ve riesgoso.",
+  },
+  meta_how_its_built_title: {
+    en: "For developers · How Check the Lease is built",
+    es: "Para desarrolladores · Cómo está hecho Check the Lease",
+  },
+  meta_how_its_built_desc: {
+    en: "How Check the Lease is built, checked, and tested.",
+    es: "Cómo está hecho, revisado y probado Check the Lease.",
+  },
+  meta_about_title: {
+    en: "About · Check the Lease",
+    es: "Acerca de · Check the Lease",
+  },
+  meta_about_desc: {
+    en: "Why Check the Lease was made. A free lease check for US renters.",
+    es: "Por qué hicimos Check the Lease. Una revisión de contratos gratis para inquilinos en Estados Unidos.",
+  },
+  meta_build_log_title: {
+    en: "Build log · Check the Lease",
+    es: "Registro · Check the Lease",
+  },
+  meta_build_log_desc: {
+    en: "Dated notes on how Check the Lease 2.0 was built, what broke, and what we fixed.",
+    es: "Notas con fecha sobre cómo hicimos Check the Lease 2.0, qué falló y cómo lo arreglamos.",
+  },
+  meta_privacy_title: {
+    en: "Privacy Policy · Check the Lease",
+    es: "Política de privacidad · Check the Lease",
+  },
+  meta_privacy_desc: {
+    en: "How Check the Lease handles uploaded files and privacy.",
+    es: "Cómo Check the Lease maneja los archivos subidos y la privacidad.",
+  },
+  meta_terms_title: {
+    en: "Terms of Use · Check the Lease",
+    es: "Términos de uso · Check the Lease",
+  },
+  meta_terms_desc: {
+    en: "Terms of use for Check the Lease. Information, not legal advice.",
+    es: "Términos de uso de Check the Lease. Información, no asesoría legal.",
+  },
+  meta_not_found_title: {
+    en: "Page not found · Check the Lease",
+    es: "Página no encontrada · Check the Lease",
+  },
+  meta_not_found_desc: {
+    en: "We could not find that page on Check the Lease.",
+    es: "No pudimos encontrar esa página en Check the Lease.",
   },
 } as const;
 

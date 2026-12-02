@@ -7,6 +7,7 @@ import { Card } from "./Card";
 export interface EmptyStateProps {
   title: string;
   body: string;
+  headingLevel?: 1 | 2;
   actionLabel?: string;
   actionHref?: string;
   onAction?: () => void;
@@ -17,15 +18,17 @@ export interface EmptyStateProps {
 export function EmptyState({
   title,
   body,
+  headingLevel = 2,
   actionLabel,
   actionHref,
   onAction,
   secondaryLabel,
   secondaryHref,
 }: EmptyStateProps) {
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
     <Card padding="lg" className="mx-auto max-w-[var(--reading-width)] text-center">
-      <h2 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{title}</h2>
+      <Heading className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{title}</Heading>
       <p className="ctl-body mx-auto mb-6 max-w-md text-[var(--ink-2)]">{body}</p>
       {(actionLabel || secondaryLabel) && (
         <div className="flex flex-wrap items-center justify-center gap-3">

@@ -1,6 +1,7 @@
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 
 const PRIVACY_SECTIONS = [
@@ -48,16 +49,18 @@ const PRIVACY_SECTIONS = [
 
 export default function Privacy() {
   const { lang } = useLanguage();
+  const t = useT(lang);
   const isEs = lang === "es";
 
-  usePageMeta(
-    isEs
-      ? "Política de privacidad (Borrador v2) · Check the Lease"
-      : "Privacy Policy (Version 2 Draft) · Check the Lease",
-    isEs
-      ? "Qué hace Check the Lease con tu contrato. No guardamos tu archivo."
-      : "What Check the Lease does with your lease. We do not keep your file.",
-  );
+  usePageMeta(t("meta_privacy_title"), t("meta_privacy_desc"), {
+    path: "/privacy",
+    lang,
+    pageType: "home",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("footer_privacy"), path: "/privacy" },
+    ],
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">

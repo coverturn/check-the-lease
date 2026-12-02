@@ -224,15 +224,18 @@ export default function Results() {
 
   usePageMeta(
     result
-      ? lang === "es"
-        ? `Tu reporte de contrato de ${stateName} · Check the Lease`
-        : `Your ${stateName} lease report · Check the Lease`
-      : lang === "es"
-        ? "Tu reporte de contrato · Check the Lease"
-        : "Your lease report · Check the Lease",
-    lang === "es"
-      ? "Ve las partes riesgosas de tu contrato, lo que falta y preguntas para hacer."
-      : "See what looks risky in your lease, what is missing, and questions to ask.",
+      ? t("meta_results_title").replace("{place}", stateName)
+      : t("meta_results_generic_title"),
+    t("meta_results_desc"),
+    {
+      path: isDemo ? "/results/demo" : `/results/${routeId}`,
+      lang,
+      pageType: "report",
+      breadcrumbs: [
+        { name: "Check the Lease", path: "/" },
+        { name: t("results_eyebrow"), path: isDemo ? "/results/demo" : `/results/${routeId}` },
+      ],
+    },
   );
 
   const sortedIssues = useMemo(() => {

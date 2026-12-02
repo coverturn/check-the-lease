@@ -170,19 +170,26 @@ export default function StateDetailPage() {
 
   usePageMeta(
     state
-      ? lang === "es"
-        ? `Reglas de renta en ${displayName} · Check the Lease`
-        : `${displayName} renter rules · Check the Lease`
-      : lang === "es"
-        ? "Estado no encontrado · Check the Lease"
-        : "State not found · Check the Lease",
+      ? t("meta_state_title").replace("{place}", displayName)
+      : t("meta_state_not_found_title"),
     state
-      ? lang === "es"
-        ? `Reglas para inquilinos y ayuda legal gratis en ${displayName}.`
-        : `Renter rules and free legal help in ${displayName}.`
-      : lang === "es"
-        ? "Reglas para inquilinos y ayuda legal gratis en cada estado."
-        : "Renter rules and free legal help for every US state.",
+      ? t("meta_state_desc").replace("{place}", displayName)
+      : t("states_lead"),
+    {
+      path: state ? `/states/${state.code.toLowerCase()}` : "/states",
+      lang,
+      pageType: "states",
+      breadcrumbs: state
+        ? [
+            { name: "Check the Lease", path: "/" },
+            { name: t("states_title"), path: "/states" },
+            { name: displayName, path: `/states/${state.code.toLowerCase()}` },
+          ]
+        : [
+            { name: "Check the Lease", path: "/" },
+            { name: t("states_title"), path: "/states" },
+          ],
+    },
   );
 
   useEffect(() => {
@@ -199,6 +206,7 @@ export default function StateDetailPage() {
         <Nav />
         <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
           <EmptyState
+            headingLevel={1}
             title={t("state_not_found_title")}
             body={t("state_not_found_body")}
             actionLabel={t("state_back_all")}

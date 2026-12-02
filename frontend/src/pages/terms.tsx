@@ -1,6 +1,7 @@
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 
 const TERMS_SECTIONS = [
@@ -40,16 +41,18 @@ const TERMS_SECTIONS = [
 
 export default function Terms() {
   const { lang } = useLanguage();
+  const t = useT(lang);
   const isEs = lang === "es";
 
-  usePageMeta(
-    isEs
-      ? "Términos de uso (Borrador v2) · Check the Lease"
-      : "Terms of Use (Version 2 Draft) · Check the Lease",
-    isEs
-      ? "Borrador de los términos de uso v2 de Check the Lease: solo información, no asesoría legal."
-      : "Version 2 draft terms of use for Check the Lease: plain-word ground rules, information not legal advice.",
-  );
+  usePageMeta(t("meta_terms_title"), t("meta_terms_desc"), {
+    path: "/terms",
+    lang,
+    pageType: "home",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("footer_terms"), path: "/terms" },
+    ],
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">

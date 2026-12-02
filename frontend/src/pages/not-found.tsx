@@ -8,12 +8,10 @@ export default function NotFound() {
   const { lang } = useLanguage();
   const t = useT(lang);
 
-  usePageMeta(
-    lang === "es" ? "Página no encontrada · Check the Lease" : "Page not found · Check the Lease",
-    lang === "es"
-      ? "No pudimos encontrar esa página en Check the Lease."
-      : "We could not find that page on Check the Lease.",
-  );
+  usePageMeta(t("meta_not_found_title"), t("meta_not_found_desc"), {
+    lang,
+    pageType: "home",
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
@@ -21,13 +19,10 @@ export default function NotFound() {
       <Nav />
       <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
         <EmptyState
-          title={lang === "es" ? "Página no encontrada." : "Page not found."}
-          body={
-            lang === "es"
-              ? "Vuelve al inicio o revisa un contrato."
-              : "Go back home or start a lease check."
-          }
-          actionLabel={lang === "es" ? "Ir al inicio" : "Back home"}
+          headingLevel={1}
+          title={t("not_found_title")}
+          body={t("not_found_body")}
+          actionLabel={t("not_found_back_home")}
           actionHref="/"
           secondaryLabel={t("nav_state_guides")}
           secondaryHref="/states"

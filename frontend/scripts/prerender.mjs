@@ -21,8 +21,19 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function injectMetaAndContent(template, { title, description, canonicalUrl, bodyHtml }) {
+const OG_IMAGES = {
+  home: `${SITE_ORIGIN}/og/home.png`,
+  check: `${SITE_ORIGIN}/og/check.png`,
+  states: `${SITE_ORIGIN}/og/states.png`,
+  report: `${SITE_ORIGIN}/og/report.png`,
+};
+
+function injectMetaAndContent(
+  template,
+  { title, description, canonicalUrl, ogImage = OG_IMAGES.home, jsonLd = null, bodyHtml },
+) {
   let html = template;
+  const esUrl = `${canonicalUrl}?lang=es`;
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
   html = html.replace(
     /<meta name="description" content="[^"]*"\s*\/?>/,
@@ -41,9 +52,41 @@ function injectMetaAndContent(template, { title, description, canonicalUrl, body
     `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
   );
   html = html.replace(
-    "</head>",
-    `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />\n  </head>`,
+    /<meta property="og:image" content="[^"]*"\s*\/?>/,
+    `<meta property="og:image" content="${escapeHtml(ogImage)}" />`,
   );
+  html = html.replace(
+    /<meta property="og:image:alt" content="[^"]*"\s*\/?>/,
+    `<meta property="og:image:alt" content="${escapeHtml(title)}" />`,
+  );
+  html = html.replace(
+    /<meta name="twitter:title" content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+  );
+  html = html.replace(
+    /<meta name="twitter:description" content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+  );
+  html = html.replace(
+    /<meta name="twitter:image" content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`,
+  );
+  html = html.replace(
+    /<meta name="twitter:image:alt" content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:image:alt" content="${escapeHtml(title)}" />`,
+  );
+  const headAdditions = [
+    `    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
+    `    <link rel="alternate" hreflang="en" href="${escapeHtml(canonicalUrl)}" />`,
+    `    <link rel="alternate" hreflang="es" href="${escapeHtml(esUrl)}" />`,
+    `    <link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalUrl)}" />`,
+    jsonLd
+      ? `    <script type="application/ld+json" data-ctl-jsonld="true">${JSON.stringify(jsonLd)}</script>`
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  html = html.replace("</head>", `${headAdditions}\n  </head>`);
   html = html.replace('<div id="root"></div>', `<div id="root">${bodyHtml}</div>`);
   return html;
 }
@@ -238,6 +281,15 @@ const statesIndexHtml = injectMetaAndContent(template, {
   title: "State rules and free legal help · Check the Lease",
   description: coverageLeadEn,
   canonicalUrl: `${SITE_ORIGIN}/states`,
+  ogImage: OG_IMAGES.states,
+  jsonLd: {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_ORIGIN}/` },
+      { "@type": "ListItem", position: 2, name: "State rules", item: `${SITE_ORIGIN}/states` },
+    ],
+  },
   bodyHtml: `
     <main>
       <h1>State rules</h1>
@@ -340,6 +392,16 @@ for (const state of states) {
     title: `${state.name} renter rules · Check the Lease`,
     description: `Renter rules and free legal help in ${state.name}.`,
     canonicalUrl: `${SITE_ORIGIN}/states/${state.slug}`,
+    ogImage: OG_IMAGES.states,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: "State rules", item: `${SITE_ORIGIN}/states` },
+        { "@type": "ListItem", position: 3, name: state.name, item: `${SITE_ORIGIN}/states/${state.slug}` },
+      ],
+    },
     bodyHtml,
   });
 
@@ -352,6 +414,8 @@ const appShellRoutes = [
     route: "/check",
     title: "Check my lease · Check the Lease",
     description: "Pick your state, upload your lease, and see what looks risky.",
+    ogImage: OG_IMAGES.check,
+    crumbName: "Check my lease",
     bodyHtml: `
     <div style="min-height:100vh;background:#FBF8F1;color:#171717;font-family:system-ui,-apple-system,sans-serif;">
       <header style="border-bottom:2px solid #171717;padding:14px 20px;background:#FBF8F1;">
@@ -369,37 +433,51 @@ const appShellRoutes = [
   {
     route: "/results/demo",
     title: "Your California lease report · Check the Lease",
-    description: "See what looks risky in a sample California lease, what is missing, and questions to ask.",
+    description: "See what looks risky in your lease, what is missing, and questions to ask.",
+    ogImage: OG_IMAGES.report,
+    crumbName: "Sample report",
   },
   {
     route: "/how-it-works",
     title: "How it works · Check the Lease",
-    description: "See the 8 simple steps Check the Lease uses to read your lease and show what looks risky.",
+    description: "How Check the Lease reads your lease and shows what looks risky.",
+    ogImage: OG_IMAGES.home,
+    crumbName: "How it works",
   },
   {
     route: "/how-its-built",
-    title: "How it's built · Check the Lease architecture",
-    description: "What is built and verified in the Check the Lease codebase today: architecture, grounding, privacy, and evals.",
+    title: "For developers · How Check the Lease is built",
+    description: "How Check the Lease is built, checked, and tested.",
+    ogImage: OG_IMAGES.home,
+    crumbName: "How it's built",
   },
   {
     route: "/about",
     title: "About · Check the Lease",
     description: "Why Check the Lease was made. A free lease check for US renters.",
+    ogImage: OG_IMAGES.home,
+    crumbName: "About",
   },
   {
     route: "/build-log",
     title: "Build log · Check the Lease",
-    description: "What was built, what broke, and what we fixed while making Check the Lease 2.0.",
+    description: "Dated notes on how Check the Lease 2.0 was built, what broke, and what we fixed.",
+    ogImage: OG_IMAGES.home,
+    crumbName: "Build log",
   },
   {
     route: "/privacy",
-    title: "Privacy Policy (Version 2 Draft) · Check the Lease",
-    description: "Version 2 draft privacy policy for Check the Lease (for owner review).",
+    title: "Privacy Policy · Check the Lease",
+    description: "How Check the Lease handles uploaded files and privacy.",
+    ogImage: OG_IMAGES.home,
+    crumbName: "Privacy",
   },
   {
     route: "/terms",
-    title: "Terms of Use (Version 2 Draft) · Check the Lease",
-    description: "Version 2 draft terms of use for Check the Lease (for owner review).",
+    title: "Terms of Use · Check the Lease",
+    description: "Terms of use for Check the Lease. Information, not legal advice.",
+    ogImage: OG_IMAGES.home,
+    crumbName: "Terms",
   },
 ];
 
@@ -410,23 +488,53 @@ for (const item of appShellRoutes) {
     title: item.title,
     description: item.description,
     canonicalUrl: `${SITE_ORIGIN}${item.route}`,
+    ogImage: item.ogImage,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_ORIGIN}/` },
+        { "@type": "ListItem", position: 2, name: item.crumbName, item: `${SITE_ORIGIN}${item.route}` },
+      ],
+    },
     bodyHtml: item.bodyHtml ?? "",
   });
   fs.writeFileSync(path.join(dir, "index.html"), html, "utf8");
 }
 
-// 2c. Add canonical link to root index.html without duplicating it on subpages
+// 2c. Add canonical, hreflang pairs, and WebSite + Organization JSON-LD to root index.html
 if (!template.includes('rel="canonical"')) {
-  const rootHtml = template.replace(
-    "</head>",
-    `    <link rel="canonical" href="${SITE_ORIGIN}/" />\n  </head>`,
-  );
+  const rootJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Check the Lease",
+      url: `${SITE_ORIGIN}/`,
+      inLanguage: ["en", "es"],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Check the Lease",
+      url: `${SITE_ORIGIN}/`,
+      logo: `${SITE_ORIGIN}/favicon.svg`,
+    },
+  ];
+  const rootHead = [
+    `    <link rel="canonical" href="${SITE_ORIGIN}/" />`,
+    `    <link rel="alternate" hreflang="en" href="${SITE_ORIGIN}/" />`,
+    `    <link rel="alternate" hreflang="es" href="${SITE_ORIGIN}/?lang=es" />`,
+    `    <link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}/" />`,
+    `    <script type="application/ld+json" data-ctl-jsonld="true">${JSON.stringify(rootJsonLd)}</script>`,
+  ].join("\n");
+  const rootHtml = template.replace("</head>", `${rootHead}\n  </head>`);
   fs.writeFileSync(indexPath, rootHtml, "utf8");
 }
 
-// 3. Generate sitemap.xml
+// 3. Generate sitemap.xml with en/es hreflang alternates
 const staticUrls = [
   "/",
+  "/check",
   "/states",
   "/how-its-built",
   "/how-it-works",
@@ -438,8 +546,19 @@ const staticUrls = [
 ];
 
 const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${staticUrls.map((u) => `  <url><loc>${SITE_ORIGIN}${u}</loc></url>`).join("\n")}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${staticUrls
+  .map((u) => {
+    const enUrl = u === "/" ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${u}`;
+    const esUrl = `${enUrl}?lang=es`;
+    return `  <url>
+    <loc>${escapeHtml(enUrl)}</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="${escapeHtml(enUrl)}" />
+    <xhtml:link rel="alternate" hreflang="es" href="${escapeHtml(esUrl)}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(enUrl)}" />
+  </url>`;
+  })
+  .join("\n")}
 </urlset>
 `;
 fs.writeFileSync(path.join(distDir, "sitemap.xml"), sitemapXml, "utf8");

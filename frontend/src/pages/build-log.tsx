@@ -1,6 +1,7 @@
 import { SkipLink } from "@/components/SkipLink";
 import { Button, Card, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 
 const CASE_STUDY_ROWS = [
@@ -106,14 +107,18 @@ const DATED_ENTRIES = [
 
 export default function BuildLog() {
   const { lang } = useLanguage();
+  const t = useT(lang);
   const isEs = lang === "es";
 
-  usePageMeta(
-    isEs ? "Registro · Check the Lease" : "Build log · Check the Lease",
-    isEs
-      ? "Notas con fecha sobre cómo hicimos Check the Lease 2.0, qué falló y cómo lo arreglamos."
-      : "Dated notes on how Check the Lease 2.0 was built, what broke, and what we fixed.",
-  );
+  usePageMeta(t("meta_build_log_title"), t("meta_build_log_desc"), {
+    path: "/build-log",
+    lang,
+    pageType: "home",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("footer_build_log"), path: "/build-log" },
+    ],
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">

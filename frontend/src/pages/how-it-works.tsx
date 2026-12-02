@@ -7,6 +7,7 @@ import {
 } from "@/components/icons/Icon";
 import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 
 const STEPS = [
@@ -62,14 +63,18 @@ const STEPS = [
 
 export default function HowItWorks() {
   const { lang } = useLanguage();
+  const t = useT(lang);
   const isEs = lang === "es";
 
-  usePageMeta(
-    isEs ? "Cómo funciona · Check the Lease" : "How it works · Check the Lease",
-    isEs
-      ? "Cómo Check the Lease lee tu contrato y muestra qué se ve riesgoso."
-      : "How Check the Lease reads your lease and shows what looks risky.",
-  );
+  usePageMeta(t("meta_how_it_works_title"), t("meta_how_it_works_desc"), {
+    path: "/how-it-works",
+    lang,
+    pageType: "home",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("footer_how_it_works"), path: "/how-it-works" },
+    ],
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">

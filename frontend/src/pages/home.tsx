@@ -29,14 +29,13 @@ export default function Home() {
   const heroVariant = readHeroVariant();
   const isNavyHero = heroVariant === "navy";
 
-  usePageMeta(
-    lang === "es"
-      ? "Check the Lease · Revisa tu contrato antes de firmar"
-      : "Check the Lease · Check your lease before you sign",
-    lang === "es"
-      ? "Leemos tu contrato y te mostramos qué puede ser riesgoso con las reglas de tu estado. Gratis y sin cuenta."
-      : "We read your lease and show you what looks risky using your state's rules. Free, no account, not stored.",
-  );
+  usePageMeta(t("meta_home_title"), t("meta_home_desc"), {
+    path: "/",
+    lang,
+    pageType: "home",
+    includeWebSite: true,
+    includeOrganization: true,
+  });
 
   useEffect(() => {
     track("landed", { page: "/", language: lang });
