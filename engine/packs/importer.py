@@ -319,6 +319,12 @@ def _validate_rule_item(
             canonical_refs.append(canonical_ref)
         validated_quotes.append(RuleQuote(file=md_path.name, quote=q_text))
 
+    if not validated_quotes:
+        raise RuleImportError(
+            f"Rule '{rule_id}' has no supporting quotes; an active rule cannot be confirmed "
+            "without at least one exact quote from a statute file"
+        )
+
     if "clause_types" in item and item["clause_types"] is not None:
         clause_types = [str(ct).strip() for ct in item["clause_types"]]
     elif existing is not None:

@@ -642,3 +642,29 @@ def test_day11_check_uses_statute_sha256_and_downgrades_affected_rules_to_not_co
         original_quote="Deposit returned in 60 days.",
     )
     assert retriever.retrieve(deposit_clause, "TX") == []
+
+
+def test_importer_refuses_active_rule_with_no_statute_and_no_quote(tmp_path: Path) -> None:
+    """An active rule with no exact statute quote must never be imported as confirmed."""
+    pack_dir, _, _ = _make_fake_tx_pack(tmp_path)
+    before_yaml = (pack_dir / "rules" / "TX.yaml").read_text(encoding="utf-8")
+    unsupported = _write_rewrite_file(
+        tmp_path / "rewrite" / "no-law.yaml",
+        [
+            {
+                "id": "us-lease.TX.001",
+                "text": "Landlord may keep the whole deposit for any reason.",
+                "citation": "Tex. Prop. Code § 92.103",
+            }
+        ],
+    )
+    with pytest.raises(RuleImportError, match="no supporting quotes"):
+        import_rules_for_place(
+            unsupported,
+            place="TX",
+            approved_by="Reviewer",
+            approved_on="2026-12-03",
+            pack_path=pack_dir,
+            database_url="",
+        )
+    assert (pack_dir / "rules" / "TX.yaml").read_text(encoding="utf-8") == before_yaml
