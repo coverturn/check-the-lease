@@ -50,7 +50,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: true,
           rule_ids: ["us-lease.CA.006"],
-          verification_status: "corrected" as const,
+          verification_status: "unverified" as const,
           title: isEs
             ? "Tu contrato pide $9,600 de depósito. La regla de California pone un límite de un mes de renta."
             : "Your lease asks for a $9,600 deposit. California rules set the limit at one month's rent.",
@@ -73,7 +73,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: true,
           rule_ids: ["us-lease.CA.010"],
-          verification_status: "verified" as const,
+          verification_status: "unverified" as const,
           title: isEs
             ? "Tu contrato dice que el dueño puede cambiar las cerraduras si te atrasas. La regla de California pide ir a la corte primero."
             : "Your lease says the landlord can change the locks if rent is late. California rules require a court order first.",
@@ -97,7 +97,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           confidence: "high" as const,
           escalated: false,
           rule_ids: ["us-lease.CA.002"],
-          verification_status: "verified" as const,
+          verification_status: "unverified" as const,
           title: isEs
             ? "Tu contrato dice que renuncias al aviso de entrada. La regla de California pide 24 horas de aviso."
             : "Your lease says you give up entry notice. California rules call for 24 hours of written notice.",

@@ -110,9 +110,6 @@ const ruleCorrections = JSON.parse(
 const plainRules = JSON.parse(
   fs.readFileSync(path.join(frontendDir, "src", "data", "plain-rules.json"), "utf8"),
 );
-const stateVerification = JSON.parse(
-  fs.readFileSync(path.join(frontendDir, "src", "data", "state-verification.json"), "utf8"),
-);
 const coverageCandidates = [
   process.env.COVERAGE_JSON_PATH ? path.resolve(process.env.COVERAGE_JSON_PATH) : null,
   path.join(frontendDir, "data", "audited", "coverage.json"),
@@ -215,24 +212,22 @@ const states = Object.entries(statePreviews.states)
       const confirmedDates = allRights.filter((r) => r.checked && r.lastChecked).map((r) => r.lastChecked).sort();
       dateEn = confirmedDates[confirmedDates.length - 1] ?? (!Array.isArray(audited) ? audited.last_checked : null);
     } else {
-      const verification = stateVerification[code];
-      const checkedIds = new Set(verification?.checked_rules ?? []);
+      // Legacy fallback: never mark any rule as confirmed until an audited export exists.
       allRights = (entry.rights ?? [])
         .map((r, idx) => {
           const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
           const plainEntry = plainRules[id];
-          const checked = checkedIds.has(id);
           return {
             id,
             text: r.text,
             plain: plainEntry && plainEntry.en ? plainEntry.en : null,
             citation: citationOverrides[id] ?? r.citation,
-            status: checked ? "confirmed" : "not_confirmed",
-            checked,
+            status: "not_confirmed",
+            checked: false,
           };
         })
         .filter((r) => !omittedRuleIds.has(r.id));
-      dateEn = verification && allRights.some((r) => r.checked) ? verification.date.en : null;
+      dateEn = null;
     }
 
     const rights = showUnconfirmed
@@ -244,9 +239,9 @@ const states = Object.entries(statePreviews.states)
       retired: allRights.filter((r) => r.status === "retired").length,
       last_checked: null,
     };
-    const confirmedCount = placeCov.confirmed;
+    const confirmedCount = audited ? placeCov.confirmed : 0;
     const nonRetiredCount = allRights.filter((r) => r.status !== "retired").length;
-    const placeLastChecked = formatDateEn(placeCov.last_checked ?? dateEn);
+    const placeLastChecked = audited ? formatDateEn(placeCov.last_checked ?? dateEn) : null;
 
     return {
       code,
@@ -258,7 +253,7 @@ const states = Object.entries(statePreviews.states)
       programs: entry.programs ?? [],
       legalAid: resourcesHub.states[code]?.legal_aid ?? [],
       lawCheck:
-        confirmedCount > 0 && placeLastChecked
+        audited && confirmedCount > 0 && placeLastChecked
           ? {
               date: { en: placeLastChecked },
               checkedCount: confirmedCount,

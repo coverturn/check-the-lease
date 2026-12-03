@@ -50,15 +50,13 @@ function StateRuleCard({
       (rule.quotes && rule.quotes.length > 0) ||
       rule.sourceUrl,
   );
-  const rawCheckedDate = rule.fromAuditedFile
-    ? rule.lastChecked ?? fallbackLastChecked
-    : fallbackLastChecked ?? rule.lastChecked;
-  const formattedRuleDate =
-    rule.status === "confirmed" ? formatRuleDate(rawCheckedDate, lang) : null;
+  const isConfirmed = Boolean(rule.fromAuditedFile && rule.status === "confirmed");
+  const rawCheckedDate = isConfirmed ? rule.lastChecked ?? fallbackLastChecked : null;
+  const formattedRuleDate = isConfirmed ? formatRuleDate(rawCheckedDate, lang) : null;
   const rawReviewDate = getRuleReviewDate(rule);
   const formattedReviewDate = formatRuleDate(rawReviewDate, lang);
-  const isProvisional = rule.status === "confirmed" && rule.approvalStage === "provisional";
-  const isFinalConfirmed = rule.status === "confirmed" && !isProvisional;
+  const isProvisional = isConfirmed && rule.approvalStage === "provisional";
+  const isFinalConfirmed = isConfirmed && !isProvisional;
 
   const statusBadge = isFinalConfirmed
     ? {
@@ -392,7 +390,7 @@ export default function StateDetailPage() {
                   </p>
                 </div>
               )
-            ) : state.lawCheck && !isZeroConfirmed ? (
+            ) : state.hasAuditedFile && state.lawCheck && !isZeroConfirmed ? (
               <div className="mb-6 flex flex-col items-start gap-1.5">
                 <p
                   data-testid="law-check-status"

@@ -2,7 +2,6 @@ import rawStatePreviews from "@state-data";
 import resourcesHub from "@/data/resources-hub.json";
 import ruleCorrections from "@/data/rule-corrections.json";
 import plainRulesData from "@/data/plain-rules.json";
-import stateVerificationData from "@/data/state-verification.json";
 import { getSpanishStateName, matchesStateQuery } from "@/lib/state-names";
 import {
   filterVisibleRules,
@@ -22,17 +21,12 @@ export type { RuleQuote, RuleStatus };
 
 export type StateRule = LoadedStateRule;
 
-/** Present only for states where at least one rule has been confirmed. */
+/** Present only for states where at least one rule has been confirmed from an audited export. */
 export interface StateLawCheck {
   date: { en: string; es: string };
   checkedCount: number;
   totalCount: number;
 }
-
-type RawStateVerification = {
-  date: { en: string; es: string };
-  checked_rules: string[];
-};
 
 export interface StateProgram {
   name: string;
@@ -105,7 +99,6 @@ const omittedRuleIds = new Set<string>(ruleCorrections.omit ?? []);
 const citationOverrides: Record<string, string> = ruleCorrections.citations ?? {};
 type RawPlainEntry = { en: string; es: string } | { unsimplified: true; reason: string };
 const plainRules = plainRulesData as Record<string, RawPlainEntry>;
-const stateVerification = stateVerificationData as Record<string, RawStateVerification>;
 
 /** Auto-discovered per-place audited rule files dropped into frontend/data/audited/<ST>.json (and legacy src/data/rules/) */
 const legacyRuleModules = import.meta.glob<AuditedStateRulesFile | AuditedRuleInput[]>(
@@ -157,7 +150,6 @@ function buildStateList(showUnconfirmed: boolean): StateGuideData[] {
       let allRights: StateRule[];
       let hasAuditedFile = false;
       let latestDateRaw: string | null = null;
-      let legacyDate: { en: string; es: string } | null = null;
 
       if (auditedPayload) {
         hasAuditedFile = true;
@@ -165,46 +157,43 @@ function buildStateList(showUnconfirmed: boolean): StateGuideData[] {
         allRights = normalized.rules;
         latestDateRaw = getLatestLastChecked(allRights, normalized.lastChecked);
       } else {
-        const verification = stateVerification[code];
-        const checkedIds = new Set<string>(verification?.checked_rules ?? []);
-        legacyDate = verification?.date ?? null;
+        // Legacy fallback: never mark any rule as confirmed until an audited export exists.
         allRights = (entry.rights ?? [])
           .map((rule, idx) => {
             const id = `us-lease.${code}.${String(idx + 1).padStart(3, "0")}`;
             const rawPlain = plainRules[id];
             const plain = rawPlain && "en" in rawPlain ? { en: rawPlain.en, es: rawPlain.es } : undefined;
-            const isChecked = checkedIds.has(id);
-            const status: RuleStatus = isChecked ? "confirmed" : "not_confirmed";
+            const status: RuleStatus = "not_confirmed";
             return {
               id,
               text: rule.text,
               full: rule.text,
               plain,
               citation: citationOverrides[id] ?? rule.citation,
-              lastChecked: isChecked ? verification?.date.en : undefined,
+              lastChecked: undefined,
               status,
-              approvalStage: isChecked ? ("final" as const) : undefined,
-              checked: isChecked,
+              approvalStage: undefined,
+              checked: false,
               fromAuditedFile: false,
             };
           })
           .filter((rule) => !omittedRuleIds.has(rule.id!));
-        latestDateRaw = allRights.some((r) => r.checked) ? verification?.date.en ?? null : null;
+        latestDateRaw = null;
       }
 
       const visibleRights = filterVisibleRules(allRights, showUnconfirmed);
-      const confirmedCount = allRights.filter((r) => r.status === "confirmed").length;
+      const confirmedCount = hasAuditedFile
+        ? allRights.filter((r) => r.status === "confirmed").length
+        : 0;
       const nonRetiredCount = allRights.filter((r) => r.status !== "retired").length;
 
       const dateObj: { en: string; es: string } | null =
-        legacyDate && !hasAuditedFile
-          ? legacyDate
-          : latestDateRaw
-            ? {
-                en: formatRuleDate(latestDateRaw, "en") ?? latestDateRaw,
-                es: formatRuleDate(latestDateRaw, "es") ?? latestDateRaw,
-              }
-            : null;
+        hasAuditedFile && latestDateRaw
+          ? {
+              en: formatRuleDate(latestDateRaw, "en") ?? latestDateRaw,
+              es: formatRuleDate(latestDateRaw, "es") ?? latestDateRaw,
+            }
+          : null;
 
       return {
         code,
@@ -218,7 +207,7 @@ function buildStateList(showUnconfirmed: boolean): StateGuideData[] {
         programs: entry.programs ?? [],
         legalAid: legalAidByCode[code]?.legal_aid ?? [],
         lawCheck:
-          confirmedCount > 0 && dateObj
+          hasAuditedFile && confirmedCount > 0 && dateObj
             ? {
                 date: dateObj,
                 checkedCount: confirmedCount,
