@@ -1,9 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { T, type TranslationKey } from "@/lib/translations";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { _setCoverageForTest } from "@/lib/coverage";
+import { _setAuditedRuleFilesForTest } from "@/lib/states";
 import HomePage from "@/pages/home";
 import CheckPage from "@/pages/check";
+import fakeCoverageFixture from "@/test/fixtures/audited/coverage.json";
+import fakeWyFixture from "@/test/fixtures/audited/WY.json";
 
 vi.mock("react-simple-maps", () => ({
   ComposableMap: ({ children }: { children: React.ReactNode }) => (
@@ -27,6 +31,10 @@ function keysWordCount(keys: TranslationKey[]): number {
 }
 
 describe("word budgets (Rule 2 from day-5c-restructure)", () => {
+  afterEach(() => {
+    _setCoverageForTest(null);
+    _setAuditedRuleFilesForTest(null);
+  });
   it("keeps Home Screen 1 at or under 25 words from string file and rendered DOM", () => {
     const screen1Keys: TranslationKey[] = [
       "home_h1_line1",
@@ -126,8 +134,11 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
       ]);
     expect(step3Words).toBeLessThanOrEqual(30);
 
-    // Also verify rendered DOM for Step 2 and Step 3 stays <= 30 words (excluding sr-only)
-    window.history.pushState({}, "", "/check?step=2&state=CA");
+    // Also verify rendered DOM for Step 2 and Step 3 stays <= 30 words (using an audited state fixture)
+    _setCoverageForTest(fakeCoverageFixture as never);
+    _setAuditedRuleFilesForTest({ WY: fakeWyFixture as never });
+
+    window.history.pushState({}, "", "/check?step=2&state=WY");
     const step2Render = render(
       <LanguageProvider>
         <CheckPage />
@@ -137,7 +148,7 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
     expect(countWords(step2Main?.textContent ?? "")).toBeLessThanOrEqual(30);
     step2Render.unmount();
 
-    window.history.pushState({}, "", "/check?step=3&state=CA");
+    window.history.pushState({}, "", "/check?step=3&state=WY");
     const step3Render = render(
       <LanguageProvider>
         <CheckPage />

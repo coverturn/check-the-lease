@@ -122,21 +122,21 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
 
   it("reads State guides headline and developer counts from coverage.json in English and Spanish", () => {
     const initial = getCoverageSummary();
-    expect(initial.placesWithConfirmed).toBe(1);
-    expect(initial.confirmedRules).toBe(7);
+    expect(initial.placesWithConfirmed).toBe(0);
+    expect(initial.confirmedRules).toBe(0);
 
-    // Default coverage in EN
+    // Default mock coverage in EN (zero confirmed until an audited export exists)
     window.history.pushState({}, "", "/states");
     let view = renderWithLang("en", <StatesPage />);
     expect(screen.getByTestId("states-coverage-lead")).toHaveTextContent(
-      "7 confirmed rules in 1 place. Free legal help for every state.",
+      "We are still checking rules. Free legal help is below.",
     );
     view.unmount();
 
-    // Default coverage in ES
+    // Default mock coverage in ES
     view = renderWithLang("es", <StatesPage />);
     expect(screen.getByTestId("states-coverage-lead")).toHaveTextContent(
-      "7 reglas confirmadas en 1 lugar. Ayuda legal gratis en cada estado.",
+      "Todavía estamos revisando las reglas. La ayuda legal gratis está abajo.",
     );
     view.unmount();
 
@@ -238,7 +238,26 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
     expect(listLegend).toHaveTextContent("Confirmed");
     expect(listLegend).toHaveTextContent("Being checked");
 
-    // Place cards show status in text + data attribute
+    // Default mock coverage: every place card starts as Being checked
+    const gridDefault = screen.getByTestId("states-grid");
+    const caCardDefault = gridDefault.querySelector('a[href="/states/ca"]') as HTMLElement;
+    const txCardDefault = gridDefault.querySelector('a[href="/states/tx"]') as HTMLElement;
+    expect(caCardDefault.getAttribute("data-coverage-status")).toBe("being_checked");
+    expect(caCardDefault).toHaveTextContent("Being checked");
+    expect(txCardDefault.getAttribute("data-coverage-status")).toBe("being_checked");
+    expect(txCardDefault).toHaveTextContent("Being checked");
+    view.unmount();
+
+    // When coverage.json reports confirmed places, place cards & legends show Confirmed + count
+    _setCoverageForTest({
+      places_with_confirmed: 1,
+      confirmed_rules: 7,
+      places: {
+        CA: { confirmed: 7, not_confirmed: 3, retired: 0, last_checked: "2026-12-01" },
+        TX: { confirmed: 0, not_confirmed: 10, retired: 0, last_checked: null },
+      },
+    });
+    view = renderWithLang("en", <StatesPage />);
     const grid = screen.getByTestId("states-grid");
     const caCard = grid.querySelector('a[href="/states/ca"]') as HTMLElement;
     const txCard = grid.querySelector('a[href="/states/tx"]') as HTMLElement;
@@ -279,25 +298,12 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
     mapView.unmount();
   });
 
-  it("shows Last checked <date> directly on each confirmed rule card in EN and ES", () => {
+  it("shows Last checked <date> directly on each confirmed rule card in EN and ES (audited only)", () => {
+    // Without an audited export, fallback CA shows zero Last checked dates
     _setShowUnconfirmedForTest(false);
     window.history.pushState({}, "", "/states/ca");
-
-    // Legacy CA confirmed rules (SHOW_UNCONFIRMED=false -> first 5 confirmed shown)
     let view = renderWithLang("en", <StateDetailPage />);
-    const datesEn = screen.getAllByTestId("rule-last-checked");
-    expect(datesEn).toHaveLength(5);
-    for (const el of datesEn) {
-      expect(el).toHaveTextContent("Last checked November 30, 2026");
-    }
-    view.unmount();
-
-    view = renderWithLang("es", <StateDetailPage />);
-    const datesEs = screen.getAllByTestId("rule-last-checked");
-    expect(datesEs).toHaveLength(5);
-    for (const el of datesEs) {
-      expect(el).toHaveTextContent("Última revisión: 30 de noviembre de 2026");
-    }
+    expect(screen.queryAllByTestId("rule-last-checked")).toHaveLength(0);
     view.unmount();
 
     // Audited fake sample data with distinct confirmed vs unconfirmed rules

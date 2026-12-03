@@ -86,17 +86,10 @@ describe("all 56 states and territories: map, state pages, and /check flow", () 
       const cta = screen.getByRole("link", { name: new RegExp(`Check a ${st.name.replace(/\./g, "\\.")} lease`, "i") });
       expect(cta).toHaveAttribute("href", `/check?state=${st.code}`);
 
-      // Law-check status line
-      if (st.code === "CA") {
-        // California is part checked. The page must say how many, not claim all.
-        expect(
-          screen.getByText(/7 of 10 rules confirmed · November 30, 2026/i),
-        ).toBeInTheDocument();
-      } else {
-        expect(
-          screen.getByText("We have not matched these rules to the law yet. Get free legal help before you act."),
-        ).toBeInTheDocument();
-      }
+      // Law-check status line: no place claims confirmed rules without an audited export
+      expect(
+        screen.getByText("We have not matched these rules to the law yet. Get free legal help before you act."),
+      ).toBeInTheDocument();
 
       // First rule displays plain one-liner and reveals original text behind "See the law"
       const firstRule = st.rights[0];
