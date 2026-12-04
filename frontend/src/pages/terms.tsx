@@ -17,8 +17,8 @@ const TERMS_SECTIONS = [
     n: "02",
     title: { en: "Results can be wrong", es: "Los resultados pueden fallar" },
     body: {
-      en: "This check can be wrong or miss things. We label rules we have not confirmed yet. Read your full lease before you sign.",
-      es: "Esta revisión puede fallar o pasar cosas por alto. Marcamos las reglas que aún no confirmamos. Lee todo tu contrato antes de firmar.",
+      en: "This check can be wrong or miss things. We label rules we have not confirmed yet. Read your full lease carefully.",
+      es: "Esta revisión puede fallar o pasar cosas por alto. Marcamos las reglas que aún no confirmamos. Lee todo tu contrato con cuidado.",
     },
   },
   {

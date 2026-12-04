@@ -36,8 +36,8 @@ export const T = {
   footer_terms: { en: "Terms", es: "Términos" },
   footer_usage_counts: { en: "Usage counts", es: "Conteo de uso" },
   footer_tagline: {
-    en: "Check your lease before you sign. Free. No account.",
-    es: "Revisa tu contrato antes de firmar. Gratis. Sin cuenta.",
+    en: "Check your lease. Free. No account.",
+    es: "Revisa tu contrato. Gratis. Sin cuenta.",
   },
   footer_copyright: {
     en: "© 2026 Check the Lease.",
@@ -64,8 +64,7 @@ export const T = {
   consent_reject: { en: "No thanks", es: "No, gracias" },
 
   /* ── Home: Screen 1 (<= 25 words total) ── */
-  home_h1_line1: { en: "Check your lease", es: "Revisa tu contrato" },
-  home_h1_line2: { en: "before you sign.", es: "antes de firmar." },
+  home_h1_line1: { en: "Check your lease.", es: "Revisa tu contrato." },
   home_lead: {
     en: "We read it and show you what looks risky.",
     es: "Lo leemos y te mostramos qué puede ser riesgoso.",
@@ -125,6 +124,13 @@ export const T = {
 
   /* ── Check Flow (/check, <= 30 words per step) ── */
   check_step_of: { en: "of 3", es: "de 3" },
+  check_step_of_4: { en: "of 4", es: "de 4" },
+  check_q_signed_heading: { en: "Have you signed it?", es: "¿Ya lo firmaste?" },
+  check_q_signed_no: { en: "Not yet", es: "Todavía no" },
+  check_q_signed_yes: { en: "Already signed", es: "Ya lo firmé" },
+  check_q_role_heading: { en: "Who are you?", es: "¿Quién eres?" },
+  check_q_role_renter: { en: "I am renting", es: "Estoy rentando" },
+  check_q_role_landlord: { en: "I am the landlord", es: "Soy el dueño" },
   check_step_word: { en: "Step", es: "Paso" },
   check_step_name_1: { en: "State", es: "Estado" },
   check_step_name_2: { en: "Upload", es: "Subir" },
@@ -251,16 +257,16 @@ export const T = {
     es: "Coincidencia",
   },
   sure_high: {
-    en: "Exact",
-    es: "Exacta",
+    en: "Exact wording match",
+    es: "Coincide palabra por palabra",
   },
   sure_medium: {
-    en: "Close",
-    es: "Parecida",
+    en: "Close match",
+    es: "Coincidencia cercana",
   },
   sure_low: {
-    en: "Not sure",
-    es: "Dudosa",
+    en: "Rough match, double-check this line",
+    es: "Coincidencia aproximada, revisa esta línea",
   },
   sure_high_tip: {
     en: "These exact words are in your lease.",
@@ -279,10 +285,24 @@ export const T = {
     en: "Hide why",
     es: "Ocultar por qué",
   },
-  flag_quote_heading: { en: "In your lease", es: "En tu contrato" },
-  flag_law_heading: { en: "The rule", es: "La regla" },
+  flag_quote_heading: { en: "Your lease says", es: "Tu contrato dice" },
+  flag_law_heading: { en: "The law says", es: "La ley dice" },
+  flag_cost_heading: { en: "What it could cost", es: "Lo que podría costarte" },
+  flag_what_to_do_heading: { en: "What to do", es: "Qué hacer" },
   flag_what_this_means: { en: "What this means", es: "Qué significa esto" },
-  flag_what_you_can_do: { en: "What you can do", es: "Qué puedes hacer" },
+  flag_what_you_can_do: { en: "What to do", es: "Qué hacer" },
+  flag_default_renter_action: {
+    en: "Ask for this line to be changed or removed.",
+    es: "Pide que cambien o quiten esta línea.",
+  },
+  flag_signed_renter_action: {
+    en: "Signing does not change what the law says. Get free legal help before you act.",
+    es: "Firmar no cambia lo que dice la ley. Busca ayuda legal gratis antes de actuar.",
+  },
+  flag_landlord_action: {
+    en: "This clause may not match the law. Check it with a lawyer before you rely on it.",
+    es: "Esta cláusula podría no coincidir con la ley. Revísala con un abogado antes de usarla.",
+  },
   flag_status_unverified_tag: { en: "Not confirmed", es: "Sin confirmar" },
   flag_get_help_note: {
     en: "Get help before you act on this one.",
@@ -359,12 +379,16 @@ export const T = {
     es: "Cosas por revisar",
   },
   results_section_terms: {
-    en: "Key facts",
-    es: "Datos clave",
+    en: "Your lease at a glance",
+    es: "Tu contrato de un vistazo",
   },
   results_section_missing: {
-    en: "Missing from your lease",
-    es: "Lo que falta en tu contrato",
+    en: "Missing from the lease",
+    es: "Lo que falta en el contrato",
+  },
+  results_actions_heading: {
+    en: "Next steps",
+    es: "Siguientes pasos",
   },
   results_section_questions: { en: "Questions to ask", es: "Preguntas para hacer" },
   results_section_parents: {
@@ -388,8 +412,8 @@ export const T = {
     es: "No marcamos nada.",
   },
   results_clean_body: {
-    en: "We can miss things, so read it all before you sign.",
-    es: "Podemos fallar, así que léelo todo antes de firmar.",
+    en: "We can miss things, so read your full lease carefully.",
+    es: "Podemos pasar cosas por alto, así que lee todo tu contrato con cuidado.",
   },
   results_not_lease_title: { en: "This does not look like a lease.", es: "Esto no parece un contrato de renta." },
   results_not_lease_body: {
@@ -590,7 +614,35 @@ export const T = {
     en: "We do not save this report. Save a copy before you leave.",
     es: "No guardamos este reporte. Guarda una copia antes de salir.",
   },
-  results_msg_cta: { en: "Copy a message to my landlord", es: "Copiar un mensaje para mi dueño" },
+  results_msg_cta: { en: "Copy message", es: "Copiar mensaje" },
+  results_msg_landlord_cta: {
+    en: "Copy notes for my lawyer",
+    es: "Copiar notas para mi abogado",
+  },
+  results_msg_landlord_edit_label: {
+    en: "Notes for yourself or your lawyer",
+    es: "Notas para ti o para tu abogado",
+  },
+  results_msg_landlord_intro_checked: {
+    en: "Notes for my lawyer on this {place} lease (rules last checked {date}):",
+    es: "Notas para mi abogado sobre este contrato de {place} (reglas revisadas el {date}):",
+  },
+  results_msg_landlord_intro_unchecked: {
+    en: "Notes for my lawyer on this {place} lease (rules not confirmed yet):",
+    es: "Notas para mi abogado sobre este contrato de {place} (reglas sin confirmar todavía):",
+  },
+  results_msg_landlord_close: {
+    en: "Check these clauses with a lawyer before relying on them.",
+    es: "Revisa estas cláusulas con un abogado antes de usarlas.",
+  },
+  results_msg_signed_intro_checked: {
+    en: "Hi. I have a few questions about my {place} lease (rules last checked {date}):",
+    es: "Hola. Tengo unas preguntas sobre mi contrato de {place} (reglas revisadas el {date}):",
+  },
+  results_msg_signed_intro_unchecked: {
+    en: "Hi. I have a few questions about my {place} lease (rules not confirmed yet):",
+    es: "Hola. Tengo unas preguntas sobre mi contrato de {place} (reglas sin confirmar todavía):",
+  },
   results_msg_intro: {
     en: "Hi. I have a few questions about the lease:",
     es: "Hola. Tengo unas preguntas sobre el contrato:",
@@ -650,8 +702,8 @@ export const T = {
 
   /* ── Page Meta Titles & Descriptions ── */
   meta_home_title: {
-    en: "Check the Lease · Check your lease before you sign",
-    es: "Check the Lease · Revisa tu contrato antes de firmar",
+    en: "Check the Lease · Check your lease",
+    es: "Check the Lease · Revisa tu contrato",
   },
   meta_home_desc: {
     en: "We read your lease and show you what looks risky using your state's rules. Free, no account, not stored.",

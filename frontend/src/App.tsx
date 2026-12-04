@@ -24,8 +24,8 @@ function getImmediateRouteTitle(pathname: string, lang: "en" | "es"): string {
 
   if (path === "/") {
     return isEs
-      ? "Check the Lease · Revisa tu contrato antes de firmar"
-      : "Check the Lease · Check your lease before you sign";
+      ? "Check the Lease · Revisa tu contrato"
+      : "Check the Lease · Check your lease";
   }
   if (path === "/check" || path === "/upload") {
     return isEs ? "Revisar mi contrato · Check the Lease" : "Check my lease · Check the Lease";

@@ -74,16 +74,6 @@ export default function Home() {
                 }
               >
                 {t("home_h1_line1")}
-                <br />
-                <em
-                  className={
-                    isNavyHero
-                      ? "italic text-[var(--sun)]"
-                      : "italic text-[var(--navy)]"
-                  }
-                >
-                  {t("home_h1_line2")}
-                </em>
               </h1>
 
               <p
