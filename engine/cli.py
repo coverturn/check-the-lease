@@ -218,7 +218,12 @@ def _build_parser() -> argparse.ArgumentParser:
     rules_import.add_argument(
         "--database-url",
         default=None,
-        help="Optional PostgreSQL URL for recording the append-only import audit trail.",
+        help="PostgreSQL URL for recording the append-only import audit trail.",
+    )
+    rules_import.add_argument(
+        "--no-audit",
+        action="store_true",
+        help="Allow a real import without a configured database (skips audit trail).",
     )
     rules_import_dir = rules_subparsers.add_parser(
         "import-dir",
@@ -271,7 +276,12 @@ def _build_parser() -> argparse.ArgumentParser:
     rules_import_dir.add_argument(
         "--database-url",
         default=None,
-        help="Optional PostgreSQL URL for recording the append-only import audit trail.",
+        help="PostgreSQL URL for recording the append-only import audit trail.",
+    )
+    rules_import_dir.add_argument(
+        "--no-audit",
+        action="store_true",
+        help="Allow a real batch import without a configured database (skips audit trail).",
     )
     rules_finalize = rules_subparsers.add_parser(
         "finalize",
@@ -307,6 +317,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--pack-id",
         default=None,
         help="Optional pack_id in the database (defaults to most recently loaded pack).",
+    )
+    rules_finalize.add_argument(
+        "--no-audit",
+        action="store_true",
+        help="Allow finalize without a configured database (skips audit trail).",
     )
     rules_diff = rules_subparsers.add_parser(
         "diff",
@@ -573,6 +588,7 @@ def run_cli(
                     dry_run=args.dry_run,
                     database_url=args.database_url,
                     approval_stage=args.approval_stage,
+                    no_audit=args.no_audit,
                 )
             except RuleImportError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -614,6 +630,7 @@ def run_cli(
                     place_approvals=per_place_map or None,
                     database_url=args.database_url,
                     approval_stage=args.approval_stage,
+                    no_audit=args.no_audit,
                 )
             except RuleImportError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
@@ -632,6 +649,7 @@ def run_cli(
                     pack_path=opt_pack,
                     database_url=args.database_url,
                     pack_id=args.pack_id,
+                    no_audit=args.no_audit,
                 )
             except RuleImportError as exc:
                 print(f"Error: {exc}", file=sys.stderr)

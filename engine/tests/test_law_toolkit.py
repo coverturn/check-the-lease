@@ -530,6 +530,7 @@ def test_quotes_check_export_and_tracker_cli(
         approved_by="owner",
         approved_on="2026-12-01",
         pack_path=pack_dir,
+        no_audit=True,
     )
     rows = yaml.safe_load((pack_dir / "rules" / "TX.yaml").read_text(encoding="utf-8"))
     rows.append(

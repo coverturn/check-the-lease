@@ -339,6 +339,7 @@ def test_importer_dry_run_and_apply_confirm_rules_and_retire_omitted(
             "2026-12-01",
             "--pack-path",
             str(pack_dir),
+            "--no-audit",
         ]
     )
     assert rc == 0
@@ -400,6 +401,7 @@ def test_confirmed_only_filters_unconfirmed_rules_and_api_returns_quotes_and_sou
         approved_by="owner",
         approved_on="2026-12-01",
         pack_path=pack_dir,
+        no_audit=True,
     )
     # Add an unconfirmed rule on the same clause_type ("deposit").
     rules_path = pack_dir / "rules" / "TX.yaml"
@@ -611,6 +613,7 @@ def test_day11_check_uses_statute_sha256_and_downgrades_affected_rules_to_not_co
         approved_by="owner",
         approved_on="2026-12-01",
         pack_path=pack_dir,
+        no_audit=True,
     )
 
     # Note: no pre-existing sources.yaml; check_sources reads sha256 & source_url directly

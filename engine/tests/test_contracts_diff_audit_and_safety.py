@@ -633,3 +633,330 @@ def test_confirmed_only_never_returns_not_confirmed_retired_or_midway_downgraded
     body_after = resp_after.json()
     assert body_after["potential_issues"] == []
     assert body_after["rule_ids"] == []
+
+
+# ---------------------------------------------------------------------------
+# 5) Real import/import-dir/finalize require DB unless --no-audit; atomic rollback
+# ---------------------------------------------------------------------------
+
+
+def test_real_import_import_dir_and_finalize_refuse_without_db_unless_no_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Real import, import-dir, and finalize refuse without a DB unless --no-audit is passed."""
+    from engine.packs.importer import RuleImportError, finalize_rules_for_place
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    pack_dir, _, _ = _make_fake_pack(tmp_path)
+    tx_rules_file = pack_dir / "rules" / "TX.yaml"
+    before_bytes = tx_rules_file.read_bytes()
+
+    rewrite_dir = tmp_path / "rewrites"
+    rewrite_dir.mkdir()
+    rewrite = rewrite_dir / "TX-final-rules.yaml"
+    rewrite.write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "id": "us-lease.TX.001",
+                    "text": "Revised 30-day deposit refund obligation.",
+                    "citation": "Tex. Prop. Code § 92.103",
+                    "clause_types": ["deposit"],
+                    "statute_refs": ["prop-92.103.md"],
+                    "quotes": [
+                        {
+                            "file": "prop-92.103.md",
+                            "quote": "The landlord shall refund a security deposit to the tenant",
+                        }
+                    ],
+                }
+            ],
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    # Dry-run import and import-dir still work with no database and no --no-audit.
+    assert (
+        run_cli(
+            [
+                "rules",
+                "import",
+                str(rewrite),
+                "--place",
+                "TX",
+                "--approved-by",
+                "owner",
+                "--approved-on",
+                "2026-12-03",
+                "--pack-path",
+                str(pack_dir),
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    assert (
+        run_cli(
+            [
+                "rules",
+                "import-dir",
+                str(rewrite_dir),
+                "--pack-path",
+                str(pack_dir),
+                "--approved-by",
+                "owner",
+                "--approved-on",
+                "2026-12-03",
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    assert tx_rules_file.read_bytes() == before_bytes
+
+    # Real import without DB and without --no-audit refuses and leaves TX.yaml untouched.
+    capsys.readouterr()
+    rc_imp = run_cli(
+        [
+            "rules",
+            "import",
+            str(rewrite),
+            "--place",
+            "TX",
+            "--approved-by",
+            "owner",
+            "--approved-on",
+            "2026-12-03",
+            "--pack-path",
+            str(pack_dir),
+        ]
+    )
+    assert rc_imp == 1
+    assert "--no-audit" in capsys.readouterr().err
+    assert tx_rules_file.read_bytes() == before_bytes
+
+    # Real import-dir without DB and without --no-audit refuses and leaves TX.yaml untouched.
+    capsys.readouterr()
+    rc_dir = run_cli(
+        [
+            "rules",
+            "import-dir",
+            str(rewrite_dir),
+            "--pack-path",
+            str(pack_dir),
+            "--approved-by",
+            "owner",
+            "--approved-on",
+            "2026-12-03",
+        ]
+    )
+    assert rc_dir == 1
+    assert "--no-audit" in capsys.readouterr().err
+    assert tx_rules_file.read_bytes() == before_bytes
+
+    # Explicit --no-audit succeeds for import-dir (writes provisional rules).
+    rc_dir_ok = run_cli(
+        [
+            "rules",
+            "import-dir",
+            str(rewrite_dir),
+            "--pack-path",
+            str(pack_dir),
+            "--approved-by",
+            "owner",
+            "--approved-on",
+            "2026-12-03",
+            "--no-audit",
+        ]
+    )
+    assert rc_dir_ok == 0
+    after_import_bytes = tx_rules_file.read_bytes()
+    assert after_import_bytes != before_bytes
+    assert load_pack(pack_dir).rules_for("TX")[0].approval_stage == "provisional"
+
+    # Real finalize without DB and without --no-audit refuses and leaves TX.yaml unchanged.
+    with pytest.raises(RuleImportError, match="--no-audit"):
+        finalize_rules_for_place(
+            place="TX",
+            approved_by="owner",
+            approved_on="2026-12-03",
+            pack_path=pack_dir,
+        )
+    assert tx_rules_file.read_bytes() == after_import_bytes
+
+    capsys.readouterr()
+    rc_fin = run_cli(
+        [
+            "rules",
+            "finalize",
+            "--place",
+            "TX",
+            "--approved-by",
+            "owner",
+            "--approved-on",
+            "2026-12-03",
+            "--pack-path",
+            str(pack_dir),
+        ]
+    )
+    assert rc_fin == 1
+    assert "--no-audit" in capsys.readouterr().err
+    assert tx_rules_file.read_bytes() == after_import_bytes
+
+    # Explicit --no-audit succeeds for finalize.
+    rc_fin_ok = run_cli(
+        [
+            "rules",
+            "finalize",
+            "--place",
+            "TX",
+            "--approved-by",
+            "owner",
+            "--approved-on",
+            "2026-12-03",
+            "--pack-path",
+            str(pack_dir),
+            "--no-audit",
+        ]
+    )
+    assert rc_fin_ok == 0
+    assert load_pack(pack_dir).rules_for("TX")[0].approval_stage == "final"
+
+
+def test_import_and_finalize_are_atomic_when_audit_insert_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If audit insert fails, rules files stay byte-for-byte unchanged and DB rolls back."""
+    from contextlib import contextmanager
+
+    from engine.packs.importer import RuleImportError, finalize_rules_for_place
+
+    pack_dir, _, _ = _make_fake_pack(tmp_path)
+    tx_rules_file = pack_dir / "rules" / "TX.yaml"
+    original_bytes = tx_rules_file.read_bytes()
+
+    rewrite = tmp_path / "TX-final-rules.yaml"
+    rewrite.write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "id": "us-lease.TX.001",
+                    "text": "Revised 30-day deposit refund obligation.",
+                    "citation": "Tex. Prop. Code § 92.103",
+                    "clause_types": ["deposit"],
+                    "statute_refs": ["prop-92.103.md"],
+                    "quotes": [
+                        {
+                            "file": "prop-92.103.md",
+                            "quote": "The landlord shall refund a security deposit to the tenant",
+                        }
+                    ],
+                }
+            ],
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    def _boom_append(
+        entries: list[RuleImportAuditEntry], *, database_url: str | None = None
+    ) -> int:
+        raise RuntimeError("simulated audit table outage")
+
+    monkeypatch.setattr("engine.db.audit.append_import_audit_rows", _boom_append)
+
+    # 1) rules import against existing TX.yaml -> fails and restores original_bytes exactly.
+    with pytest.raises(RuleImportError, match="left unchanged"):
+        import_rules_for_place(
+            rewrite,
+            place="TX",
+            approved_by="owner",
+            approved_on="2026-12-03",
+            pack_path=pack_dir,
+            database_url="postgresql://fake/db",
+        )
+    assert tx_rules_file.read_bytes() == original_bytes
+
+    # 2) rules import-dir via CLI when audit insert fails -> exits 1 and leaves TX.yaml unchanged.
+    rewrite_dir = tmp_path / "batch_atomic"
+    rewrite_dir.mkdir()
+    (rewrite_dir / "TX-final-rules.yaml").write_bytes(rewrite.read_bytes())
+    rc_batch = run_cli(
+        [
+            "rules",
+            "import-dir",
+            str(rewrite_dir),
+            "--pack-path",
+            str(pack_dir),
+            "--approved-by",
+            "owner",
+            "--approved-on",
+            "2026-12-03",
+            "--database-url",
+            "postgresql://fake/db",
+        ]
+    )
+    assert rc_batch == 1
+    assert tx_rules_file.read_bytes() == original_bytes
+
+    # 3) rules finalize when audit insert fails -> restores TX.yaml and never commits DB UPDATE.
+    import_rules_for_place(
+        rewrite,
+        place="TX",
+        approved_by="owner",
+        approved_on="2026-12-03",
+        pack_path=pack_dir,
+        no_audit=True,
+    )
+    provisional_bytes = tx_rules_file.read_bytes()
+
+    committed = {"count": 0}
+
+    class _FakeCursor:
+        def __init__(self) -> None:
+            self._last_sql = ""
+
+        def __enter__(self) -> _FakeCursor:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def execute(self, sql: str, _params: Any = None) -> None:
+            self._last_sql = sql
+
+        def fetchone(self) -> tuple[str] | None:
+            if "pack_metadata" in self._last_sql:
+                return ("us-lease",)
+            return None
+
+        def fetchall(self) -> list[tuple[str, str]]:
+            if "FROM rules" in self._last_sql:
+                return [("us-lease.TX.001", "Revised 30-day deposit refund obligation.")]
+            return []
+
+    class _FakeConn:
+        def cursor(self) -> _FakeCursor:
+            return _FakeCursor()
+
+        def commit(self) -> None:
+            committed["count"] += 1
+
+    @contextmanager
+    def _fake_connect(_url: str | None = None, *, register_pgvector: bool = True) -> Any:
+        yield _FakeConn()
+
+    monkeypatch.setattr("engine.db.connection.connect", _fake_connect)
+
+    with pytest.raises(RuleImportError, match="left unchanged"):
+        finalize_rules_for_place(
+            place="TX",
+            approved_by="owner",
+            approved_on="2026-12-03",
+            pack_path=pack_dir,
+            database_url="postgresql://fake/db",
+        )
+    assert tx_rules_file.read_bytes() == provisional_bytes
+    assert committed["count"] == 0
+    assert load_pack(pack_dir).rules_for("TX")[0].approval_stage == "provisional"

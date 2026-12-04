@@ -11,7 +11,9 @@ Enforces strict provenance checks before touching any pack file:
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import tempfile
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -90,6 +92,50 @@ _PLACE_DIR_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]{1,3}$")
 def collapse_whitespace(text: str) -> str:
     """Collapse all runs of whitespace to single ASCII spaces for exact quote matching."""
     return " ".join(text.split())
+
+
+def _atomic_write_bytes(target: Path, data: bytes) -> None:
+    """Atomically write ``data`` to ``target`` via a sibling temporary file."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, target)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _restore_file_snapshot(target: Path, original_bytes: bytes | None) -> None:
+    """Restore ``target`` to ``original_bytes``, or remove it if it did not previously exist."""
+    if original_bytes is not None:
+        _atomic_write_bytes(target, original_bytes)
+    else:
+        target.unlink(missing_ok=True)
+
+
+def _require_audit_db(
+    *,
+    database_url: str | None,
+    no_audit: bool,
+    operation: str,
+) -> str | None:
+    """Return the resolved DB URL, or raise RuleImportError unless ``no_audit`` is True."""
+    from engine.db.config import get_database_url
+
+    resolved = database_url if database_url is not None else get_database_url()
+    if resolved:
+        return resolved
+    if no_audit:
+        return None
+    raise RuleImportError(
+        f"Refused: {operation} requires a configured database for the append-only audit trail. "
+        "Set DATABASE_URL, pass --database-url, or pass --no-audit explicitly."
+    )
 
 
 def resolve_statute_file(
@@ -412,6 +458,7 @@ def import_rules_for_place(
     dry_run: bool = False,
     database_url: str | None = None,
     approval_stage: ApprovalStage = "provisional",
+    no_audit: bool = False,
 ) -> RuleImportSummary:
     """Validate and import an audited rewrite file for ``place`` into ``pack_path``."""
     approver = (approved_by or "").strip()
@@ -533,32 +580,29 @@ def import_rules_for_place(
     if dry_run:
         return summary
 
-    rules_file = pack_path / "rules" / f"{code}.yaml"
-    rules_file.parent.mkdir(parents=True, exist_ok=True)
-    serialized = [_serialize_rule(rule) for rule in final_rules]
-    rules_file.write_text(
-        yaml.safe_dump(serialized, allow_unicode=True, sort_keys=False, width=100),
-        encoding="utf-8",
+    resolved_db_url = _require_audit_db(
+        database_url=database_url,
+        no_audit=no_audit,
+        operation="rules import",
     )
 
-    # Reload the full pack to verify the written file passes all schema checks.
-    try:
-        load_pack(pack_path)
-    except PackLoadError as exc:
-        raise RuleImportError(f"Pack validation failed after writing {rules_file}: {exc}") from exc
+    rules_file = pack_path / "rules" / f"{code}.yaml"
+    original_bytes = rules_file.read_bytes() if rules_file.exists() else None
+    serialized = [_serialize_rule(rule) for rule in final_rules]
+    rendered_bytes = yaml.safe_dump(
+        serialized, allow_unicode=True, sort_keys=False, width=100
+    ).encode("utf-8")
 
-    # Append one immutable audit row per affected rule when a database is configured.
+    # Build immutable audit entries before touching disk so any preparation error aborts early.
     from engine.db.audit import (
         RuleImportAuditEntry,
         append_import_audit_rows,
         sha256_rule_text,
     )
-    from engine.db.config import get_database_url
 
-    resolved_db_url = database_url if database_url is not None else get_database_url()
-    if resolved_db_url:
+    audit_entries: list[RuleImportAuditEntry] = []
+    if resolved_db_url and not no_audit:
         now_utc = datetime.now(UTC)
-        audit_entries: list[RuleImportAuditEntry] = []
         for imported_rule in imported_rules:
             prev = existing_by_id.get(imported_rule.id)
             is_ret = imported_rule.is_inactive
@@ -595,8 +639,29 @@ def import_rules_for_place(
                     approval_stage=None,
                 )
             )
-        recorded = append_import_audit_rows(audit_entries, database_url=resolved_db_url)
-        summary = summary.model_copy(update={"audit_rows_recorded": recorded})
+
+    _atomic_write_bytes(rules_file, rendered_bytes)
+    try:
+        # Reload the full pack to verify the written file passes all schema checks.
+        try:
+            load_pack(pack_path)
+        except PackLoadError as exc:
+            raise RuleImportError(
+                f"Pack validation failed after writing {rules_file}: {exc}"
+            ) from exc
+
+        # Append one immutable audit row per affected rule; if this fails, restore rules_file.
+        if resolved_db_url and not no_audit:
+            try:
+                recorded = append_import_audit_rows(audit_entries, database_url=resolved_db_url)
+            except Exception as exc:
+                raise RuleImportError(
+                    f"Audit trail insert failed; {rules_file.name} left unchanged: {exc}"
+                ) from exc
+            summary = summary.model_copy(update={"audit_rows_recorded": recorded})
+    except BaseException:
+        _restore_file_snapshot(rules_file, original_bytes)
+        raise
 
     return summary
 
@@ -706,6 +771,7 @@ def import_rules_directory(
     place_approvals: Mapping[str, tuple[str, date | str]] | None = None,
     database_url: str | None = None,
     approval_stage: ApprovalStage = "provisional",
+    no_audit: bool = False,
 ) -> BatchImportSummary:
     """Validate (and optionally import) every ``<ST>-final-rules.yaml`` file in ``folder``.
 
@@ -755,7 +821,7 @@ def import_rules_directory(
         else:
             global_date = approved_on
 
-    # Real batch run safety guard: require per-place approved_by and approved_on.
+    # Real batch run safety guards: require per-place approvals and an audit DB (unless --no-audit).
     if not dry_run:
         if len(discovered) > 1:
             missing_places = [code for code, _ in discovered if code not in per_place]
@@ -775,6 +841,11 @@ def import_rules_directory(
                     "Refused: a real run requires --approved-by and --approved-on per place "
                     "(or pass --dry-run)."
                 )
+        _require_audit_db(
+            database_url=database_url,
+            no_audit=no_audit,
+            operation="rules import-dir",
+        )
 
     allowed_clause_types = set(pack.config.clause_types)
     place_results: list[PlaceBatchImportResult] = []
@@ -904,6 +975,7 @@ def import_rules_directory(
                 dry_run=False,
                 database_url=database_url,
                 approval_stage=approval_stage,
+                no_audit=no_audit,
             )
 
     return BatchImportSummary(
@@ -922,6 +994,7 @@ def finalize_rules_for_place(
     pack_path: Path | None = None,
     database_url: str | None = None,
     pack_id: str | None = None,
+    no_audit: bool = False,
 ) -> FinalizeSummary:
     """Promote a place's confirmed ``provisional`` rules to ``final`` and append audit rows."""
     approver = (approved_by or "").strip()
@@ -942,19 +1015,25 @@ def finalize_rules_for_place(
     if not code:
         raise RuleImportError("--place is required")
 
+    resolved_db_url = _require_audit_db(
+        database_url=database_url,
+        no_audit=no_audit,
+        operation="rules finalize",
+    )
+
     from engine.db.audit import (
         RuleImportAuditEntry,
         append_import_audit_rows,
         sha256_rule_text,
     )
-    from engine.db.config import get_database_url
     from engine.db.connection import connect
 
-    resolved_db_url = database_url if database_url is not None else get_database_url()
     finalized_map: dict[str, str | None] = {}
     source_sha = hashlib.sha256(f"finalize:{code}:{approval_date.isoformat()}".encode()).hexdigest()
     pack_updated = False
     db_updated = False
+    rules_file: Path | None = None
+    original_bytes: bytes | None = None
 
     if pack_path is not None and (pack_path / "rules" / f"{code}.yaml").is_file():
         try:
@@ -965,6 +1044,7 @@ def finalize_rules_for_place(
             raise RuleImportError(f"Place '{code}' is not declared in {pack_path / 'pack.yaml'}")
 
         rules_file = pack_path / "rules" / f"{code}.yaml"
+        original_bytes = rules_file.read_bytes()
         updated_rules: list[Rule] = []
         for rule in pack.rules.get(code, []):
             if rule.is_confirmed and rule.approval_stage == "provisional":
@@ -983,99 +1063,119 @@ def finalize_rules_for_place(
 
         if finalized_map:
             serialized = [_serialize_rule(rule) for rule in updated_rules]
-            rules_file.write_text(
-                yaml.safe_dump(serialized, allow_unicode=True, sort_keys=False, width=100),
-                encoding="utf-8",
-            )
-            source_sha = hashlib.sha256(rules_file.read_bytes()).hexdigest()
+            rendered_bytes = yaml.safe_dump(
+                serialized, allow_unicode=True, sort_keys=False, width=100
+            ).encode("utf-8")
+            _atomic_write_bytes(rules_file, rendered_bytes)
+            source_sha = hashlib.sha256(rendered_bytes).hexdigest()
             try:
                 load_pack(pack_path)
             except PackLoadError as exc:
+                _restore_file_snapshot(rules_file, original_bytes)
                 raise RuleImportError(
                     f"Pack validation failed after finalizing {rules_file}: {exc}"
                 ) from exc
             pack_updated = True
 
-    if resolved_db_url:
-        with connect(resolved_db_url, register_pgvector=False) as conn:
-            with conn.cursor() as cur:
-                resolved_pack_id = pack_id
-                if not resolved_pack_id:
-                    cur.execute(
-                        "SELECT pack_id FROM pack_metadata ORDER BY loaded_at DESC LIMIT 1"
-                    )
-                    meta_row = cur.fetchone()
-                    resolved_pack_id = str(meta_row[0]) if meta_row is not None else ""
-
-                if resolved_pack_id:
-                    cur.execute(
-                        """
-                        SELECT id, text
-                        FROM rules
-                        WHERE pack_id = %s
-                          AND jurisdiction_code = %s
-                          AND status = 'confirmed'
-                          AND approval_stage = 'provisional'
-                        ORDER BY id
-                        """,
-                        (resolved_pack_id, code),
-                    )
-                else:
-                    cur.execute(
-                        """
-                        SELECT id, text
-                        FROM rules
-                        WHERE jurisdiction_code = %s
-                          AND status = 'confirmed'
-                          AND approval_stage = 'provisional'
-                        ORDER BY id
-                        """,
-                        (code,),
-                    )
-                db_rows = cur.fetchall()
-                for row in db_rows:
-                    rid = str(row[0])
-                    finalized_map.setdefault(rid, str(row[1]) if row[1] is not None else None)
-
-                if db_rows:
-                    db_ids = [str(r[0]) for r in db_rows]
-                    cur.execute(
-                        """
-                        UPDATE rules
-                        SET approval_stage = 'final',
-                            last_checked = %s,
-                            updated_at = NOW()
-                        WHERE id = ANY(%s)
-                        """,
-                        (approval_date.isoformat(), db_ids),
-                    )
-                    conn.commit()
-                    db_updated = True
-
-    if not finalized_map:
-        raise RuleImportError(
-            f"No confirmed provisional rules found to finalize for place '{code}'."
-        )
-
     audit_rows_recorded = 0
-    if resolved_db_url:
-        now_utc = datetime.now(UTC)
-        entries = [
-            RuleImportAuditEntry(
-                rule_id=rid,
-                place=code,
-                old_text_hash=sha256_rule_text(text_val),
-                new_text_hash=sha256_rule_text(text_val),
-                approved_by=approver,
-                approved_on=approval_date,
-                source_file_sha256=source_sha,
-                imported_at=now_utc,
-                action="finalize",
-                approval_stage="final",
+    try:
+        if resolved_db_url:
+            with connect(resolved_db_url, register_pgvector=False) as conn:
+                with conn.cursor() as cur:
+                    resolved_pack_id = pack_id
+                    if not resolved_pack_id:
+                        cur.execute(
+                            "SELECT pack_id FROM pack_metadata ORDER BY loaded_at DESC LIMIT 1"
+                        )
+                        meta_row = cur.fetchone()
+                        resolved_pack_id = str(meta_row[0]) if meta_row is not None else ""
+
+                    if resolved_pack_id:
+                        cur.execute(
+                            """
+                            SELECT id, text
+                            FROM rules
+                            WHERE pack_id = %s
+                              AND jurisdiction_code = %s
+                              AND status = 'confirmed'
+                              AND approval_stage = 'provisional'
+                            ORDER BY id
+                            """,
+                            (resolved_pack_id, code),
+                        )
+                    else:
+                        cur.execute(
+                            """
+                            SELECT id, text
+                            FROM rules
+                            WHERE jurisdiction_code = %s
+                              AND status = 'confirmed'
+                              AND approval_stage = 'provisional'
+                            ORDER BY id
+                            """,
+                            (code,),
+                        )
+                    db_rows = cur.fetchall()
+                    for row in db_rows:
+                        rid = str(row[0])
+                        finalized_map.setdefault(rid, str(row[1]) if row[1] is not None else None)
+
+                    if not finalized_map:
+                        raise RuleImportError(
+                            f"No confirmed provisional rules found to finalize for place '{code}'."
+                        )
+
+                    if db_rows:
+                        db_ids = [str(r[0]) for r in db_rows]
+                        cur.execute(
+                            """
+                            UPDATE rules
+                            SET approval_stage = 'final',
+                                last_checked = %s,
+                                updated_at = NOW()
+                            WHERE id = ANY(%s)
+                            """,
+                            (approval_date.isoformat(), db_ids),
+                        )
+                        db_updated = True
+
+                    if not no_audit:
+                        now_utc = datetime.now(UTC)
+                        entries = [
+                            RuleImportAuditEntry(
+                                rule_id=rid,
+                                place=code,
+                                old_text_hash=sha256_rule_text(text_val),
+                                new_text_hash=sha256_rule_text(text_val),
+                                approved_by=approver,
+                                approved_on=approval_date,
+                                source_file_sha256=source_sha,
+                                imported_at=now_utc,
+                                action="finalize",
+                                approval_stage="final",
+                            )
+                            for rid, text_val in sorted(finalized_map.items())
+                        ]
+                        try:
+                            audit_rows_recorded = append_import_audit_rows(
+                                entries, database_url=resolved_db_url
+                            )
+                        except Exception as exc:
+                            raise RuleImportError(
+                                "Audit trail insert failed; rules file left unchanged: "
+                                f"{exc}"
+                            ) from exc
+
+                    if db_rows:
+                        conn.commit()
+        elif not finalized_map:
+            raise RuleImportError(
+                f"No confirmed provisional rules found to finalize for place '{code}'."
             )
-            for rid, text_val in sorted(finalized_map.items())
-        ]
-        audit_rows_recorded = append_import_audit_rows(entries, database_url=resolved_db_url)
+    except BaseException:
+        if pack_updated and rules_file is not None:
+            _restore_file_snapshot(rules_file, original_bytes)
+        raise
 
     return FinalizeSummary(
         place=code,

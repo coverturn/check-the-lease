@@ -181,6 +181,7 @@ def test_audited_layout_quotes_diff_import_and_import_dir_handle_beside_statutes
             str(pack_dir),
             "--approvals",
             str(approvals),
+            "--no-audit",
         ]
     )
     assert rc_real == 0
@@ -209,6 +210,7 @@ def test_approval_stage_flows_through_confirmed_only_findings_export_and_finaliz
         approved_by="owner",
         approved_on="2026-12-01",
         pack_path=pack_dir,
+        no_audit=True,
     )
     assert imp.approval_stage == "provisional"
     assert imp.added == ["us-lease.TX.001"]

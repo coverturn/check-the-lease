@@ -166,6 +166,7 @@ def test_spanish_fields_and_gaps_flow_through_import_export_and_findings_api(
         approved_by="owner",
         approved_on="2026-12-01",
         pack_path=pack_dir,
+        no_audit=True,
     )
 
     reloaded = load_pack(pack_dir)
@@ -453,6 +454,7 @@ def test_batch_import_dir_dry_run_refusals_and_real_run_per_place_approval_guard
             str(pack_dir),
             "--approvals",
             str(approvals_file),
+            "--no-audit",
         ]
     )
     out_partial = capsys.readouterr().out
@@ -498,6 +500,7 @@ def test_daily_runner_exit_codes_report_only_and_explicit_apply_and_manual_workf
         approved_by="owner",
         approved_on="2026-12-01",
         pack_path=pack_dir,
+        no_audit=True,
     )
     before_tx_yaml = (pack_dir / "rules" / "TX.yaml").read_text(encoding="utf-8")
 
