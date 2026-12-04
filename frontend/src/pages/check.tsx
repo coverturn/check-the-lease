@@ -6,7 +6,6 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import { getAllStates, getStateByCode, getStateDisplayName, matchesStateQuery } from "@/lib/states";
-import { getPlaceCoverageStatus } from "@/lib/coverage";
 import { getStateColorTheme } from "@/lib/state-colors";
 import { SAMPLE_LEASE_EXCERPT } from "@/lib/mock-scan";
 import {
@@ -404,7 +403,12 @@ export default function CheckPage() {
                 {t("check_s1_sub")}
               </p>
 
-              <div className="max-w-md">
+              <p data-testid="check-states-preview-line" className="ctl-small m-0 mb-4 text-[var(--ink)]">
+                {t("check_states_preview_line")}
+              </p>
+
+              <div className="sticky top-0 z-10 -mx-1 bg-[var(--paper)] px-1 pt-1 pb-3">
+                <div className="max-w-md">
                 <Field
                   id="check-state-search"
                   label={t("check_s1_search")}
@@ -418,6 +422,7 @@ export default function CheckPage() {
                     "aria-describedby": stateError ? "check-state-error" : undefined,
                   }}
                 />
+                </div>
               </div>
 
               {stateError && (
@@ -444,76 +449,34 @@ export default function CheckPage() {
 
               <ul
                 data-testid="check-state-list"
-                className="m-0 mt-5 grid list-none grid-cols-1 gap-2.5 p-0 md:grid-cols-3"
+                className="m-0 mt-2 grid list-none grid-cols-1 p-0 md:grid-cols-3 md:gap-x-8"
               >
-                {mainStates.map((s) => {
-                  const selected = stateCode === s.code;
-                  const isConfirmed = getPlaceCoverageStatus(s.code) === "confirmed";
-                  return (
-                    <li key={s.code}>
-                      <button
-                        type="button"
-                        onClick={() => selectState(s.code)}
-                        aria-pressed={selected}
-                        className={
-                          selected
-                            ? "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 py-2.5 text-left font-sans text-[var(--ink)] cursor-pointer"
-                            : "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-white px-4 py-2.5 text-left font-sans text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
-                        }
-                      >
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate text-[length:var(--text-body)] font-semibold text-[var(--ink)]">
-                            {getStateDisplayName(s.code, lang)}
-                          </span>
-                          <span className="text-[length:var(--text-small)] text-[var(--ink-2)]">
-                            {isConfirmed ? t("check_status_confirmed") : t("check_status_checking")}
-                          </span>
-                        </span>
-                        <span className="shrink-0 font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]">
-                          {s.code}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
+                {mainStates.map((s) => (
+                  <StateRow
+                    key={s.code}
+                    code={s.code}
+                    name={getStateDisplayName(s.code, lang)}
+                    selected={stateCode === s.code}
+                    onSelect={selectState}
+                  />
+                ))}
               </ul>
 
               {territoryStates.length > 0 && (
                 <div className="mt-8">
-                  <h2 className="ctl-label m-0 mb-3 text-[var(--ink-2)]">
+                  <h2 className="ctl-label m-0 mb-2 text-[var(--ink-2)]">
                     {t("map_territories_label")}
                   </h2>
-                  <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 md:grid-cols-3">
-                    {territoryStates.map((s) => {
-                      const selected = stateCode === s.code;
-                      const isConfirmed = getPlaceCoverageStatus(s.code) === "confirmed";
-                      return (
-                        <li key={s.code}>
-                          <button
-                            type="button"
-                            onClick={() => selectState(s.code)}
-                            aria-pressed={selected}
-                            className={
-                              selected
-                                ? "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 py-2.5 text-left font-sans text-[var(--ink)] cursor-pointer"
-                                : "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-white px-4 py-2.5 text-left font-sans text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
-                            }
-                          >
-                            <span className="flex min-w-0 flex-col">
-                              <span className="truncate text-[length:var(--text-body)] font-semibold text-[var(--ink)]">
-                                {getStateDisplayName(s.code, lang)}
-                              </span>
-                              <span className="text-[length:var(--text-small)] text-[var(--ink-2)]">
-                                {isConfirmed ? t("check_status_confirmed") : t("check_status_checking")}
-                              </span>
-                            </span>
-                            <span className="shrink-0 font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]">
-                              {s.code}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
+                  <ul className="m-0 grid list-none grid-cols-1 p-0 md:grid-cols-3 md:gap-x-8">
+                    {territoryStates.map((s) => (
+                      <StateRow
+                        key={s.code}
+                        code={s.code}
+                        name={getStateDisplayName(s.code, lang)}
+                        selected={stateCode === s.code}
+                        onSelect={selectState}
+                      />
+                    ))}
                   </ul>
                 </div>
               )}
@@ -552,7 +515,7 @@ export default function CheckPage() {
               </div>
 
               <div className="mt-8">
-                <Button variant="link" onClick={() => setStep(1)}>
+                <Button variant="secondary" size="md" className="min-h-[44px]" onClick={() => setStep(1)}>
                   {t("check_back")}
                 </Button>
               </div>
@@ -591,7 +554,7 @@ export default function CheckPage() {
               </div>
 
               <div className="mt-8">
-                <Button variant="link" onClick={() => setStep(2)}>
+                <Button variant="secondary" size="md" className="min-h-[44px]" onClick={() => setStep(2)}>
                   {t("check_back")}
                 </Button>
               </div>
@@ -604,7 +567,7 @@ export default function CheckPage() {
           <section
             data-surface="light"
             aria-labelledby="check-step-heading"
-            className="flex flex-1 items-center bg-[var(--sun)] py-10 text-[var(--ink)] sm:py-14"
+            className="flex flex-1 items-center bg-[var(--paper)] py-10 text-[var(--ink)] sm:py-14"
           >
             <div className="ctl-container max-w-xl">
               <h1 id="check-step-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
@@ -631,7 +594,7 @@ export default function CheckPage() {
                 <p
                   role="note"
                   data-testid="check-unchecked-guide"
-                  className="ctl-small m-0 mb-4 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3.5 py-2.5 text-[var(--ink)]"
+                  className="ctl-small m-0 mb-4 text-[var(--ink)]"
                 >
                   {t("check_unchecked_guide").replace("{state}", stateName)}
                 </p>
@@ -669,6 +632,9 @@ export default function CheckPage() {
                 <Button
                   variant="primary"
                   size="lg"
+                  data-testid="check-submit"
+                  aria-disabled={!file || undefined}
+                  className={!file ? "opacity-50" : undefined}
                   onClick={submitUploadStep}
                 >
                   {t("check_submit")}
@@ -757,5 +723,35 @@ export default function CheckPage() {
       </main>
       {/* No site footer here: each step is the only thing on screen. */}
     </div>
+  );
+}
+
+
+function StateRow({
+  code,
+  name,
+  selected,
+  onSelect,
+}: {
+  code: string;
+  name: string;
+  selected: boolean;
+  onSelect: (code: string) => void;
+}) {
+  return (
+    <li className="border-b border-[var(--ink)]/15">
+      <button
+        type="button"
+        onClick={() => onSelect(code)}
+        aria-pressed={selected}
+        className={
+          "flex min-h-[52px] w-full items-center justify-between gap-3 border-0 px-2 text-left font-sans text-[var(--ink)] cursor-pointer " +
+          (selected ? "bg-[var(--tint-sun)]" : "bg-transparent hover:bg-[var(--paper-2)]")
+        }
+      >
+        <span className="truncate text-[length:var(--text-body)] font-semibold">{name}</span>
+        <span className="shrink-0 font-mono text-[length:var(--text-label)] text-[var(--ink-2)]">{code}</span>
+      </button>
+    </li>
   );
 }

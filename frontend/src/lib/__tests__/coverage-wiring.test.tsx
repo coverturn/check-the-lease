@@ -238,10 +238,10 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
     const caCardDefault = gridDefault.querySelector('a[href="/states/ca"]') as HTMLElement;
     const txCardDefault = gridDefault.querySelector('a[href="/states/tx"]') as HTMLElement;
     expect(caCardDefault.getAttribute("data-coverage-status")).toBe("being_checked");
-    expect(caCardDefault).toHaveTextContent("Being checked");
+    expect(caCardDefault).not.toHaveTextContent("Being checked");
     expect(caCardDefault.className).not.toContain("border-dashed");
     expect(txCardDefault.getAttribute("data-coverage-status")).toBe("being_checked");
-    expect(txCardDefault).toHaveTextContent("Being checked");
+    expect(txCardDefault).not.toHaveTextContent("Being checked");
     view.unmount();
 
     // When coverage.json reports confirmed places, legends and place cards show Confirmed + count
@@ -264,7 +264,7 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
     expect(caCard.getAttribute("data-coverage-status")).toBe("confirmed");
     expect(caCard).toHaveTextContent("Confirmed · 7");
     expect(txCard.getAttribute("data-coverage-status")).toBe("being_checked");
-    expect(txCard).toHaveTextContent("Being checked");
+    expect(txCard).not.toHaveTextContent("Being checked");
 
     const axeRes = await axe.run(view.container);
     expect(axeRes.violations).toEqual([]);
@@ -279,7 +279,7 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
 
     const gridEs = screen.getByTestId("states-grid");
     expect(gridEs.querySelector('a[href="/states/ca"]')).toHaveTextContent("Confirmado · 7");
-    expect(gridEs.querySelector('a[href="/states/tx"]')).toHaveTextContent("En revisión");
+    expect(gridEs.querySelector('a[href="/states/tx"]')).not.toHaveTextContent("En revisión");
     view.unmount();
 
     // Standalone USStateMap updates territory/state status when coverage changes

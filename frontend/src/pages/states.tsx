@@ -20,7 +20,6 @@ import {
   NATIONAL_LEGAL_AID,
   type StateRegion,
 } from "@/lib/states";
-import { getStateColorTheme } from "@/lib/state-colors";
 
 const REGION_LABELS_ES: Record<"All" | StateRegion, string> = {
   All: "Todos",
@@ -84,6 +83,13 @@ export default function StatesPage() {
             <p data-testid="states-coverage-lead" className="ctl-lead m-0 max-w-xl text-[var(--on-dark-2)]">
               {coverageLead}
             </p>
+            <a
+              href="#national-help-heading"
+              data-testid="states-legal-help-link"
+              className="mt-5 inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-body)] font-semibold text-[var(--on-dark)] underline underline-offset-4"
+            >
+              {t("states_legal_help_now")}
+            </a>
           </div>
         </section>
 
@@ -92,7 +98,7 @@ export default function StatesPage() {
           {/* Map */}
           <section
             aria-label={lang === "es" ? "Mapa de estados" : "US states map"}
-            className="order-2 bg-[var(--paper)] py-10 md:order-1"
+            className="hidden bg-[var(--paper)] py-10 md:order-1 md:block"
           >
             <div className="ctl-container max-w-4xl">
               <USStateMap onStateClick={handleMapClick} />
@@ -184,61 +190,38 @@ export default function StatesPage() {
                   </p>
                 </Card>
               ) : (
-                <div data-testid="states-grid" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <ul data-testid="states-grid" className="m-0 grid list-none grid-cols-1 p-0 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-3">
                   {filtered.map((state) => {
-                    const theme = getStateColorTheme(state.code);
                     const displayName = getStateDisplayName(state.code, lang);
                     const cov = getPlaceCoverage(state.code);
                     const status = getPlaceCoverageStatus(state.code);
                     const isConfirmed = status === "confirmed";
                     return (
-                      <Link
-                        key={state.code}
-                        href={`/states/${state.code.toLowerCase()}`}
-                        data-coverage-status={status}
-                        className="flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline hover:bg-[var(--paper-2)]"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={
-                              isConfirmed
-                                ? theme.surface === "dark"
-                                  ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
-                                  : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
-                                : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
-                            }
-                            style={isConfirmed ? { backgroundColor: theme.bgVar } : undefined}
-                          >
-                            {state.code}
+                      <li key={state.code} className="border-b border-[var(--ink)]/15">
+                        <Link
+                          href={`/states/${state.code.toLowerCase()}`}
+                          data-coverage-status={status}
+                          className="flex min-h-[52px] items-center justify-between gap-3 px-2 text-[var(--ink)] no-underline hover:bg-[var(--paper-2)]"
+                        >
+                          <span className="min-w-0 truncate font-sans text-[length:var(--text-body)] font-semibold">
+                            {displayName}
                           </span>
-                          <div className="min-w-0">
-                            <div className="truncate font-display text-[length:var(--text-lead)] font-medium leading-tight text-[var(--ink)]">
-                              {displayName}
-                            </div>
-                            <div className="mt-1">
-                              {isConfirmed ? (
-                                <span className="ctl-label inline-flex items-center gap-1 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-2 py-0.5 text-[var(--ink)]">
-                                  <span aria-hidden="true">✓</span>
-                                  <span>
-                                    {t("coverage_status_confirmed")} · {cov.confirmed}
-                                  </span>
-                                </span>
-                              ) : (
-                                <span className="ctl-label inline-flex items-center gap-1 text-[var(--ink-2)]">
-                                  <span aria-hidden="true">·</span>
-                                  <span>{t("coverage_status_checking")}</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <span aria-hidden="true" className="font-sans text-[length:var(--text-lead)] text-[var(--action)]">
-                          →
-                        </span>
-                      </Link>
+                          <span className="flex shrink-0 items-center gap-3">
+                            {isConfirmed && (
+                              <span className="ctl-label text-[var(--ink)]">
+                                <span aria-hidden="true">✓ </span>
+                                {t("coverage_status_confirmed")} · {cov.confirmed}
+                              </span>
+                            )}
+                            <span className="font-mono text-[length:var(--text-label)] text-[var(--ink-2)]">
+                              {state.code}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )}
             </div>
           </section>

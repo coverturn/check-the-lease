@@ -169,7 +169,7 @@ export function FileDrop({
           onDragLeave={handleDrag}
           onDrop={handleDrop}
           className={cn(
-            "flex min-h-[176px] flex-col items-center justify-center text-center rounded-[var(--radius-md)] border-2 border-dashed px-5 py-7",
+            "flex min-h-[176px] flex-col items-center justify-center text-center rounded-[var(--radius-md)] border-[1.5px] border-dashed px-5 py-7",
             "cursor-pointer transition-colors duration-150",
             dragging
               ? "border-[var(--action)] bg-[var(--tint-sun)]"
@@ -215,7 +215,7 @@ export function FileDrop({
           </span>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-4">
+        <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper)] px-4 py-4">
           <div className="flex items-center gap-3 min-w-0">
             <div
               aria-hidden="true"

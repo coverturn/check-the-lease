@@ -67,7 +67,7 @@ describe("Home to Check to Results flow", () => {
 
     // Tapping Check my lease without a file shows the error
     fireEvent.click(screen.getByRole("button", { name: /^check my lease$/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/add your lease first/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/choose your lease file first/i);
 
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(fileInput).not.toBeNull();

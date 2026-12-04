@@ -121,7 +121,7 @@ describe("guard: mock coverage and legacy fallback must never claim any confirme
     const gridEn = screen.getByTestId("states-grid");
     expect(gridEn.querySelectorAll('[data-coverage-status="confirmed"]')).toHaveLength(0);
     expect(gridEn.querySelectorAll('[data-coverage-status="being_checked"]')).toHaveLength(56);
-    expect(gridEn.querySelector('a[href="/states/ca"]')).toHaveTextContent("Being checked");
+    expect(gridEn.querySelector('a[href="/states/ca"]')).not.toHaveTextContent("Being checked");
     view.unmount();
 
     view = renderWithLang("es", <StatesPage />);
@@ -131,7 +131,7 @@ describe("guard: mock coverage and legacy fallback must never claim any confirme
     const gridEs = screen.getByTestId("states-grid");
     expect(gridEs.querySelectorAll('[data-coverage-status="confirmed"]')).toHaveLength(0);
     expect(gridEs.querySelectorAll('[data-coverage-status="being_checked"]')).toHaveLength(56);
-    expect(gridEs.querySelector('a[href="/states/ca"]')).toHaveTextContent("En revisión");
+    expect(gridEs.querySelector('a[href="/states/ca"]')).not.toHaveTextContent("En revisión");
     view.unmount();
 
     // /states/ca in EN & ES with SHOW_UNCONFIRMED=true and SHOW_UNCONFIRMED=false: zero Confirmed badges or Nov 30 dates

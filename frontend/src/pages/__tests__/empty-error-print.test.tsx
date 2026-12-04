@@ -33,7 +33,7 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
         "en",
         {
           submit: /^Check my lease$/i,
-          noFile: "Add your lease first.",
+          noFile: "Choose your lease file first.",
           wrongType: "We can't read that file type. Use PDF, Word or text.",
           tooLarge: "That file is too big. The limit is 25 MB.",
         },
@@ -42,7 +42,7 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
         "es",
         {
           submit: /^Revisar mi contrato$/i,
-          noFile: "Sube tu contrato primero.",
+          noFile: "Elige primero el archivo de tu contrato.",
           wrongType: "No podemos leer ese tipo de archivo. Usa PDF, Word o texto.",
           tooLarge: "Ese archivo es muy grande. El límite es 25 MB.",
         },

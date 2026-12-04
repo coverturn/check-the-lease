@@ -264,8 +264,8 @@ export const T = {
   check_s2_heading: { en: "Upload your lease.", es: "Sube tu contrato." },
   check_s2_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
   check_s2_paper_tip: {
-    en: "Paper? Scan it to PDF with your phone.",
-    es: "¿En papel? Escanéalo a PDF con tu teléfono.",
+    en: "Paper? Take clear photos or scan to PDF.",
+    es: "¿En papel? Tómale fotos claras o escanéalo a PDF.",
   },
   check_s2_sample: {
     en: "Try our sample lease",
@@ -276,8 +276,13 @@ export const T = {
     es: "Todavía no confirmamos las reglas de {state}. Usa el reporte como guía.",
   },
   check_s2_err_missing: {
-    en: "Add your lease first.",
-    es: "Sube tu contrato primero.",
+    en: "Choose your lease file first.",
+    es: "Elige primero el archivo de tu contrato.",
+  },
+  states_legal_help_now: { en: "Get free legal help now", es: "Consigue ayuda legal gratis ahora" },
+  check_states_preview_line: {
+    en: "We have not confirmed any state's rules yet. You can still check your lease.",
+    es: "Todavía no confirmamos las reglas de ningún estado. Aun así puedes revisar tu contrato.",
   },
 
   check_back: { en: "Back", es: "Atrás" },
