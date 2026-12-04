@@ -7,7 +7,6 @@ import CheckPage from "@/pages/check";
 import StatesPage from "@/pages/states";
 import StateDetailPage from "@/pages/state-detail";
 import ResultsPage from "@/pages/results";
-import HowItWorksPage from "@/pages/how-it-works";
 import AboutPage from "@/pages/about";
 import BuildLogPage from "@/pages/build-log";
 import NotFoundPage from "@/pages/not-found";
@@ -168,7 +167,6 @@ describe("language parity (English and Spanish interface strings)", () => {
       { name: "Results Wrong State", url: "/results/demo?view=wrong-state", ui: <ResultsPage id="demo" /> },
       { name: "Results Unreadable", url: "/results/demo?view=unreadable", ui: <ResultsPage id="demo" /> },
       { name: "Results Error", url: "/results/demo?view=error", ui: <ResultsPage id="demo" /> },
-      { name: "How it works", url: "/how-it-works", ui: <HowItWorksPage /> },
       { name: "About", url: "/about", ui: <AboutPage /> },
       { name: "Build log", url: "/build-log", ui: <BuildLogPage /> },
       { name: "Not found", url: "/nope", ui: <NotFoundPage /> },

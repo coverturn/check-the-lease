@@ -11,7 +11,6 @@ const Results = lazy(() => import("@/pages/results"));
 const StatesPage = lazy(() => import("@/pages/states"));
 const StateDetailPage = lazy(() => import("@/pages/state-detail"));
 const HowItsBuilt = lazy(() => import("@/pages/how-its-built"));
-const HowItWorks = lazy(() => import("@/pages/how-it-works"));
 const About = lazy(() => import("@/pages/about"));
 const BuildLog = lazy(() => import("@/pages/build-log"));
 const Privacy = lazy(() => import("@/pages/privacy"));
@@ -45,9 +44,6 @@ function getImmediateRouteTitle(pathname: string, lang: "en" | "es"): string {
   }
   if (path.startsWith("/states/")) {
     return isEs ? "Reglas por estado · Check the Lease" : "State renter rules · Check the Lease";
-  }
-  if (path === "/how-it-works") {
-    return isEs ? "Cómo funciona · Check the Lease" : "How it works · Check the Lease";
   }
   if (path === "/how-its-built") {
     return isEs
@@ -92,6 +88,14 @@ function RouteChromeSync() {
   return null;
 }
 
+/** The old How it works page now lives as a section on the home page. */
+function HowItWorksRedirect() {
+  useEffect(() => {
+    window.location.replace("/#how-it-works");
+  }, []);
+  return <PageFallback />;
+}
+
 function PageFallback() {
   return <div className="min-h-dvh bg-[var(--paper)]" aria-busy="true" />;
 }
@@ -110,7 +114,7 @@ function AppRoutes() {
           <Route path="/states/:code" component={StateDetailPage} />
           <Route path="/resources">{() => <Redirect to="/states" replace />}</Route>
           <Route path="/how-its-built" component={HowItsBuilt} />
-          <Route path="/how-it-works" component={HowItWorks} />
+          <Route path="/how-it-works" component={HowItWorksRedirect} />
           <Route path="/about" component={About} />
           <Route path="/build-log" component={BuildLog} />
           <Route path="/privacy" component={Privacy} />

@@ -441,13 +441,6 @@ const appShellRoutes = [
     crumbName: "Sample report",
   },
   {
-    route: "/how-it-works",
-    title: "How it works · Check the Lease",
-    description: "How Check the Lease reads your lease and shows what looks risky.",
-    ogImage: OG_IMAGES.home,
-    crumbName: "How it works",
-  },
-  {
     route: "/how-its-built",
     title: "For developers · How Check the Lease is built",
     description: "How Check the Lease is built, checked, and tested.",
@@ -543,7 +536,6 @@ const staticUrls = [
   "/check",
   "/states",
   "/how-its-built",
-  "/how-it-works",
   "/about",
   "/build-log",
   "/privacy",

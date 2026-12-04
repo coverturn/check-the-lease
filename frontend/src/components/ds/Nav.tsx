@@ -15,7 +15,7 @@ export function Wordmark({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   return (
     <span
       className={cn(
-        "inline-block shrink-0 -rotate-1 border-2 border-[var(--ink)] bg-[var(--sun)] font-display font-semibold tracking-[-0.02em] text-[var(--ink)] shadow-[var(--shadow-control)]",
+        "inline-block shrink-0 -rotate-1 border-2 border-[var(--ink)] bg-[var(--sun)] font-display font-semibold tracking-[-0.02em] text-[var(--ink)]",
         sizeClasses,
       )}
     >
@@ -116,10 +116,11 @@ export function Nav({ hideOnScrollDown = false, onHiddenChange }: NavProps = {})
           <button
             type="button"
             onClick={toggleLang}
-            aria-label={lang === "en" ? "ES · Switch language to Spanish" : "EN · Cambiar idioma a inglés"}
-            className="min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)] hover:bg-[var(--paper)] cursor-pointer"
+            lang={lang === "en" ? "es" : "en"}
+            aria-label={lang === "en" ? "Español · Switch language to Spanish" : "English · Cambiar idioma a inglés"}
+            className="min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--paper)] cursor-pointer"
           >
-            {lang === "en" ? "ES" : "EN"}
+            {lang === "en" ? "Español" : "English"}
           </button>
 
           <Button href="/check" variant="secondary" size="md">
@@ -132,10 +133,11 @@ export function Nav({ hideOnScrollDown = false, onHiddenChange }: NavProps = {})
           <button
             type="button"
             onClick={toggleLang}
-            aria-label={lang === "en" ? "ES · Switch language to Spanish" : "EN · Cambiar idioma a inglés"}
-            className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold uppercase text-[var(--ink)] cursor-pointer"
+            lang={lang === "en" ? "es" : "en"}
+            aria-label={lang === "en" ? "Español · Switch language to Spanish" : "English · Cambiar idioma a inglés"}
+            className="min-h-[44px] min-w-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-2.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
           >
-            {lang === "en" ? "ES" : "EN"}
+            {lang === "en" ? "Español" : "English"}
           </button>
 
           <button
@@ -174,14 +176,13 @@ export function Nav({ hideOnScrollDown = false, onHiddenChange }: NavProps = {})
               {t("nav_state_guides")}
             </Link>
 
-            <Link
-              href="/how-it-works"
+            <a
+              href="/#how-it-works"
               onClick={() => setMenuOpen(false)}
-              aria-current={loc === "/how-it-works" ? "page" : undefined}
               className="flex min-h-[44px] items-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] no-underline"
             >
               {t("footer_how_it_works")}
-            </Link>
+            </a>
 
             <Link
               href="/results/demo"

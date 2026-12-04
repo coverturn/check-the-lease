@@ -10,7 +10,6 @@ import CheckPage from "@/pages/check";
 import StatesPage from "@/pages/states";
 import StateDetailPage from "@/pages/state-detail";
 import ResultsPage from "@/pages/results";
-import HowItWorksPage from "@/pages/how-it-works";
 import AboutPage from "@/pages/about";
 
 vi.mock("react-simple-maps", () => ({
@@ -76,7 +75,6 @@ describe("accessibility: axe-core & WCAG AA contrast", () => {
     expect(await runAxeOn("/states", <StatesPage />)).toEqual([]);
     expect(await runAxeOn("/states/ca", <StateDetailPage code="CA" />)).toEqual([]);
     expect(await runAxeOn("/results/demo", <ResultsPage id="demo" />)).toEqual([]);
-    expect(await runAxeOn("/how-it-works", <HowItWorksPage />)).toEqual([]);
     expect(await runAxeOn("/about", <AboutPage />)).toEqual([]);
   }, 20000);
 

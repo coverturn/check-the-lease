@@ -9,7 +9,6 @@ import CheckPage from "@/pages/check";
 import StatesPage from "@/pages/states";
 import StateDetailPage from "@/pages/state-detail";
 import ResultsPage from "@/pages/results";
-import HowItWorksPage from "@/pages/how-it-works";
 import HowItsBuiltPage from "@/pages/how-its-built";
 import AboutPage from "@/pages/about";
 import BuildLogPage from "@/pages/build-log";
@@ -124,7 +123,6 @@ describe("SEO basics (EN & ES), static OG share images, truthful JSON-LD, and CI
       { path: "/states", expectedOgImage: "https://checkthelease.com/og/states.png", renderEl: () => <StatesPage /> },
       { path: "/states/ca", expectedOgImage: "https://checkthelease.com/og/states.png", renderEl: () => <StateDetailPage code="ca" /> },
       { path: "/results/demo", expectedOgImage: "https://checkthelease.com/og/report.png", renderEl: () => <ResultsPage id="demo" /> },
-      { path: "/how-it-works", expectedOgImage: "https://checkthelease.com/og/home.png", renderEl: () => <HowItWorksPage /> },
       { path: "/how-its-built", expectedOgImage: "https://checkthelease.com/og/home.png", renderEl: () => <HowItsBuiltPage /> },
       { path: "/about", expectedOgImage: "https://checkthelease.com/og/home.png", renderEl: () => <AboutPage /> },
       { path: "/build-log", expectedOgImage: "https://checkthelease.com/og/home.png", renderEl: () => <BuildLogPage /> },

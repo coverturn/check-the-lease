@@ -85,7 +85,7 @@ const ENUM_VALUE_GUARDS: Record<string, Set<string>> = {
     "unsupported_place",
   ]),
   tab: new Set(["flags", "terms", "missing", "questions", "ask"]),
-  action: new Set(["copy", "print", "copy_message"]),
+  action: new Set(["copy", "print", "copy_message", "copy_message_english"]),
   rating: new Set(["up", "down"]),
   mode: new Set(["mock", "live"]),
 };
@@ -95,7 +95,6 @@ const KNOWN_STATIC_PAGES = new Set([
   "/",
   "/check",
   "/states",
-  "/how-it-works",
   "/how-its-built",
   "/about",
   "/build-log",

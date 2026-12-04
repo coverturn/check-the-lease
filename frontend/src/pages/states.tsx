@@ -100,7 +100,7 @@ export default function StatesPage() {
             aria-label={lang === "es" ? "Mapa de estados" : "US states map"}
             className="hidden bg-[var(--paper)] py-10 md:order-1 md:block"
           >
-            <div className="ctl-container max-w-4xl">
+            <div className="ctl-container">
               <USStateMap onStateClick={handleMapClick} />
             </div>
           </section>

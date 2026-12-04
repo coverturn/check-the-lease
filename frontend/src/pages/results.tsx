@@ -208,6 +208,7 @@ export default function Results(
 
   const { lang } = useLanguage();
   const t = useT(lang);
+  const tEn = useT("en");
 
   const [{ intake, result, needsLiveFetchId }, setLoaded] = useState<{
     intake: ScanIntake | null;
@@ -346,10 +347,11 @@ export default function Results(
   const stateObj = useMemo(() => getStateByCode(stateCode), [stateCode]);
   const placeHasAuditedData = Boolean(stateObj?.hasAuditedFile);
   const placeCoverage = useMemo(() => getPlaceCoverage(stateCode), [stateCode]);
+  const placeCheckedDateRaw = stateObj?.hasAuditedFile
+    ? (stateObj.lastChecked ?? placeCoverage.last_checked)
+    : placeCoverage.last_checked;
   const placeCheckedDateFormatted = useMemo(() => {
-    const raw = stateObj?.hasAuditedFile
-      ? (stateObj.lastChecked ?? placeCoverage.last_checked)
-      : placeCoverage.last_checked;
+    const raw = placeCheckedDateRaw;
     if (raw) return formatRuleDate(raw, lang) ?? raw;
     return stateObj?.lawCheck ? stateObj.lawCheck.date[lang] : null;
   }, [stateObj, placeCoverage, lang]);
@@ -461,53 +463,55 @@ export default function Results(
     return issue.what_you_can_do || t("flag_default_renter_action");
   };
 
-  // Tailor editable copy message strictly by (perspective, stage) with place name + checked date from data
-  const defaultCopyMessage = useMemo(() => {
+  // Tailor editable copy message strictly by (perspective, stage) with place name + checked date from data.
+  // Built from a translator + issues so the Spanish page can also offer an English copy.
+  const buildCopyMessage = (
+    tr: (key: string) => string,
+    issues: PotentialIssue[],
+    qs: string[],
+    place: string,
+    checkedDate: string | null,
+  ): string => {
     if (isLandlord) {
-      const intro = placeCheckedDateFormatted
-        ? t("results_msg_landlord_intro_checked")
-            .replace("{place}", stateName)
-            .replace("{date}", placeCheckedDateFormatted)
-        : t("results_msg_landlord_intro_unchecked").replace(
-            "{place}",
-            stateName,
-          );
-      const bullets =
-        sortedIssues.length > 0
-          ? sortedIssues.map((item) => {
-              const loc = item.location ? `[${item.location}] ` : "";
-              const cit = item.citation ? ` (${item.citation})` : "";
-              return `- ${loc}${item.title}${cit}`;
-            })
-          : [];
-      return [intro, "", ...bullets, "", t("results_msg_landlord_close")].join(
-        "\n",
-      );
+      const intro = checkedDate
+        ? tr("results_msg_landlord_intro_checked").replace("{place}", place).replace("{date}", checkedDate)
+        : tr("results_msg_landlord_intro_unchecked").replace("{place}", place);
+      const bullets = issues.map((item) => {
+        const loc = item.location ? `[${item.location}] ` : "";
+        const cit = item.citation ? ` (${item.citation})` : "";
+        return `- ${loc}${item.title}${cit}`;
+      });
+      return [intro, "", ...bullets, "", tr("results_msg_landlord_close")].join("\n");
     }
-
     const intro = isSigned
-      ? placeCheckedDateFormatted
-        ? t("results_msg_signed_intro_checked")
-            .replace("{place}", stateName)
-            .replace("{date}", placeCheckedDateFormatted)
-        : t("results_msg_signed_intro_unchecked").replace("{place}", stateName)
-      : placeCheckedDateFormatted
-        ? t("results_msg_intro_checked")
-            .replace("{place}", stateName)
-            .replace("{date}", placeCheckedDateFormatted)
-        : t("results_msg_intro_unchecked").replace("{place}", stateName);
-    const bullets = questions.map((q) => `- ${q}`);
-    return [intro, "", ...bullets, "", t("results_msg_thanks")].join("\n");
-  }, [
-    isLandlord,
-    isSigned,
-    sortedIssues,
-    questions,
-    lang,
-    stateName,
-    placeCheckedDateFormatted,
-    t,
-  ]);
+      ? checkedDate
+        ? tr("results_msg_signed_intro_checked").replace("{place}", place).replace("{date}", checkedDate)
+        : tr("results_msg_signed_intro_unchecked").replace("{place}", place)
+      : checkedDate
+        ? tr("results_msg_intro_checked").replace("{place}", place).replace("{date}", checkedDate)
+        : tr("results_msg_intro_unchecked").replace("{place}", place);
+    const bullets = qs.map((q) => `- ${q}`);
+    return [intro, "", ...bullets, "", tr("results_msg_thanks")].join("\n");
+  };
+
+  const defaultCopyMessage = useMemo(
+    () => buildCopyMessage(t as (key: string) => string, sortedIssues, questions, stateName, placeCheckedDateFormatted),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLandlord, isSigned, sortedIssues, questions, lang, stateName, placeCheckedDateFormatted, t],
+  );
+
+  // English copy for the Spanish page. Only offered when an English version of the
+  // report exists (the sample report); live reports are read in one language.
+  const englishCopyMessage = useMemo(() => {
+    if (lang !== "es" || !isDemo || !intake || failureView) return null;
+    const enResult = buildMockScanResult({ ...intake, language: "en" }, "demo");
+    const enIssues = [...enResult.potential_issues].sort(
+      (a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity],
+    );
+    const enDate = placeCheckedDateRaw ? (formatRuleDate(placeCheckedDateRaw, "en") ?? placeCheckedDateRaw) : null;
+    return buildCopyMessage(tEn as (key: string) => string, enIssues, enResult.questions ?? [], getStateDisplayName(stateCode, "en") || stateCode, enDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, isDemo, intake, failureView, isLandlord, isSigned, stateCode]);
 
   useEffect(() => {
     setMessageDraft(defaultCopyMessage);
@@ -582,7 +586,7 @@ export default function Results(
           className={`flex flex-1 items-center justify-center py-16 ${stateConfig.bg}`}
           role="main"
         >
-          <div className="ctl-container max-w-lg text-center">
+          <div className="ctl-container ctl-measure">
             <div
               data-surface="light"
               role={stateConfig.isAlert ? "alert" : "status"}
@@ -592,7 +596,7 @@ export default function Results(
               <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
                 {stateConfig.title}
               </h1>
-              <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
+              <p className="ctl-lead m-0 mb-7 max-w-md text-[var(--ink-2)]">
                 {stateConfig.body}
               </p>
               <Button href={stateConfig.href} variant="primary" size="lg">
@@ -616,7 +620,7 @@ export default function Results(
           className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16"
           role="main"
         >
-          <div className="ctl-container max-w-lg text-center">
+          <div className="ctl-container ctl-measure">
             <div
               role="status"
               aria-live="polite"
@@ -626,7 +630,7 @@ export default function Results(
               <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
                 {t("results_loading_title")}
               </h1>
-              <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
+              <p className="ctl-lead m-0 mb-7 max-w-md text-[var(--ink-2)]">
                 {reportSlow || failureView === "slow"
                   ? t("results_slow_body")
                   : t("check_progress_wait")}
@@ -661,13 +665,13 @@ export default function Results(
           className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16"
           role="main"
         >
-          <div className="ctl-container max-w-lg text-center">
+          <div className="ctl-container ctl-measure">
             <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10">
               <ReportStateVisual kind="empty" />
               <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
                 {t("results_empty_title")}
               </h1>
-              <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
+              <p className="ctl-lead m-0 mb-7 max-w-md text-[var(--ink-2)]">
                 {t("results_empty_body")}
               </p>
               <Button href="/check" variant="primary" size="lg">
@@ -732,6 +736,19 @@ export default function Results(
         : undefined);
     return status === "unverified" || !placeHasAuditedData;
   });
+
+  const [englishCopied, setEnglishCopied] = useState(false);
+  const handleCopyEnglish = async () => {
+    if (!englishCopyMessage) return;
+    try {
+      await navigator.clipboard.writeText(englishCopyMessage);
+      setEnglishCopied(true);
+      setTimeout(() => setEnglishCopied(false), 2500);
+    } catch {
+      /* ignore */
+    }
+    track("exported_or_copied", { state: stateCode, language: lang, action: "copy_message_english" });
+  };
 
   const handleCopyMessage = async () => {
     const text = messageDraft.trim() || defaultCopyMessage;
@@ -1080,6 +1097,17 @@ export default function Results(
                       ? t("results_msg_landlord_cta")
                       : t("results_msg_cta")}
                 </Button>
+
+                {englishCopyMessage && (
+                  <button
+                    type="button"
+                    data-testid="results-copy-english"
+                    onClick={() => void handleCopyEnglish()}
+                    className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)] cursor-pointer"
+                  >
+                    {englishCopied ? t("results_copied") : t("results_copy_english")}
+                  </button>
+                )}
 
                 <button
                   type="button"

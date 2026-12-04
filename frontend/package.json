@@ -7,7 +7,7 @@
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "validate:audited": "node scripts/validate-audited.mjs",
     "check:budget": "node scripts/check-perf-budget.mjs",
-    "build": "node scripts/validate-audited.mjs && tsc -p tsconfig.json --noEmit && vite build --config vite.config.ts && node scripts/prerender.mjs && node scripts/check-perf-budget.mjs",
+    "build": "node scripts/validate-audited.mjs && tsc -p tsconfig.json --noEmit && vite build --config vite.config.ts && node scripts/prerender.mjs && node scripts/check-headers.mjs && node scripts/check-perf-budget.mjs",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
@@ -15,7 +15,8 @@
   "overrides": {
     "esbuild": "0.25.12",
     "@esbuild/linux-x64": "0.25.12",
-    "@esbuild/linux-arm64": "0.25.12"
+    "@esbuild/linux-arm64": "0.25.12",
+    "d3-color": "^3.1.0"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",

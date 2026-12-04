@@ -159,7 +159,7 @@ export default function HowItsBuilt() {
             </div>
 
             {/* Compact visual diagram of the 8 steps */}
-            <figure className="m-0 mb-6 overflow-x-auto rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 sm:p-6">
+            <figure className="m-0 mb-6 hidden min-w-0 overflow-x-auto rounded-[var(--radius-md)] md:block border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 sm:p-6">
               <svg
                 viewBox="0 0 920 120"
                 className="block h-auto min-w-[700px] w-full"
@@ -359,10 +359,10 @@ export default function HowItsBuilt() {
                   href={file.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ctl-card-interactive flex flex-col justify-between gap-2 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                  className="ctl-card-interactive flex min-w-0 flex-col justify-between gap-2 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-[length:var(--text-small)] font-semibold text-[var(--navy)]">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <span className="min-w-0 font-mono text-[length:var(--text-small)] font-semibold text-[var(--navy)] [overflow-wrap:anywhere]">
                       {file.label}
                     </span>
                     <span aria-hidden="true" className="font-mono text-[var(--action)]">

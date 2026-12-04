@@ -163,7 +163,7 @@ export default function BuildLog() {
               <h2 id="casestudy-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
                 {isEs ? "Lo que aprendimos" : "What we found and fixed"}
               </h2>
-              <Card padding="sm" shadow="none" className="overflow-x-auto">
+              <Card padding="sm" shadow="none" className="min-w-0 max-w-full overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b-2 border-[var(--ink)]">

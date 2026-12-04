@@ -12,7 +12,7 @@ export function Footer() {
     { label: t("footer_check_lease"), href: "/check" },
     { label: t("footer_state_guides"), href: "/states" },
     { label: t("footer_sample_report"), href: "/results/demo" },
-    { label: t("footer_how_it_works"), href: "/how-it-works" },
+    { label: t("footer_how_it_works"), href: "/#how-it-works" },
     { label: t("footer_about"), href: "/about" },
     { label: t("footer_privacy"), href: "/privacy" },
     { label: t("footer_terms"), href: "/terms" },
@@ -42,12 +42,21 @@ export function Footer() {
         <ul className="m-0 mb-5 flex list-none flex-wrap gap-x-5 gap-y-0.5 p-0">
           {links.map((item) => (
             <li key={item.href}>
-              <Link
-                href={item.href}
-                className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] text-[var(--on-dark-2)] no-underline hover:text-[var(--on-dark)] hover:underline underline-offset-4"
-              >
-                {item.label}
-              </Link>
+              {item.href.includes("#") ? (
+                <a
+                  href={item.href}
+                  className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] text-[var(--on-dark-2)] no-underline hover:text-[var(--on-dark)] hover:underline underline-offset-4"
+                >
+                  {item.label}
+                </a>
+              ) : (
+                <Link
+                  href={item.href}
+                  className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] text-[var(--on-dark-2)] no-underline hover:text-[var(--on-dark)] hover:underline underline-offset-4"
+                >
+                  {item.label}
+                </Link>
+              )}
             </li>
           ))}
           <li>

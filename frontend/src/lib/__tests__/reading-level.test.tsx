@@ -10,7 +10,6 @@ import CheckPage from "@/pages/check";
 import StatesPage from "@/pages/states";
 import StateDetailPage from "@/pages/state-detail";
 import ResultsPage from "@/pages/results";
-import HowItWorksPage from "@/pages/how-it-works";
 import AboutPage from "@/pages/about";
 import BuildLogPage from "@/pages/build-log";
 import NotFoundPage from "@/pages/not-found";
@@ -139,7 +138,6 @@ describe("reading level & plain-language rules (Rule 3 from day-5c-restructure)"
       { name: "States (/states)", url: "/states", ui: <StatesPage />, exclude: "[data-testid='states-grid'], ul" },
       { name: "State portal (/states/ca)", url: "/states/ca", ui: <StateDetailPage />, exclude: "ul, ol" },
       { name: "Report (/results/demo)", url: "/results/demo", ui: <ResultsPage id="demo" /> },
-      { name: "How it works (/how-it-works)", url: "/how-it-works", ui: <HowItWorksPage /> },
       { name: "About (/about)", url: "/about", ui: <AboutPage /> },
       { name: "Build log (/build-log)", url: "/build-log", ui: <BuildLogPage /> },
       { name: "Not found (/404)", url: "/nope", ui: <NotFoundPage /> },
@@ -206,7 +204,6 @@ describe("reading level & plain-language rules (Rule 3 from day-5c-restructure)"
       "src/pages/states.tsx",
       "src/pages/state-detail.tsx",
       "src/pages/results.tsx",
-      "src/pages/how-it-works.tsx",
       "src/pages/about.tsx",
       "src/pages/build-log.tsx",
       "src/pages/not-found.tsx",
@@ -221,7 +218,6 @@ describe("reading level & plain-language rules (Rule 3 from day-5c-restructure)"
       { name: "Check 3", url: "/check?step=3&state=CA", ui: <CheckPage /> },
       { name: "States", url: "/states", ui: <StatesPage /> },
       { name: "Results", url: "/results/demo", ui: <ResultsPage id="demo" /> },
-      { name: "How it works", url: "/how-it-works", ui: <HowItWorksPage /> },
       { name: "About", url: "/about", ui: <AboutPage /> },
       { name: "Build log", url: "/build-log", ui: <BuildLogPage /> },
     ];

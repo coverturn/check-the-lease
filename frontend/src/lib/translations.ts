@@ -412,6 +412,7 @@ export const T = {
   results_count_medium: { en: "medium", es: "medio" },
   results_count_low: { en: "low", es: "bajo" },
   results_copied: { en: "Copied", es: "Copiado" },
+  results_copy_english: { en: "Copy in English", es: "Copiar en inglés" },
   results_print: {
     en: "Save as PDF",
     es: "Guardar PDF",

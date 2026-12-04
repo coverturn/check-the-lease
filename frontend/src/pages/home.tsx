@@ -65,44 +65,44 @@ export default function Home() {
       key: "deposit",
       label: t("home_topic_deposit"),
       desc: t("home_topic_deposit_desc"),
-      icon: <IconLock size={44} />,
+      icon: <IconLock size={26} />,
     },
     {
       key: "entry",
       label: t("home_topic_entry"),
       desc: t("home_topic_entry_desc"),
-      icon: <IconKey size={44} />,
+      icon: <IconKey size={26} />,
     },
     {
       key: "repairs",
       label: t("home_topic_repairs"),
       desc: t("home_topic_repairs_desc"),
-      icon: <IconHouseSmall size={44} />,
+      icon: <IconHouseSmall size={26} />,
     },
     {
       key: "fees",
       label: t("home_topic_late_fees"),
       desc: t("home_topic_late_fees_desc"),
-      icon: <IconClock size={44} />,
+      icon: <IconClock size={26} />,
     },
     {
       key: "ending",
       label: t("home_topic_ending"),
       desc: t("home_topic_ending_desc"),
-      icon: <IconCalendar size={44} />,
+      icon: <IconCalendar size={26} />,
     },
     {
       key: "eviction",
       label: t("home_topic_eviction"),
       desc: t("home_topic_eviction_desc"),
-      icon: <IconDocumentSmall size={44} />,
+      icon: <IconDocumentSmall size={26} />,
     },
   ];
 
   const trustFacts = [
-    { key: "privacy", text: t("home_trust_1"), icon: <IconShield size={40} /> },
-    { key: "law", text: t("home_trust_2"), icon: <IconScale size={40} /> },
-    { key: "advice", text: t("home_trust_3"), icon: <IconHelp size={40} /> },
+    { key: "privacy", text: t("home_trust_1"), icon: <IconShield size={26} /> },
+    { key: "law", text: t("home_trust_2"), icon: <IconScale size={26} /> },
+    { key: "advice", text: t("home_trust_3"), icon: <IconHelp size={26} /> },
   ];
 
   const steps = [
@@ -264,7 +264,7 @@ export default function Home() {
           data-band="forest"
           className="border-b-2 border-[var(--ink)] bg-[var(--forest)] py-14 text-[var(--on-dark)] sm:py-20"
         >
-          <div className="ctl-container max-w-5xl">
+          <div className="ctl-container">
             <h2 id="what-we-check-heading" className="ctl-h2 m-0 mb-10 text-[var(--on-dark)]">
               {t("home_what_we_check_heading")}
             </h2>
@@ -275,7 +275,7 @@ export default function Home() {
             >
               {topics.map((topic) => (
                 <li key={topic.key} className="flex flex-col items-start gap-2.5">
-                  <div className="shrink-0">{topic.icon}</div>
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--paper)] text-[var(--ink)]">{topic.icon}</div>
                   <div>
                     <h3 className="ctl-h3 m-0 text-[var(--on-dark)]">{topic.label}</h3>
                     <p className="ctl-small m-0 mt-1 text-[var(--on-dark-2)]">{topic.desc}</p>
@@ -293,7 +293,7 @@ export default function Home() {
           data-band="paper"
           className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
         >
-          <div className="ctl-container max-w-5xl">
+          <div className="ctl-container">
             <h2 id="who-heading" className="ctl-h2 m-0 text-[var(--ink)]">
               {t("home_who_heading")}
             </h2>
@@ -352,14 +352,14 @@ export default function Home() {
           data-band="navy"
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-14 text-[var(--on-dark)] sm:py-20"
         >
-          <div className="ctl-container max-w-5xl">
+          <div className="ctl-container">
             <h2 id="trust-heading" className="ctl-h2 m-0 mb-10 text-[var(--on-dark)]">
               {t("home_trust_heading")}
             </h2>
             <ul className="m-0 grid list-none grid-cols-1 gap-8 p-0 sm:grid-cols-3 sm:gap-10">
               {trustFacts.map((fact) => (
                 <li key={fact.key} className="flex flex-col items-start gap-3">
-                  <div className="shrink-0">{fact.icon}</div>
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--paper)] text-[var(--ink)]">{fact.icon}</div>
                   <span className="font-display text-[length:var(--text-h3)] leading-snug text-[var(--on-dark)]">
                     {fact.text}
                   </span>
@@ -371,12 +371,13 @@ export default function Home() {
 
         {/* (6) HOW IT WORKS (YELLOW): No cards; four numbered steps with small icons + state rules text link */}
         <section
+          id="how-it-works"
           aria-labelledby="how-heading"
           data-surface="light"
           data-band="sun"
           className="border-b-2 border-[var(--ink)] bg-[var(--sun)] py-14 text-[var(--ink)] sm:py-20"
         >
-          <div className="ctl-container max-w-5xl">
+          <div className="ctl-container">
             <h2 id="how-heading" className="ctl-h2 m-0 mb-10 text-[var(--ink)]">
               {t("home_how_heading")}
             </h2>
@@ -415,7 +416,7 @@ export default function Home() {
           data-band="paper-2"
           className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)] py-14 sm:py-20"
         >
-          <div className="ctl-container max-w-3xl">
+          <div className="ctl-container ctl-measure">
             <h2 id="faq-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_faq_heading")}
             </h2>
@@ -438,9 +439,9 @@ export default function Home() {
           aria-labelledby="closing-heading"
           data-surface="dark"
           data-band="forest"
-          className="bg-[var(--forest)] py-14 text-center text-[var(--on-dark)] sm:py-20"
+          className="bg-[var(--forest)] py-14 text-[var(--on-dark)] sm:py-20"
         >
-          <div className="ctl-container max-w-xl">
+          <div className="ctl-container ctl-measure">
             <h2 id="closing-heading" className="ctl-h2 m-0 mb-7 text-[var(--on-dark)]">
               {t("home_closing_heading")}
             </h2>

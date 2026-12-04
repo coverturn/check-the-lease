@@ -215,7 +215,7 @@ export function AskPanel({
                   setQuestion(prompt);
                   void submit(prompt);
                 }}
-                className="ctl-pressable min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2 text-left font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                className="min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2 text-left font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
               >
                 {prompt}
               </button>
@@ -232,7 +232,7 @@ export function AskPanel({
                     void submit(item.prompt);
                   }
                 }}
-                className="ctl-pressable min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2 text-left font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                className="min-h-[44px] rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2 text-left font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
               >
                 {item.prompt}
               </button>

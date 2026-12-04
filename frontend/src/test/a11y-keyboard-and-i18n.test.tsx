@@ -9,7 +9,6 @@ import CheckPage from "@/pages/check";
 import StatesPage from "@/pages/states";
 import StateDetailPage from "@/pages/state-detail";
 import ResultsPage from "@/pages/results";
-import HowItWorksPage from "@/pages/how-it-works";
 import HowItsBuiltPage from "@/pages/how-its-built";
 import AboutPage from "@/pages/about";
 import BuildLogPage from "@/pages/build-log";
@@ -57,7 +56,6 @@ describe("accessibility: bilingual axe-core, keyboard report tabs, and two-level
       { name: "Results Demo", url: "/results/demo", ui: <ResultsPage id="demo" /> },
       { name: "Results Clean", url: "/results/demo?view=clean", ui: <ResultsPage id="demo" /> },
       { name: "Results Error", url: "/results/demo?view=error", ui: <ResultsPage id="demo" /> },
-      { name: "How it works", url: "/how-it-works", ui: <HowItWorksPage /> },
       { name: "How it's built", url: "/how-its-built", ui: <HowItsBuiltPage /> },
       { name: "About", url: "/about", ui: <AboutPage /> },
       { name: "Build log", url: "/build-log", ui: <BuildLogPage /> },

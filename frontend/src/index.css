@@ -135,10 +135,15 @@
   padding-inline: clamp(16px, 4vw, 32px);
 }
 
+/* Reading column: 712px, starts at the same left edge as the logo. */
 .ctl-reading {
   width: 100%;
   max-width: var(--reading-width);
-  margin-inline: auto;
+  margin-inline: 0;
+}
+
+.ctl-measure > * {
+  max-width: var(--reading-width);
 }
 
 /* ── Typography classes ── */

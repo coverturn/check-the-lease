@@ -395,7 +395,7 @@ export default function CheckPage() {
             aria-labelledby="check-step-heading"
             className="flex-1 bg-[var(--paper)] py-8 sm:py-12"
           >
-            <div className="ctl-container mx-auto max-w-5xl">
+            <div className="ctl-container">
               <h1 id="check-step-heading" className="ctl-h2 m-0 text-[var(--ink)]">
                 {t("check_s1_heading")}
               </h1>
@@ -490,7 +490,7 @@ export default function CheckPage() {
             aria-labelledby="check-step-heading"
             className="flex flex-1 items-center bg-[var(--paper)] py-10 sm:py-14"
           >
-            <div className="ctl-container max-w-xl">
+            <div className="ctl-container ctl-measure">
               <h1 id="check-step-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
                 {t("check_q_signed_heading")}
               </h1>
@@ -507,7 +507,7 @@ export default function CheckPage() {
                     type="button"
                     data-testid={`check-stage-${val}`}
                     onClick={() => handlePickStage(val)}
-                    className="ctl-pressable min-h-[72px] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-6 py-5 text-left font-display text-[length:var(--text-h3)] font-medium text-[var(--ink)] hover:bg-[var(--sun)] cursor-pointer"
+                    className="min-h-[72px] rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper-2)] px-6 py-5 text-left font-display text-[length:var(--text-h3)] font-medium text-[var(--ink)] hover:bg-[var(--sun)] cursor-pointer"
                   >
                     {label}
                   </button>
@@ -529,7 +529,7 @@ export default function CheckPage() {
             aria-labelledby="check-step-heading"
             className="flex flex-1 items-center bg-[var(--paper)] py-10 sm:py-14"
           >
-            <div className="ctl-container max-w-xl">
+            <div className="ctl-container ctl-measure">
               <h1 id="check-step-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
                 {t("check_q_role_heading")}
               </h1>
@@ -546,7 +546,7 @@ export default function CheckPage() {
                     type="button"
                     data-testid={`check-role-${val}`}
                     onClick={() => handlePickRole(val)}
-                    className="ctl-pressable min-h-[72px] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-6 py-5 text-left font-display text-[length:var(--text-h3)] font-medium text-[var(--ink)] hover:bg-[var(--sun)] cursor-pointer"
+                    className="min-h-[72px] rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper-2)] px-6 py-5 text-left font-display text-[length:var(--text-h3)] font-medium text-[var(--ink)] hover:bg-[var(--sun)] cursor-pointer"
                   >
                     {label}
                   </button>
@@ -569,7 +569,7 @@ export default function CheckPage() {
             aria-labelledby="check-step-heading"
             className="flex flex-1 items-center bg-[var(--paper)] py-10 text-[var(--ink)] sm:py-14"
           >
-            <div className="ctl-container max-w-xl">
+            <div className="ctl-container ctl-measure">
               <h1 id="check-step-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
                 {t("check_s2_heading")}
               </h1>
@@ -651,7 +651,7 @@ export default function CheckPage() {
             aria-labelledby="check-progress-heading"
             className="flex flex-1 items-center bg-[var(--navy)] py-16 text-[var(--on-dark)]"
           >
-            <div className="ctl-container max-w-lg">
+            <div className="ctl-container ctl-measure">
               <h1 id="check-progress-heading" className="sr-only">
                 {t("check_progress_1")}
               </h1>

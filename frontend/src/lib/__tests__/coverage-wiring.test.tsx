@@ -12,7 +12,6 @@ import HomePage from "@/pages/home";
 import StatesPage from "@/pages/states";
 import StateDetailPage from "@/pages/state-detail";
 import ResultsPage from "@/pages/results";
-import HowItWorksPage from "@/pages/how-it-works";
 import HowItsBuiltPage from "@/pages/how-its-built";
 import AboutPage from "@/pages/about";
 import BuildLogPage from "@/pages/build-log";
@@ -102,7 +101,6 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
       { name: "State CA", url: "/states/ca", ui: <StateDetailPage /> },
       { name: "State TX", url: "/states/tx", ui: <StateDetailPage /> },
       { name: "Results demo", url: "/results/demo", ui: <ResultsPage id="demo" /> },
-      { name: "How it works", url: "/how-it-works", ui: <HowItWorksPage /> },
       { name: "How it's built", url: "/how-its-built", ui: <HowItsBuiltPage /> },
       { name: "About", url: "/about", ui: <AboutPage /> },
       { name: "Build log", url: "/build-log", ui: <BuildLogPage /> },
