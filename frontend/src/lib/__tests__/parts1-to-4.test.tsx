@@ -53,8 +53,16 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     const disclaimerHits = screen.getAllByText(/information, not legal advice\./i);
     expect(disclaimerHits).toHaveLength(2); // Once at verdict, once in footer
 
-    // Not-confirmed warning once per page, never inside individual finding cards
-    expect(screen.getAllByTestId("report-unconfirmed-banner")).toHaveLength(1);
+    // Not-confirmed warning once per page at body size with Find free legal help link inside
+    const unconfirmedBanners = screen.getAllByTestId("report-unconfirmed-banner");
+    expect(unconfirmedBanners).toHaveLength(1);
+    expect(unconfirmedBanners[0]).toHaveTextContent(
+      "We have not finished checking California's rules. Use this report to ask questions, not to make decisions.",
+    );
+    expect(unconfirmedBanners[0].querySelector("p")?.className).toContain("ctl-body");
+    expect(
+      within(unconfirmedBanners[0]).getByRole("link", { name: /find free legal help/i }),
+    ).toHaveAttribute("href", "/states/ca#legalaid-heading");
     expect(screen.queryByTestId("flag-verification-line")).not.toBeInTheDocument();
 
     // Order in DOM: verdict -> terms -> flags -> missing -> actions (Ask block hidden behind liveAsk flag)

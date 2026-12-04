@@ -36,7 +36,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
         "en",
         {
           h1: "Check your lease.",
-          lead: "Upload it. See what breaks your state's rules, in plain words.",
+          lead: "Upload it. See which lines may break your state's rules, in plain words.",
           quiet: "Free. No account. File not kept.",
           example: "Example",
           whatYouGet: "What you get",
@@ -66,7 +66,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
         "es",
         {
           h1: "Revisa tu contrato.",
-          lead: "Súbelo. Mira qué rompe las reglas de tu estado, en palabras simples.",
+          lead: "Súbelo. Mira qué líneas pueden romper las reglas de tu estado, en palabras simples.",
           quiet: "Gratis. Sin cuenta. No guardamos tu archivo.",
           example: "Ejemplo",
           whatYouGet: "Lo que obtienes",

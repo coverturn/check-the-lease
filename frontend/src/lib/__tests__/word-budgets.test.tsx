@@ -19,6 +19,7 @@ vi.mock("react-simple-maps", () => ({
 
 export function countWords(text: string): number {
   const cleaned = text
+    .replace(/([A-Za-z])['’]([A-Za-z])/g, "$1$2")
     .replace(/[.,!?;:()[\]"'—–/]/g, " ")
     .replace(/\s+/g, " ")
     .trim();

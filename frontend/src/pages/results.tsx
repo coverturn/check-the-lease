@@ -740,16 +740,26 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               {t("notice_title")}
             </p>
 
-            {/* Single page-level not-confirmed warning (once per page, never repeated per card) */}
+            {/* Single page-level not-confirmed warning (body size, with Find free legal help inside) */}
             {hasUnconfirmed && (
-              <p
+              <div
                 role="note"
                 data-surface="light"
                 data-testid="report-unconfirmed-banner"
-                className="ctl-small m-0 mt-5 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-3 font-medium text-[var(--ink)]"
+                className="mt-5 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-3.5 text-[var(--ink)]"
               >
-                {t("results_unconfirmed_banner")}
-              </p>
+                <p className="ctl-body m-0 font-medium text-[var(--ink)]">
+                  {t("results_unconfirmed_banner").replace("{place}", stateName)}
+                </p>
+                <p className="m-0 mt-1">
+                  <a
+                    href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
+                    className="ctl-body inline-flex min-h-[44px] items-center font-semibold text-[var(--action)] underline underline-offset-4"
+                  >
+                    {t("flag_get_help_link")}
+                  </a>
+                </p>
+              </div>
             )}
           </div>
         </section>

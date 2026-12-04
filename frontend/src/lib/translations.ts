@@ -63,8 +63,8 @@ export const T = {
   /* ── Home: Hero & Product Sections ── */
   home_h1_line1: { en: "Check your lease.", es: "Revisa tu contrato." },
   home_lead: {
-    en: "Upload it. See what breaks your state's rules, in plain words.",
-    es: "Súbelo. Mira qué rompe las reglas de tu estado, en palabras simples.",
+    en: "Upload it. See which lines may break your state's rules, in plain words.",
+    es: "Súbelo. Mira qué líneas pueden romper las reglas de tu estado, en palabras simples.",
   },
   home_cta: { en: "Check my lease", es: "Revisar mi contrato" },
   home_sample_link: {
@@ -504,8 +504,8 @@ export const T = {
     es: "Las respuestas en vivo se activan al lanzar.",
   },
   results_unconfirmed_banner: {
-    en: "Some rules in this report are not confirmed yet. Get free legal help before you act.",
-    es: "Algunas reglas de este reporte están sin confirmar. Busca ayuda legal gratis antes de actuar.",
+    en: "We have not finished checking {place}'s rules. Use this report to ask questions, not to make decisions.",
+    es: "Todavía no terminamos de revisar las reglas de {place}. Usa este reporte para hacer preguntas, no para tomar decisiones.",
   },
   results_msg_edit_label: {
     en: "Edit your message before copying",
