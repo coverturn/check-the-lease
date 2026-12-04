@@ -13,7 +13,11 @@ const VALID_COVERAGE_SOURCES = new Set(["database", "pack"]);
 const VALID_RULE_STATUSES = new Set(["confirmed", "not_confirmed", "retired"]);
 const VALID_APPROVAL_STAGES = new Set(["provisional", "final"]);
 
+// Optional keys the engine export may add (docs/schemas/coverage.schema.json).
+const COVERAGE_OPTIONAL_KEYS = new Set(["review_due"]);
+
 const COVERAGE_ALLOWED_KEYS = new Set([
+  "review_due",
   "pack_id",
   "pack_version",
   "source",
@@ -108,6 +112,7 @@ export function validateCoverageJson(data) {
   }
 
   for (const key of COVERAGE_ALLOWED_KEYS) {
+    if (COVERAGE_OPTIONAL_KEYS.has(key)) continue;
     if (!(key in data)) {
       errors.push(`Missing required property "${key}"`);
     }
@@ -118,6 +123,9 @@ export function validateCoverageJson(data) {
     }
   }
 
+  if ("review_due" in data && !Array.isArray(data.review_due)) {
+    errors.push('"review_due" must be an array');
+  }
   if (typeof data.pack_id !== "string") errors.push('"pack_id" must be a string');
   if (typeof data.pack_version !== "string") errors.push('"pack_version" must be a string');
   if (!VALID_COVERAGE_SOURCES.has(data.source)) {
@@ -237,7 +245,10 @@ export function validatePlaceRulesJson(data, filename = "") {
           errors.push(`${prefix}.${nullableStr} must be a string or null`);
         }
       }
-      if (typeof rule.full !== "string" || rule.full.trim().length === 0) {
+      // A retired rule may carry no text (the engine export nulls it); active rules must have text.
+      if (rule.status === "retired" && rule.full === null) {
+        // allowed
+      } else if (typeof rule.full !== "string" || rule.full.trim().length === 0) {
         errors.push(`${prefix}.full must be a non-empty string`);
       }
       if (

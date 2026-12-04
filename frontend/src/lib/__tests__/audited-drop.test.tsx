@@ -96,6 +96,23 @@ describe("audited data drop folder, schema validator, approval_stage, review_by,
     expect(badPlace.some((e: string) => e.includes("source_url"))).toBe(true);
     expect(badPlace.some((e: string) => e.includes("quote must be a non-empty string"))).toBe(true);
 
+    // Engine export shapes: review_due on coverage, and a retired rule with no text, are valid.
+    expect(validateCoverageJson({ ...fakeCoverageFixture, review_due: [] })).toEqual([]);
+    const retiredNoText = validatePlaceRulesJson(
+      {
+        ...fakeWyFixture,
+        rules: [{ ...fakeWyFixture.rules[0], status: "retired", full: null, quotes: [] }],
+      },
+      "WY.json",
+    );
+    expect(retiredNoText.filter((e: string) => e.includes(".full"))).toEqual([]);
+    // An active rule with no text is still refused.
+    const activeNoText = validatePlaceRulesJson(
+      { ...fakeWyFixture, rules: [{ ...fakeWyFixture.rules[0], full: null }] },
+      "WY.json",
+    );
+    expect(activeNoText.some((e: string) => e.includes(".full must be a non-empty string"))).toBe(true);
+
     // Directory validator fails when a broken JSON file is dropped into a temp dir
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ctl-audited-bad-"));
     try {
