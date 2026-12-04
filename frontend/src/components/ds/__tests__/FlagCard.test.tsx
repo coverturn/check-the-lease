@@ -163,10 +163,10 @@ describe("FlagCard", () => {
       />,
     );
 
-    expect(screen.queryByText(/exact/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/clearly matches/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/MATCH:/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("finding-match-note")).toHaveTextContent(
-      "Rough match, double-check this line",
+      "This line may match the rule. Ask free legal help to check.",
     );
     expect(document.querySelector('blockquote[lang="en"]')).not.toBeNull();
   });

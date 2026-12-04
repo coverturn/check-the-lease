@@ -106,42 +106,37 @@ export function FlagCardBase({
       )}
     >
       {/* Top status row: one filled severity tag per finding + optional small Sample tag */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            data-testid="finding-status-label"
-            className={cn(
-              "inline-flex items-center rounded-[var(--radius-sm)] border px-2.5 py-0.5 font-sans text-[length:var(--text-small)] font-semibold leading-snug",
-              SEVERITY_TAG_CLASS[severity],
-            )}
-          >
-            {t(SEVERITY_LABEL_KEY[severity])}
-          </span>
-          {exampleLabel && (
-            <span
-              data-testid="finding-sample-tag"
-              className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)]"
-            >
-              {exampleLabel}
-            </span>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span
+          data-testid="finding-status-label"
+          className={cn(
+            "inline-flex items-center rounded-[var(--radius-sm)] border px-2.5 py-0.5 font-sans text-[length:var(--text-small)] font-semibold leading-snug",
+            SEVERITY_TAG_CLASS[severity],
           )}
-        </div>
-
-        {matchWords && (
+        >
+          {t(SEVERITY_LABEL_KEY[severity])}
+        </span>
+        {exampleLabel && (
           <span
-            data-testid="finding-match-note"
-            className="font-sans text-[length:var(--text-small)] text-[var(--ink-2)]"
+            data-testid="finding-sample-tag"
+            className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)]"
           >
-            {matchWords}
+            {exampleLabel}
           </span>
         )}
       </div>
 
-      {/* Part 1: Plain headline */}
+      {/* Part 1: Plain headline + small match label once under the headline */}
       {headingLevel === "h2" ? (
         <h2 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h2>
       ) : (
         <h3 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h3>
+      )}
+
+      {matchWords && (
+        <p data-testid="finding-match-note" className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">
+          {matchWords}
+        </p>
       )}
 
       {verificationLine && (

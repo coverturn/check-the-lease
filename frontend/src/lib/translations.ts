@@ -318,16 +318,16 @@ export const T = {
     es: "Riesgo bajo",
   },
   sure_high: {
-    en: "Exact wording match",
-    es: "Coincide palabra por palabra",
+    en: "This line clearly matches the rule.",
+    es: "Esta línea coincide claro con la regla.",
   },
   sure_medium: {
-    en: "Close match",
-    es: "Coincidencia cercana",
+    en: "This line may match the rule. Ask free legal help to check.",
+    es: "Esta línea puede coincidir con la regla. Pide a ayuda legal gratis que la revise.",
   },
   sure_low: {
-    en: "Rough match, double-check this line",
-    es: "Coincidencia aproximada, revisa esta línea",
+    en: "This line may match the rule. Ask free legal help to check.",
+    es: "Esta línea puede coincidir con la regla. Pide a ayuda legal gratis que la revise.",
   },
   flag_quote_heading: { en: "Your lease says", es: "Tu contrato dice" },
   flag_law_heading: { en: "The law says", es: "La ley dice" },
