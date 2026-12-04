@@ -312,22 +312,28 @@ describe("audited data drop folder, schema validator, approval_stage, review_by,
     saveScanToSession(txIntake, txResult);
     window.history.pushState({}, "", "/results/test-tx");
     const txEnView = renderWithLang("en", <ResultsPage />);
-    // Not-confirmed warning appears once at page level (not per card) + free legal help link once inside card
+    // Not-confirmed warning appears once at page level (not per card) with free legal help link inside
     expect(screen.getByTestId("report-unconfirmed-banner")).toHaveTextContent(
-      /not confirmed yet/i,
+      "We have not finished checking Texas's rules. Use this report to ask questions, not to make decisions.",
     );
     expect(screen.queryByTestId("flag-verification-line")).not.toBeInTheDocument();
-    const txHelpEn = screen.getByRole("link", { name: /find free legal help/i });
-    expect(txHelpEn).toHaveAttribute("href", "/states/tx#legalaid-heading");
+    const txHelpEnLinks = screen.getAllByRole("link", { name: /find free legal help/i });
+    expect(txHelpEnLinks.length).toBeGreaterThanOrEqual(1);
+    for (const link of txHelpEnLinks) {
+      expect(link).toHaveAttribute("href", "/states/tx#legalaid-heading");
+    }
     await expectZeroAxe(txEnView.container, "Unaudited report TX (EN)");
     txEnView.unmount();
 
     const txEsView = renderWithLang("es", <ResultsPage />);
     expect(screen.getByTestId("report-unconfirmed-banner")).toHaveTextContent(
-      /no están confirmadas|sin confirmar/i,
+      "Todavía no terminamos de revisar las reglas de Texas. Usa este reporte para hacer preguntas, no para tomar decisiones.",
     );
-    const txHelpEs = screen.getByRole("link", { name: /buscar ayuda legal gratis/i });
-    expect(txHelpEs).toHaveAttribute("href", "/states/tx#legalaid-heading");
+    const txHelpEsLinks = screen.getAllByRole("link", { name: /buscar ayuda legal gratis/i });
+    expect(txHelpEsLinks.length).toBeGreaterThanOrEqual(1);
+    for (const link of txHelpEsLinks) {
+      expect(link).toHaveAttribute("href", "/states/tx#legalaid-heading");
+    }
     await expectZeroAxe(txEsView.container, "Unaudited report TX (ES)");
     txEsView.unmount();
   });

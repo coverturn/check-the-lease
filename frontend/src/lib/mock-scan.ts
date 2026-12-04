@@ -134,6 +134,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           what_you_can_do: isEs
             ? "Pregunta: \"¿El depósito puede ser un mes de renta?\""
             : "Ask: \"Can the deposit be one month's rent?\"",
+          explanation: "",
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
           location: isEs ? "Sección 3" : "Section 3",
@@ -157,6 +158,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           what_you_can_do: isEs
             ? "Pregunta: \"¿Puede quitar la parte sobre cambiar las cerraduras?\""
             : "Ask: \"Can we remove the line about changing locks?\"",
+          explanation: "",
           original_quote:
             "If rent is 5 days late, Landlord may change the locks without going to court.",
           matched_phrase: "change the locks without going to court",
@@ -177,6 +179,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           what_you_can_do: isEs
             ? "Pregunta: \"¿Cuánto aviso me dará antes de entrar a la casa?\""
             : "Ask: \"How much notice will you give before coming in?\"",
+          explanation: "",
           original_quote:
             "Tenant gives up the right to notice. Landlord may enter at any time.",
           matched_phrase: "gives up the right to notice",
