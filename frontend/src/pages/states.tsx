@@ -148,29 +148,31 @@ export default function StatesPage() {
                   {lang === "es" ? "lugares" : filtered.length === 1 ? "place" : "places"}
                 </h2>
 
-                <div
-                  data-testid="states-status-legend"
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
-                >
-                  <span className="inline-flex items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--sun)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
-                    >
-                      ✓
+                {coverageSummary.placesWithConfirmed > 0 && (
+                  <div
+                    data-testid="states-status-legend"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--sun)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+                      >
+                        ✓
+                      </span>
+                      <span>{t("coverage_status_confirmed")}</span>
                     </span>
-                    <span>{t("coverage_status_confirmed")}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
-                    >
-                      ·
+                    <span className="inline-flex items-center gap-1.5 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+                      >
+                        ·
+                      </span>
+                      <span>{t("coverage_status_checking")}</span>
                     </span>
-                    <span>{t("coverage_status_checking")}</span>
-                  </span>
-                </div>
+                  </div>
+                )}
               </div>
 
               {filtered.length === 0 ? (
@@ -194,11 +196,7 @@ export default function StatesPage() {
                         key={state.code}
                         href={`/states/${state.code.toLowerCase()}`}
                         data-coverage-status={status}
-                        className={
-                          isConfirmed
-                            ? "ctl-card-interactive flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-solid border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
-                            : "ctl-card-interactive flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
-                        }
+                        className="ctl-card-interactive flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-solid border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
@@ -207,7 +205,7 @@ export default function StatesPage() {
                                 ? theme.surface === "dark"
                                   ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
                                   : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
-                                : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
+                                : "flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
                             }
                             style={isConfirmed ? { backgroundColor: theme.bgVar } : undefined}
                           >

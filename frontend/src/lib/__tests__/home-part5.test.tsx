@@ -180,7 +180,11 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       }
       expect(text).not.toMatch(/99%|100% accurate|audited by lawyers|527|526/i);
 
-      // (6) How it works + (7) Find your state map below everything above
+      // (7) Find your state: single link to /states, NO map on Home
+      expect(screen.queryByTestId("mock-us-map")).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: expected.map })).toHaveAttribute("href", "/states");
+
+      // (6) How it works + (7) Find your state below everything above
       const html = main.innerHTML;
       expect(html.indexOf("what-you-get-heading")).toBeLessThan(html.indexOf("what-we-check-heading"));
       expect(html.indexOf("what-we-check-heading")).toBeLessThan(html.indexOf("who-heading"));

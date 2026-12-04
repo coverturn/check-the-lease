@@ -18,15 +18,17 @@ describe("Home to Check to Results flow", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("opens the state portal page when a territory or state is tapped on the Home map", async () => {
+  it("links from Home 'Find your state' straight to /states (no map on Home)", async () => {
     render(<App />);
-    const dcButton = screen.getByRole("button", { name: /DC Washington D\.C\./i });
-    fireEvent.click(dcButton);
+    expect(screen.queryByTestId("mock-us-map")).not.toBeInTheDocument();
+    const findStateLink = screen.getByRole("link", { name: /^find your state$/i });
+    expect(findStateLink).toHaveAttribute("href", "/states");
+    fireEvent.click(findStateLink);
 
     await waitFor(() => {
-      expect(window.location.pathname).toBe("/states/dc");
+      expect(window.location.pathname).toBe("/states");
     });
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Washington D\.?C\.?/i);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/state rules/i);
   });
 
   it("runs a mock scan through /check steps 1 to 4 and lands on the report", async () => {

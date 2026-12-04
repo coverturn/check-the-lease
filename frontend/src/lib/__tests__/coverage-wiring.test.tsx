@@ -225,30 +225,26 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
     view.unmount();
   });
 
-  it("shows map and place list coverage status and text legends (not colour alone) in EN and ES", async () => {
+  it("shows map and place list coverage status and hides the Confirmed legend when zero places are confirmed", async () => {
     window.history.pushState({}, "", "/states");
     let view = renderWithLang("en", <StatesPage />);
 
-    // Both map legend and place list legend are visible with text labels
-    const mapLegend = screen.getByTestId("map-status-legend");
-    expect(mapLegend).toHaveTextContent("Confirmed");
-    expect(mapLegend).toHaveTextContent("Being checked");
+    // With zero confirmed places, neither legend claims "Confirmed"
+    expect(screen.queryByTestId("map-status-legend")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("states-status-legend")).not.toBeInTheDocument();
 
-    const listLegend = screen.getByTestId("states-status-legend");
-    expect(listLegend).toHaveTextContent("Confirmed");
-    expect(listLegend).toHaveTextContent("Being checked");
-
-    // Default mock coverage: every place card starts as Being checked
+    // Default mock coverage: every place card starts as Being checked with solid border (no border-dashed)
     const gridDefault = screen.getByTestId("states-grid");
     const caCardDefault = gridDefault.querySelector('a[href="/states/ca"]') as HTMLElement;
     const txCardDefault = gridDefault.querySelector('a[href="/states/tx"]') as HTMLElement;
     expect(caCardDefault.getAttribute("data-coverage-status")).toBe("being_checked");
     expect(caCardDefault).toHaveTextContent("Being checked");
+    expect(caCardDefault.className).not.toContain("border-dashed");
     expect(txCardDefault.getAttribute("data-coverage-status")).toBe("being_checked");
     expect(txCardDefault).toHaveTextContent("Being checked");
     view.unmount();
 
-    // When coverage.json reports confirmed places, place cards & legends show Confirmed + count
+    // When coverage.json reports confirmed places, legends and place cards show Confirmed + count
     _setCoverageForTest({
       places_with_confirmed: 1,
       confirmed_rules: 7,
@@ -258,6 +254,10 @@ describe("coverage.json count wiring and zero hard-coded law counts", () => {
       },
     });
     view = renderWithLang("en", <StatesPage />);
+    expect(screen.getByTestId("map-status-legend")).toHaveTextContent("Confirmed");
+    expect(screen.getByTestId("map-status-legend")).toHaveTextContent("Being checked");
+    expect(screen.getByTestId("states-status-legend")).toHaveTextContent("Confirmed");
+    expect(screen.getByTestId("states-status-legend")).toHaveTextContent("Being checked");
     const grid = screen.getByTestId("states-grid");
     const caCard = grid.querySelector('a[href="/states/ca"]') as HTMLElement;
     const txCard = grid.querySelector('a[href="/states/tx"]') as HTMLElement;

@@ -1,7 +1,5 @@
 import { useEffect } from "react";
-import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import { USStateMap } from "@/components/USStateMap";
 import { Button } from "@/components/ds/Button";
 import { FlagCardBase } from "@/components/ds/FlagCardBase";
 import { Footer } from "@/components/ds/Footer";
@@ -27,7 +25,6 @@ import { track } from "@/lib/analytics";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 
 export default function Home() {
-  const [, navigate] = useLocation();
   const { lang } = useLanguage();
   const t = useT(lang);
   const isEs = lang === "es";
@@ -43,10 +40,6 @@ export default function Home() {
   useEffect(() => {
     track("landed", { page: "/", language: lang });
   }, [lang]);
-
-  const handleStateTap = (code: string) => {
-    navigate(`/states/${code.toLowerCase()}`);
-  };
 
   const heroHeadline = isEs
     ? "Tu contrato pide $9,600 de depósito. El límite normal es un mes de renta."
@@ -417,20 +410,21 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (7) FIND YOUR STATE (CREAM): Compact map below everything above */}
+        {/* (7) FIND YOUR STATE (CREAM): Single link to /states (no map on Home) */}
         <section
           id="state-coverage"
           aria-labelledby="map-heading"
           data-surface="light"
           data-band="paper"
-          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-12 sm:py-16"
         >
-          <div className="ctl-container max-w-4xl">
-            <h2 id="map-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
+          <div className="ctl-container flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center max-w-4xl">
+            <h2 id="map-heading" className="ctl-h2 m-0 text-[var(--ink)]">
               {t("home_map_heading")}
             </h2>
-            <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">{t("home_map_sub")}</p>
-            <USStateMap onStateClick={handleStateTap} compact />
+            <Button href="/states" variant="secondary" size="lg">
+              {t("home_map_heading")}
+            </Button>
           </div>
         </section>
 

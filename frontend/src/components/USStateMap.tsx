@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
-import { getPlaceCoverageStatus } from "@/lib/coverage";
+import { getCoverageSummary, getPlaceCoverageStatus } from "@/lib/coverage";
 import { getStateColorTheme } from "@/lib/state-colors";
 import { getSpanishStateName } from "@/lib/state-names";
 import { cn } from "@/lib/utils";
@@ -125,6 +125,7 @@ export function USStateMap({
   const handleClick = useCallback((abbr: string) => () => onStateClick(abbr), [onStateClick]);
 
   const active = hovered ?? selectedState ?? null;
+  const hasAnyConfirmed = getCoverageSummary().placesWithConfirmed > 0;
   const labelFor = (abbr: string) =>
     lang === "es" ? getSpanishStateName(abbr) || STATE_NAMES[abbr] || abbr : STATE_NAMES[abbr] || abbr;
   const statusLabelFor = (abbr: string) =>
@@ -141,35 +142,37 @@ export function USStateMap({
         {lang === "es" ? "Saltar el mapa" : "Skip the map"}
       </a>
 
-      {/* Visible status legend (colour + border style + symbol + text) */}
-      <div
-        data-testid="map-status-legend"
-        role="group"
-        aria-label={t("map_legend_label")}
-        className={cn(
-          "mb-3 flex flex-wrap items-center gap-x-5 gap-y-2",
-          fullBleedMobile && "px-4 sm:px-0",
-        )}
-      >
-        <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
-          <span
-            aria-hidden="true"
-            className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--sun)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
-          >
-            ✓
+      {/* Visible status legend (show Confirmed only when >= 1 place is confirmed from an audited export) */}
+      {hasAnyConfirmed && (
+        <div
+          data-testid="map-status-legend"
+          role="group"
+          aria-label={t("map_legend_label")}
+          className={cn(
+            "mb-3 flex flex-wrap items-center gap-x-5 gap-y-2",
+            fullBleedMobile && "px-4 sm:px-0",
+          )}
+        >
+          <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--sun)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+            >
+              ✓
+            </span>
+            <span>{t("coverage_status_confirmed")}</span>
           </span>
-          <span>{t("coverage_status_confirmed")}</span>
-        </span>
-        <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
-          <span
-            aria-hidden="true"
-            className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-dashed border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
-          >
-            ·
+          <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+            >
+              ·
+            </span>
+            <span>{t("coverage_status_checking")}</span>
           </span>
-          <span>{t("coverage_status_checking")}</span>
-        </span>
-      </div>
+        </div>
+      )}
 
       <div
         className={cn(
@@ -234,15 +237,13 @@ export function USStateMap({
                         default: {
                           fill: isSelected ? "var(--sun)" : fill,
                           stroke: "var(--ink)",
-                          strokeWidth: isSelected ? 1.8 : isConfirmed ? (isHov ? 1.8 : 1.4) : isHov ? 1.2 : 0.8,
-                          strokeDasharray: isConfirmed || isSelected ? undefined : "3 2",
+                          strokeWidth: isSelected ? 1.8 : isConfirmed ? (isHov ? 1.8 : 1.4) : isHov ? 1.3 : 0.9,
                           cursor: "pointer",
                         },
                         hover: {
                           fill: isSelected ? "var(--sun)" : isConfirmed ? fill : "var(--paper)",
                           stroke: "var(--ink)",
                           strokeWidth: isConfirmed ? 1.8 : 1.3,
-                          strokeDasharray: isConfirmed || isSelected ? undefined : "3 2",
                           cursor: "pointer",
                         },
                         pressed: {
@@ -297,7 +298,6 @@ export function USStateMap({
                 data-coverage-status={isConfirmed ? "confirmed" : "being_checked"}
                 className={cn(
                   "min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold cursor-pointer transition-colors duration-150",
-                  !isConfirmed && !isSelected && "border-dashed",
                   isSelected
                     ? "bg-[var(--sun)] text-[var(--ink)]"
                     : isConfirmed
@@ -332,7 +332,6 @@ export function USStateMap({
                 data-coverage-status={isConfirmed ? "confirmed" : "being_checked"}
                 className={cn(
                   "ctl-pressable min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-3.5 py-2 text-left cursor-pointer transition-colors duration-150",
-                  !isConfirmed && !isSelected && "border-dashed",
                   isSelected
                     ? "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)] shadow-[var(--shadow-control)]"
                     : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--paper-2)]",
@@ -341,10 +340,8 @@ export function USStateMap({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold leading-none",
-                    isConfirmed
-                      ? "border-solid border-[var(--ink)] text-[var(--ink)]"
-                      : "border-dashed border-[var(--ink)] bg-[var(--paper-2)] text-[var(--ink)]",
+                    "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-solid border-[var(--ink)] text-[10px] font-bold leading-none text-[var(--ink)]",
+                    !isConfirmed && "bg-[var(--paper-2)]",
                   )}
                   style={isConfirmed ? { backgroundColor: fillVar } : undefined}
                 >
