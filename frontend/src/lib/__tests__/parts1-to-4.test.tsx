@@ -37,9 +37,11 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     window.history.pushState({}, "", "/results/demo");
     const view = renderWithLang("en", <ResultsPage id="demo" />);
 
-    // (a) Verdict: 1 sentence, zero side menu / tablists, disclaimer once in main and once in footer
+    // (a) Verdict: 1 sentence in display face & ink colour, zero side menu / tablists, disclaimer once in main and once in footer
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.textContent?.trim()).toMatch(/^We found 4 things to check, including 2 high risk\.$/);
+    expect(h1.className).toContain("ctl-display");
+    expect(h1.className).toContain("text-[var(--ink)]");
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
 
     const disclaimerHits = screen.getAllByText(/information, not legal advice\./i);

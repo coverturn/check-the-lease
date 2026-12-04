@@ -297,12 +297,12 @@
   animation: ctl-svg-pop 340ms var(--ease-standard) 560ms both;
 }
 
-/* ── Home hero product example 6s CSS-only loop (static final frame on reduced motion) ── */
+/* ── Home hero product example 6s CSS-only loop (finding always visible; static on reduced motion) ── */
 @keyframes ctl-hero-demo-highlight {
-  0%, 8% {
+  0%, 10% {
     background-size: 0% 100%;
   }
-  26%, 88% {
+  28%, 86% {
     background-size: 100% 100%;
   }
   96%, 100% {
@@ -311,17 +311,11 @@
 }
 
 @keyframes ctl-hero-demo-finding {
-  0%, 24% {
-    opacity: 0;
-    transform: translateY(6px);
+  0%, 24%, 92%, 100% {
+    background-color: transparent;
   }
-  36%, 88% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  96%, 100% {
-    opacity: 0;
-    transform: translateY(4px);
+  36%, 82% {
+    background-color: var(--tint-sun);
   }
 }
 
@@ -331,11 +325,12 @@
   background-repeat: no-repeat;
   background-position: 0 0;
   background-size: 100% 100%;
-  animation: ctl-hero-demo-highlight 6s ease-in-out -2.2s infinite;
+  animation: ctl-hero-demo-highlight 6s ease-in-out infinite;
 }
 
 .ctl-hero-demo-finding {
-  animation: ctl-hero-demo-finding 6s ease-in-out -2.2s infinite;
+  border-radius: var(--radius-sm);
+  animation: ctl-hero-demo-finding 6s ease-in-out infinite;
 }
 
 /* ── Map hover highlight ── */
@@ -452,6 +447,7 @@
 
   .ctl-hero-demo-finding {
     animation: none;
+    background-color: transparent;
     opacity: 1;
     transform: none;
   }

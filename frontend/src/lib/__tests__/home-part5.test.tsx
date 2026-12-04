@@ -113,9 +113,12 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       expect(heroExample.textContent).toContain(lang === "en" ? "Your lease says" : "Tu contrato dice");
       expect(heroExample.textContent).toContain(lang === "en" ? "The law says" : "La ley dice");
 
-      // (2) What you get + sample CTA + flagged-off video slot renders nothing
+      // (2) What you get: distinct lock-change sample finding (not repeating hero deposit) + sample CTA + flagged-off video slot
       expect(screen.getByRole("heading", { level: 2, name: expected.whatYouGet })).toBeInTheDocument();
-      expect(screen.getByTestId("home-sample-finding")).toBeInTheDocument();
+      const sampleFinding = screen.getByTestId("home-sample-finding");
+      expect(sampleFinding.textContent).toContain("Cal. Civ. Code § 789.3");
+      expect(sampleFinding.textContent).not.toContain("$9,600");
+      expect(heroExample.textContent).toContain("Cal. Civ. Code § 1950.5");
       expect(screen.getByRole("link", { name: expected.sampleCta })).toHaveAttribute("href", "/results/demo");
       expect(screen.queryByTestId("home-sample-video-slot")).not.toBeInTheDocument();
 
@@ -159,11 +162,18 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
     }
   });
 
-  it("defines a 6-second CSS-only hero loop with a static final frame under prefers-reduced-motion", () => {
+  it("keeps the hero finding visible at all times during the 6s CSS-only loop and stays static under prefers-reduced-motion", () => {
     const css = fs.readFileSync(path.resolve(__dirname, "../../index.css"), "utf8");
     expect(css).toContain("@keyframes ctl-hero-demo-highlight");
     expect(css).toContain("@keyframes ctl-hero-demo-finding");
     expect(css).toMatch(/6s ease-in-out.*infinite/);
+
+    // Finding keyframe must never hide the finding with opacity: 0
+    const findingStart = css.indexOf("@keyframes ctl-hero-demo-finding");
+    const findingEnd = css.indexOf(".ctl-hero-demo-highlight", findingStart);
+    const findingKeyframe = css.slice(findingStart, findingEnd);
+    expect(findingKeyframe).not.toMatch(/opacity:\s*0\b/);
+
     const reducedBlock = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reducedBlock).toContain(".ctl-hero-demo-highlight");
     expect(reducedBlock).toContain(".ctl-hero-demo-finding");

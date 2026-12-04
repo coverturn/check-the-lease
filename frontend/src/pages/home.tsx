@@ -92,18 +92,22 @@ export default function Home() {
     navigate(`/states/${code.toLowerCase()}`);
   };
 
-  const sampleHeadline = isEs
+  const heroHeadline = isEs
     ? "Tu contrato pide $9,600 de depósito. El límite normal es un mes de renta."
     : "Your lease asks for a $9,600 deposit. The usual limit is one month's rent.";
-  const sampleLawLine = isEs
+  const heroLawLine = isEs
     ? "En California, la mayoría de los depósitos tienen un tope de un mes de renta."
     : "California limits most security deposits to one month's rent.";
-  const sampleCost = isEs
-    ? "$6,400 más que el límite normal de un mes."
-    : "$6,400 over the usual one-month rent limit.";
-  const sampleAction = isEs
-    ? "Pregunta: \"¿El depósito puede ser un mes de renta?\""
-    : "Ask: \"Can the deposit be one month's rent?\"";
+
+  const lockHeadline = isEs
+    ? "Tu contrato dice que el dueño puede cambiar las cerraduras si te atrasas. La regla de California pide ir a la corte primero."
+    : "Your lease says the landlord can change the locks if rent is late. California rules require a court order first.";
+  const lockLawLine = isEs
+    ? "Las reglas de California piden una orden de la corte antes de sacar a un inquilino. Esta parte se salta ese paso."
+    : "California rules call for a court order before a renter is removed. This line skips that step.";
+  const lockAction = isEs
+    ? "Pregunta: \"¿Puede quitar la parte sobre cambiar las cerraduras?\""
+    : "Ask: \"Can we remove the line about changing locks?\"";
 
   const topics = [
     { key: "deposit" as const, label: t("home_topic_deposit") },
@@ -183,26 +187,26 @@ export default function Home() {
                 as a deposit.”
               </p>
 
-              <div className="ctl-hero-demo-finding mt-4 border-t border-[var(--border-quiet)] pt-4">
+              <div className="ctl-hero-demo-finding -mx-2 mt-4 border-t border-[var(--border-quiet)] px-2 pt-4 pb-1">
                 <FlagCard
                   severity="high"
                   headingLevel="h2"
-                  title={sampleHeadline}
+                  title={heroHeadline}
                   quote="Tenant pays $9,600 (three months' rent) as a deposit."
                   quoteLang={isEs ? "en" : undefined}
                   matchedPhrase="$9,600 (three months' rent)"
                   location={isEs ? "Sección 3" : "Section 3"}
-                  explanation={sampleLawLine}
+                  explanation={heroLawLine}
                   citation="Cal. Civ. Code § 1950.5"
                   stateCode="CA"
-                  className="border-t-0 py-0"
+                  className="border-t-0 bg-transparent py-0"
                 />
               </div>
             </div>
           </div>
         </section>
 
-        {/* (2) WHAT YOU GET: One full sample finding at reading size + clear sample CTA + flagged-off video slot */}
+        {/* (2) WHAT YOU GET: Distinct lock-change sample finding at reading size + clear sample CTA + flagged-off video slot */}
         <section
           aria-labelledby="what-you-get-heading"
           className="border-b border-[var(--border-quiet)] bg-[var(--paper)] py-12 sm:py-16"
@@ -216,15 +220,14 @@ export default function Home() {
               <FlagCard
                 severity="high"
                 exampleLabel={t("home_example_label")}
-                title={sampleHeadline}
-                quote="Tenant pays $9,600 (three months' rent) as a deposit."
+                title={lockHeadline}
+                quote="If rent is 5 days late, Landlord may change the locks without going to court."
                 quoteLang={isEs ? "en" : undefined}
-                matchedPhrase="$9,600 (three months' rent)"
-                location={isEs ? "Sección 3" : "Section 3"}
-                explanation={sampleLawLine}
-                citation="Cal. Civ. Code § 1950.5"
-                cost={sampleCost}
-                whatYouCanDo={sampleAction}
+                matchedPhrase="change the locks without going to court"
+                location={isEs ? "Sección 5" : "Section 5"}
+                explanation={lockLawLine}
+                citation="Cal. Civ. Code § 789.3"
+                whatYouCanDo={lockAction}
                 stateCode="CA"
                 showLegalHelpLink={true}
               />

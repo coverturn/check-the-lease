@@ -704,7 +704,7 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               {printCheckedMeta}
               {isDemo && !placeHasAuditedData ? ` · ${t("results_demo_badge")}` : ""}
             </p>
-            <h1 id="results-heading" className="ctl-h1 m-0 text-[var(--ink)]">
+            <h1 id="results-heading" className="ctl-display m-0 text-[var(--ink)]">
               {verdictSentence}
             </h1>
             <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">
