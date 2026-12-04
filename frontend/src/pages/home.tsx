@@ -99,9 +99,9 @@ export default function Home() {
   ];
 
   const trustFacts = [
-    { key: "privacy", text: t("home_trust_1"), icon: <IconShield size={36} /> },
-    { key: "law", text: t("home_trust_2"), icon: <IconScale size={36} /> },
-    { key: "advice", text: t("home_trust_3"), icon: <IconHelp size={36} /> },
+    { key: "privacy", text: t("home_trust_1"), icon: <IconShield size={40} /> },
+    { key: "law", text: t("home_trust_2"), icon: <IconScale size={40} /> },
+    { key: "advice", text: t("home_trust_3"), icon: <IconHelp size={40} /> },
   ];
 
   const steps = [
@@ -344,7 +344,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (5) WHY TRUST IT (NAVY): Three short factual statements, each with a brand icon */}
+        {/* (5) WHY TRUST IT (NAVY): No boxes; icon above each fact, three columns directly on navy */}
         <section
           aria-labelledby="trust-heading"
           data-surface="dark"
@@ -352,18 +352,13 @@ export default function Home() {
           className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-14 text-[var(--on-dark)] sm:py-20"
         >
           <div className="ctl-container max-w-5xl">
-            <h2 id="trust-heading" className="ctl-h2 m-0 mb-8 text-[var(--on-dark)]">
+            <h2 id="trust-heading" className="ctl-h2 m-0 mb-10 text-[var(--on-dark)]">
               {t("home_trust_heading")}
             </h2>
-            <ul className="m-0 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-3 sm:gap-6">
+            <ul className="m-0 grid list-none grid-cols-1 gap-8 p-0 sm:grid-cols-3 sm:gap-10">
               {trustFacts.map((fact) => (
-                <li
-                  key={fact.key}
-                  className="flex flex-col items-start gap-4 rounded-[var(--radius-md)] border-2 border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] p-5 sm:p-6"
-                >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)]">
-                    {fact.icon}
-                  </div>
+                <li key={fact.key} className="flex flex-col items-start gap-3">
+                  <div className="shrink-0">{fact.icon}</div>
                   <span className="font-display text-[length:var(--text-h3)] leading-snug text-[var(--on-dark)]">
                     {fact.text}
                   </span>
