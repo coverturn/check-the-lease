@@ -714,16 +714,19 @@ export default function Results(props: { id?: string; params?: { id?: string } }
           data-surface="dark"
           data-testid="results-verdict-band"
           data-verdict-tone="forest"
-          className="border-b border-[var(--ink)] bg-[var(--forest)] py-10 text-[var(--on-dark)] sm:py-14"
+          className="border-b border-[var(--ink)] bg-[var(--forest)] py-8 text-[var(--on-dark)] sm:py-14"
         >
           <div className="mx-auto w-full max-w-[760px] px-4 sm:px-6">
             <p
               data-testid="report-print-meta"
-              className="ctl-small m-0 mb-3 font-medium text-[var(--on-dark-2)]"
+              className="ctl-small m-0 mb-2.5 font-medium text-[var(--on-dark-2)] sm:mb-3"
             >
               {headerMetaLine}
             </p>
-            <h1 id="results-heading" className="ctl-display m-0 text-[var(--on-dark)]">
+            <h1
+              id="results-heading"
+              className="ctl-display m-0 text-[34px] leading-[1.06] text-[var(--on-dark)] sm:text-[length:var(--text-display)] sm:leading-[var(--leading-display)]"
+            >
               {verdictSentence}
             </h1>
             {countItems.length > 0 && (
@@ -849,13 +852,13 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               )}
             </section>
 
-            {/* (5) MISSING FROM THE LEASE: plain list with thin 1px rules, no boxes */}
+            {/* (5) MISSING FROM THE LEASE: plain list with thin 1px rules (no bottom border to avoid double rule above Next steps) */}
             {allProts.length > 0 && (
               <section id="section-missing" aria-labelledby="missing-heading">
                 <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_missing")} ({allProts.length})
                 </h2>
-                <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-y border-[var(--ink)] p-0">
+                <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-t border-[var(--ink)] p-0">
                   {allProts.map((item, idx) => (
                     <li key={idx} className="ctl-print-break-avoid py-4">
                       <h3 className="m-0 mb-1 font-display text-[20px] font-medium leading-snug text-[var(--ink)]">
@@ -874,7 +877,7 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                 <h2 id="parents-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_parents")}
                 </h2>
-                <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-y border-[var(--ink)] p-0">
+                <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-t border-[var(--ink)] p-0">
                   {result.parent_considerations.map((item, idx) => (
                     <li key={idx} className="py-4">
                       <h3 className="m-0 mb-1 font-display text-[20px] font-medium leading-snug text-[var(--ink)]">
@@ -919,7 +922,6 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                   variant="primary"
                   size="lg"
                   onClick={() => void handleCopyMessage()}
-                  className="bg-[var(--forest)] hover:bg-[var(--action)]"
                 >
                   {messageCopied
                     ? t("results_copied")
