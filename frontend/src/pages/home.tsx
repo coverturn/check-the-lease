@@ -251,7 +251,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (3) WHAT WE CHECK (FOREST GREEN): Six large tiles with brand icons and one plain line each */}
+        {/* (3) WHAT WE CHECK (FOREST GREEN): No tiles, icons and cream type directly on green */}
         <section
           aria-labelledby="what-we-check-heading"
           data-surface="dark"
@@ -259,23 +259,20 @@ export default function Home() {
           className="border-b-2 border-[var(--ink)] bg-[var(--forest)] py-14 text-[var(--on-dark)] sm:py-20"
         >
           <div className="ctl-container max-w-5xl">
-            <h2 id="what-we-check-heading" className="ctl-h2 m-0 mb-8 text-[var(--on-dark)]">
+            <h2 id="what-we-check-heading" className="ctl-h2 m-0 mb-10 text-[var(--on-dark)]">
               {t("home_what_we_check_heading")}
             </h2>
 
-            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+            <ul
+              data-testid="home-what-we-check-list"
+              className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-8 p-0 sm:gap-x-10 sm:gap-y-10 lg:grid-cols-3"
+            >
               {topics.map((topic) => (
-                <li
-                  key={topic.key}
-                  data-surface="light"
-                  className="flex flex-col items-start gap-3 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-6"
-                >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]">
-                    {topic.icon}
-                  </div>
+                <li key={topic.key} className="flex flex-col items-start gap-2.5">
+                  <div className="shrink-0">{topic.icon}</div>
                   <div>
-                    <h3 className="ctl-h3 m-0 text-[var(--ink)]">{topic.label}</h3>
-                    <p className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">{topic.desc}</p>
+                    <h3 className="ctl-h3 m-0 text-[var(--on-dark)]">{topic.label}</h3>
+                    <p className="ctl-small m-0 mt-1 text-[var(--on-dark-2)]">{topic.desc}</p>
                   </div>
                 </li>
               ))}
