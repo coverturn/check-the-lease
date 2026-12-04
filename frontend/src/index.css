@@ -331,11 +331,11 @@
   background-repeat: no-repeat;
   background-position: 0 0;
   background-size: 100% 100%;
-  animation: ctl-hero-demo-highlight 6s ease-in-out infinite;
+  animation: ctl-hero-demo-highlight 6s ease-in-out -2.2s infinite;
 }
 
 .ctl-hero-demo-finding {
-  animation: ctl-hero-demo-finding 6s ease-in-out infinite;
+  animation: ctl-hero-demo-finding 6s ease-in-out -2.2s infinite;
 }
 
 /* ── Map hover highlight ── */

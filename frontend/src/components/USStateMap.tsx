@@ -183,7 +183,7 @@ export function USStateMap({
           className={cn(
             "w-full overflow-hidden leading-none",
             compact
-              ? "mx-auto max-w-lg py-2 rounded-[calc(var(--radius-md)-2px)]"
+              ? "mx-auto max-w-lg pt-2 pb-14 sm:py-2 rounded-[calc(var(--radius-md)-2px)]"
               : fullBleedMobile
                 ? "py-6 sm:py-0 sm:rounded-[calc(var(--radius-md)-2px)]"
                 : "rounded-[calc(var(--radius-md)-2px)]",

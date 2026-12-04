@@ -248,7 +248,7 @@ export function AskPanel({
           inputProps={{
             value: isMock ? "" : question,
             onChange: (e) => setQuestion(e.target.value),
-            placeholder: isMock ? t("ask_mock_disabled") : t("ask_placeholder"),
+            placeholder: isMock ? "" : t("ask_placeholder"),
             disabled: loading || isMock,
           }}
         />

@@ -163,7 +163,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
     const css = fs.readFileSync(path.resolve(__dirname, "../../index.css"), "utf8");
     expect(css).toContain("@keyframes ctl-hero-demo-highlight");
     expect(css).toContain("@keyframes ctl-hero-demo-finding");
-    expect(css).toContain("6s ease-in-out infinite");
+    expect(css).toMatch(/6s ease-in-out.*infinite/);
     const reducedBlock = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reducedBlock).toContain(".ctl-hero-demo-highlight");
     expect(reducedBlock).toContain(".ctl-hero-demo-finding");
