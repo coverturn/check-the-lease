@@ -138,11 +138,14 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
           : "Cuánto piden y cuándo te lo devuelven.",
       );
 
-      // (4) Who it is for: navy Renting card + burgundy Landlord card with role-preselected links
+      // (4) Who it is for: navy Renting card + cream 2px-border Landlord card (never maroon)
       expect(screen.getByRole("heading", { level: 2, name: expected.who })).toBeInTheDocument();
       expect(text).toContain(expected.whoLine);
       expect(screen.getByTestId("home-who-renter-card").className).toContain("bg-[var(--navy)]");
-      expect(screen.getByTestId("home-who-landlord-card").className).toContain("bg-[var(--burgundy)]");
+      const landlordCard = screen.getByTestId("home-who-landlord-card");
+      expect(landlordCard.className).toContain("bg-[var(--paper)]");
+      expect(landlordCard.className).toContain("border-2");
+      expect(landlordCard.className).not.toContain("bg-[var(--burgundy)]");
       expect(
         screen.getByRole("link", {
           name: lang === "en" ? "Check as a renter" : "Revisar como inquilino",

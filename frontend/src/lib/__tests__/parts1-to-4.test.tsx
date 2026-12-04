@@ -99,7 +99,13 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
       "bg-[var(--tint-sun)]",
     );
     expect(within(articles[0] as HTMLElement).getByTestId("finding-law-panel").className).toContain(
-      "bg-[var(--tint-navy)]",
+      "bg-[var(--tint-law)]",
+    );
+    expect(within(articles[2] as HTMLElement).getByTestId("finding-status-label").className).toContain(
+      "bg-[var(--clay)]",
+    );
+    expect(within(articles[2] as HTMLElement).getByTestId("finding-status-label").className).not.toContain(
+      "bg-[var(--sun)]",
     );
     expect(main.textContent).not.toMatch(/MATCH:\s*NOT SURE/i);
     expect(screen.queryByRole("button", { name: /show why/i })).not.toBeInTheDocument();

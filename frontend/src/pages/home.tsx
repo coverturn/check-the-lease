@@ -331,20 +331,20 @@ export default function Home() {
               </div>
 
               <div
-                data-surface="dark"
+                data-surface="light"
                 data-testid="home-who-landlord-card"
-                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--burgundy)] p-6 text-[var(--on-dark)] shadow-[var(--shadow-card)] sm:p-8"
+                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-8"
               >
                 <div>
-                  <h3 className="ctl-h2 m-0 mb-3 text-[var(--on-dark)]">
+                  <h3 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
                     {t("home_who_landlord_title")}
                   </h3>
-                  <p className="ctl-body m-0 text-[var(--on-dark-2)]">
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">
                     {t("home_who_landlord_body")}
                   </p>
                 </div>
                 <div>
-                  <Button href="/check?role=landlord" variant="onDark" size="lg">
+                  <Button href="/check?role=landlord" variant="primary" size="lg">
                     {t("home_who_landlord_cta")}
                   </Button>
                 </div>

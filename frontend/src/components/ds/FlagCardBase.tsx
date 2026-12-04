@@ -38,13 +38,13 @@ const SEVERITY_LABEL_KEY: Record<Severity, "sev_high" | "sev_medium" | "sev_low"
 const SEVERITY_EDGE_CLASS: Record<Severity, string> = {
   high: "border-l-[var(--burgundy)]",
   medium: "border-l-[var(--clay)]",
-  low: "border-l-[var(--navy)]",
+  low: "border-l-[var(--slate)]",
 };
 
 const SEVERITY_TAG_CLASS: Record<Severity, string> = {
   high: "border-[var(--burgundy)] bg-[var(--burgundy)] text-[var(--paper)]",
-  medium: "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)]",
-  low: "border-[var(--navy)] bg-[var(--navy)] text-[var(--paper)]",
+  medium: "border-[var(--clay)] bg-[var(--clay)] text-[var(--ink)]",
+  low: "border-[var(--slate)] bg-[var(--slate)] text-[var(--paper)]",
 };
 
 function renderHighlightedQuote(quote: string, highlight?: string) {
@@ -193,7 +193,7 @@ export function FlagCardBase({
 
         <div
           data-testid="finding-law-panel"
-          className="min-w-0 rounded-[var(--radius-sm)] border border-[var(--navy)]/20 bg-[var(--tint-navy)] p-4"
+          className="min-w-0 rounded-[var(--radius-sm)] border border-[var(--border-law)] bg-[var(--tint-law)] p-4"
         >
           <div className="mb-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
             {t("flag_law_heading")}
