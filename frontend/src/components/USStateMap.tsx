@@ -102,6 +102,8 @@ interface USStateMapProps {
   onStateClick: (stateKey: string) => void;
   /** Stretch edge-to-edge and fill more vertical height on phone screens */
   fullBleedMobile?: boolean;
+  /** Render the map at about half height (used on Home) */
+  compact?: boolean;
   /** Optional anchor id placed after the map for the Skip the map link */
   afterMapId?: string;
 }
@@ -110,6 +112,7 @@ export function USStateMap({
   selectedState,
   onStateClick,
   fullBleedMobile = false,
+  compact = false,
   afterMapId = "after-map",
 }: USStateMapProps) {
   const { lang } = useLanguage();
@@ -179,9 +182,11 @@ export function USStateMap({
         <div
           className={cn(
             "w-full overflow-hidden leading-none",
-            fullBleedMobile
-              ? "py-6 sm:py-0 sm:rounded-[calc(var(--radius-md)-2px)]"
-              : "rounded-[calc(var(--radius-md)-2px)]",
+            compact
+              ? "mx-auto max-w-lg py-2 rounded-[calc(var(--radius-md)-2px)]"
+              : fullBleedMobile
+                ? "py-6 sm:py-0 sm:rounded-[calc(var(--radius-md)-2px)]"
+                : "rounded-[calc(var(--radius-md)-2px)]",
           )}
         >
           <ComposableMap
@@ -189,7 +194,12 @@ export function USStateMap({
             projectionConfig={{ scale: 990 }}
             width={780}
             height={470}
-            style={{ width: "100%", height: "auto", display: "block" }}
+            style={{
+              width: "100%",
+              height: "auto",
+              maxHeight: compact ? "240px" : undefined,
+              display: "block",
+            }}
           >
             <Geographies geography={GEO_URL}>
               {({ geographies }) =>

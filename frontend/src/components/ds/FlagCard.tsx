@@ -46,6 +46,8 @@ export interface FlagCardProps {
   showLegalHelpLink?: boolean;
   /** Optional subtle tag such as "Example" for the Home hero / preview. */
   exampleLabel?: string;
+  /** Heading tag for the finding headline (default h3; use h2 directly under an h1). */
+  headingLevel?: "h2" | "h3";
   /** @deprecated Findings are always visible; kept for API compatibility. */
   defaultOpen?: boolean;
   /** @deprecated Findings are always visible; kept for API compatibility. */
@@ -94,6 +96,7 @@ export function FlagCard({
   escalated = false,
   showLegalHelpLink,
   exampleLabel,
+  headingLevel = "h3",
   className,
 }: FlagCardProps) {
   const { lang } = useLanguage();
@@ -198,7 +201,11 @@ export function FlagCard({
       </div>
 
       {/* Part 1: Plain headline */}
-      <h3 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h3>
+      {headingLevel === "h2" ? (
+        <h2 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h2>
+      ) : (
+        <h3 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h3>
+      )}
 
       {verificationLine && (
         <p data-testid="flag-verification-line" className="ctl-small m-0 mt-2 text-[var(--ink-2)]">

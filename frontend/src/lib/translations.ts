@@ -63,16 +63,86 @@ export const T = {
   consent_accept: { en: "Allow", es: "Permitir" },
   consent_reject: { en: "No thanks", es: "No, gracias" },
 
-  /* ── Home: Screen 1 (<= 25 words total) ── */
+  /* ── Home: Hero & Product Sections ── */
   home_h1_line1: { en: "Check your lease.", es: "Revisa tu contrato." },
   home_lead: {
-    en: "We read it and show you what looks risky.",
-    es: "Lo leemos y te mostramos qué puede ser riesgoso.",
+    en: "Upload it. See what breaks your state's rules, in plain words.",
+    es: "Súbelo. Mira qué rompe las reglas de tu estado, en palabras simples.",
   },
   home_cta: { en: "Check my lease", es: "Revisar mi contrato" },
   home_sample_link: {
-    en: "See a sample",
-    es: "Ver un ejemplo",
+    en: "See the full sample report",
+    es: "Ver el reporte de ejemplo completo",
+  },
+  home_example_label: {
+    en: "Example",
+    es: "Ejemplo",
+  },
+  home_what_you_get_heading: {
+    en: "What you get",
+    es: "Lo que obtienes",
+  },
+  home_what_we_check_heading: {
+    en: "What we check",
+    es: "Qué revisamos",
+  },
+  home_topic_deposit: { en: "Deposit", es: "Depósito" },
+  home_topic_entry: { en: "Entry", es: "Entrada" },
+  home_topic_repairs: { en: "Repairs", es: "Reparaciones" },
+  home_topic_late_fees: { en: "Late fees", es: "Cargos por atraso" },
+  home_topic_ending: { en: "Ending the lease", es: "Terminar el contrato" },
+  home_topic_eviction: { en: "Eviction notice", es: "Aviso de desalojo" },
+  home_who_heading: { en: "Who it is for", es: "Para quién es" },
+  home_who_line: { en: "Before you sign or after.", es: "Antes o después de firmar." },
+  home_who_renter_title: { en: "Renting", es: "Inquilinos" },
+  home_who_renter_body: {
+    en: "Spot unfair lines, learn your state rules, and get clear questions to ask.",
+    es: "Detecta líneas injustas, conoce las reglas de tu estado y obtén preguntas claras.",
+  },
+  home_who_landlord_title: { en: "Landlord", es: "Dueños" },
+  home_who_landlord_body: {
+    en: "Spot lines that may not match state rules so you can review them with a lawyer.",
+    es: "Detecta líneas que pueden no coincidir con las reglas para revisarlas con un abogado.",
+  },
+  home_trust_heading: { en: "Why trust it", es: "Por qué confiar" },
+  home_trust_1: { en: "We do not keep your file.", es: "No guardamos tu archivo." },
+  home_trust_2: { en: "Every rule links to the law.", es: "Cada regla enlaza a la ley." },
+  home_trust_3: { en: "Information, not legal advice.", es: "Información, no consejo legal." },
+  home_faq_heading: { en: "Common questions", es: "Preguntas comunes" },
+  home_faq_1_q: { en: "Is it free?", es: "¿Es gratis?" },
+  home_faq_1_a: {
+    en: "Yes. There is no fee and no account to make.",
+    es: "Sí. No cuesta nada y no necesitas crear una cuenta.",
+  },
+  home_faq_2_q: { en: "Do you keep my lease?", es: "¿Guardan mi contrato?" },
+  home_faq_2_a: {
+    en: "No. We read your file to make your report and do not keep it.",
+    es: "No. Leemos tu archivo para hacer tu reporte y no lo guardamos.",
+  },
+  home_faq_3_q: { en: "Is this legal advice?", es: "¿Esto es consejo legal?" },
+  home_faq_3_a: {
+    en: "No. This is plain information. For legal advice, talk to a lawyer or free legal aid.",
+    es: "No. Es información simple. Para consejo legal, habla con un abogado o ayuda legal gratis.",
+  },
+  home_faq_4_q: {
+    en: "I already signed, can I still use it?",
+    es: "Ya firmé, ¿aún puedo usarlo?",
+  },
+  home_faq_4_a: {
+    en: "Yes. Signing does not change what the law says. Get free legal help before you act.",
+    es: "Sí. Firmar no cambia lo que dice la ley. Busca ayuda legal gratis antes de actuar.",
+  },
+  home_faq_5_q: {
+    en: "I am a landlord, can I use it?",
+    es: "Soy dueño, ¿puedo usarlo?",
+  },
+  home_faq_5_a: {
+    en: "Yes. It flags lines that may not match state rules so you can check them with a lawyer.",
+    es: "Sí. Señala líneas que pueden no coincidir con las reglas para revisarlas con un abogado.",
+  },
+  home_closing_heading: {
+    en: "Ready to check your lease?",
+    es: "¿Listo para revisar tu contrato?",
   },
   state_law_unchecked_title: {
     en: "Not confirmed yet",
@@ -83,7 +153,7 @@ export const T = {
     es: "Gratis. Sin cuenta. No guardamos tu archivo.",
   },
 
-  /* ── Home: Screen 2 (3 steps) ── */
+  /* ── Home: How it works (3 steps) ── */
   home_how_heading: { en: "How it works", es: "Cómo funciona" },
   home_step1_title: { en: "Pick your state", es: "Elige tu estado" },
   home_step2_title: { en: "Upload your lease", es: "Sube tu contrato" },
@@ -92,10 +162,10 @@ export const T = {
     es: "Ve qué puede ser riesgoso",
   },
 
-  /* ── Home: Screen 3 (Map) ── */
+  /* ── Home: Map ── */
   home_map_heading: {
-    en: "Rules by state",
-    es: "Reglas por estado",
+    en: "Find your state",
+    es: "Busca tu estado",
   },
   home_map_sub: {
     en: "Tap your state.",
