@@ -196,6 +196,10 @@ export const T = {
   home_step2_signed_title: { en: "Say if you signed", es: "Di si ya firmaste" },
   home_step3_role_title: { en: "Say who you are", es: "Di quién eres" },
   home_step2_title: { en: "Upload your lease", es: "Sube tu contrato" },
+  home_browse_states_link: {
+    en: "Or browse rules by state",
+    es: "O consulta las reglas por estado",
+  },
 
   /* ── Home: Map ── */
   home_map_heading: {

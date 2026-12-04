@@ -52,7 +52,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
             "Information, not legal advice.",
           ],
           how: "How it works",
-          map: "Find your state",
+          browseStates: "Or browse rules by state",
           faqQuestions: [
             "Is it free?",
             "Do you keep my lease?",
@@ -89,7 +89,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
             "Información, no consejo legal.",
           ],
           how: "Cómo funciona",
-          map: "Busca tu estado",
+          browseStates: "O consulta las reglas por estado",
           faqQuestions: [
             "¿Es gratis?",
             "¿Guardan mi contrato?",
@@ -161,7 +161,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
         }),
       ).toHaveAttribute("href", "/check?role=landlord");
 
-      // Band rhythm: 9 full-width sections, no two neighbouring sections share a background
+      // Band rhythm: 8 full-width sections, no two neighbouring sections share a background
       const bands = Array.from(main.querySelectorAll("section[data-band]")).map((s) =>
         s.getAttribute("data-band"),
       );
@@ -172,7 +172,6 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
         "paper",
         "navy",
         "sun",
-        "paper",
         "paper-2",
         "forest",
       ]);
@@ -187,18 +186,20 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       }
       expect(text).not.toMatch(/99%|100% accurate|audited by lawyers|527|526/i);
 
-      // (7) Find your state: single link to /states, NO map on Home
+      // (6) How it works includes "Or browse rules by state" link to /states; no map or separate Find your state band
       expect(screen.queryByTestId("mock-us-map")).not.toBeInTheDocument();
-      expect(screen.getByRole("link", { name: expected.map })).toHaveAttribute("href", "/states");
+      expect(main.querySelector("#state-coverage")).toBeNull();
+      expect(screen.getByRole("link", { name: expected.browseStates })).toHaveAttribute(
+        "href",
+        "/states",
+      );
 
-      // (6) How it works + (7) Find your state below everything above
       const html = main.innerHTML;
       expect(html.indexOf("what-you-get-heading")).toBeLessThan(html.indexOf("what-we-check-heading"));
       expect(html.indexOf("what-we-check-heading")).toBeLessThan(html.indexOf("who-heading"));
       expect(html.indexOf("who-heading")).toBeLessThan(html.indexOf("trust-heading"));
       expect(html.indexOf("trust-heading")).toBeLessThan(html.indexOf("how-heading"));
-      expect(html.indexOf("how-heading")).toBeLessThan(html.indexOf("map-heading"));
-      expect(html.indexOf("map-heading")).toBeLessThan(html.indexOf("faq-heading"));
+      expect(html.indexOf("how-heading")).toBeLessThan(html.indexOf("faq-heading"));
       expect(html.indexOf("faq-heading")).toBeLessThan(html.indexOf("closing-heading"));
 
       // (8) Five Q&As

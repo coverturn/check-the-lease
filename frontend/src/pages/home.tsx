@@ -105,10 +105,10 @@ export default function Home() {
   ];
 
   const steps = [
-    { n: "1", title: t("home_step1_title"), icon: <IconMapPin size={32} /> },
-    { n: "2", title: t("home_step2_signed_title"), icon: <IconCheck size={32} /> },
-    { n: "3", title: t("home_step3_role_title"), icon: <IconUser size={32} /> },
-    { n: "4", title: t("home_step2_title"), icon: <IconUpload size={32} /> },
+    { n: "1", title: t("home_step1_title"), icon: <IconMapPin size={36} /> },
+    { n: "2", title: t("home_step2_signed_title"), icon: <IconCheck size={36} /> },
+    { n: "3", title: t("home_step3_role_title"), icon: <IconUser size={36} /> },
+    { n: "4", title: t("home_step2_title"), icon: <IconUpload size={36} /> },
   ];
 
   const faqs = [
@@ -368,7 +368,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (6) HOW IT WORKS (YELLOW): Four numbered steps matching the 4-step /check flow */}
+        {/* (6) HOW IT WORKS (YELLOW): No cards; four numbered steps with small icons + state rules text link */}
         <section
           aria-labelledby="how-heading"
           data-surface="light"
@@ -376,49 +376,37 @@ export default function Home() {
           className="border-b-2 border-[var(--ink)] bg-[var(--sun)] py-14 text-[var(--ink)] sm:py-20"
         >
           <div className="ctl-container max-w-5xl">
-            <h2 id="how-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
+            <h2 id="how-heading" className="ctl-h2 m-0 mb-10 text-[var(--ink)]">
               {t("home_how_heading")}
             </h2>
-            <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4 sm:gap-5">
+            <ol className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-8 p-0 sm:gap-8 lg:grid-cols-4">
               {steps.map((step) => (
-                <li
-                  key={step.n}
-                  className="flex items-center gap-3.5 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 shadow-[var(--shadow-card)] sm:p-5"
-                >
-                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]">
-                    {step.icon}
-                    <span className="absolute -top-2.5 -left-2.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--navy)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]">
-                      {step.n}
+                <li key={step.n} className="flex flex-col items-start gap-2.5">
+                  <div className="shrink-0">{step.icon}</div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-[length:var(--text-small)] font-bold text-[var(--ink)]">
+                      {step.n}.
+                    </span>
+                    <span className="font-display text-[length:var(--text-lead)] font-medium leading-snug text-[var(--ink)]">
+                      {step.title}
                     </span>
                   </div>
-                  <span className="font-display text-[length:var(--text-lead)] font-medium leading-snug text-[var(--ink)]">
-                    {step.title}
-                  </span>
                 </li>
               ))}
             </ol>
+
+            <p className="m-0 mt-8">
+              <a
+                href="/states"
+                className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)]"
+              >
+                {t("home_browse_states_link")}
+              </a>
+            </p>
           </div>
         </section>
 
-        {/* (7) FIND YOUR STATE (CREAM): Single link to /states (no map on Home) */}
-        <section
-          id="state-coverage"
-          aria-labelledby="map-heading"
-          data-surface="light"
-          data-band="paper"
-          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-12 sm:py-16"
-        >
-          <div className="ctl-container flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center max-w-4xl">
-            <h2 id="map-heading" className="ctl-h2 m-0 text-[var(--ink)]">
-              {t("home_map_heading")}
-            </h2>
-            <Button href="/states" variant="secondary" size="lg">
-              {t("home_map_heading")}
-            </Button>
-          </div>
-        </section>
-
-        {/* (8) COMMON QUESTIONS (BEIGE): Five crisp Q&As */}
+        {/* (7) COMMON QUESTIONS (BEIGE): Five crisp Q&As */}
         <section
           id="after-map"
           aria-labelledby="faq-heading"

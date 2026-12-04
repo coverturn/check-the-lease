@@ -91,7 +91,7 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
       "home_step2_signed_title",
       "home_step3_role_title",
       "home_step2_title",
-      "home_map_heading",
+      "home_browse_states_link",
       "home_faq_heading",
       "home_faq_1_q",
       "home_faq_1_a",

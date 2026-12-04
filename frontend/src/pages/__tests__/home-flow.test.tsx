@@ -18,12 +18,12 @@ describe("Home to Check to Results flow", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("links from Home 'Find your state' straight to /states (no map on Home)", async () => {
+  it("links from Home 'Or browse rules by state' straight to /states (no map on Home)", async () => {
     render(<App />);
     expect(screen.queryByTestId("mock-us-map")).not.toBeInTheDocument();
-    const findStateLink = screen.getByRole("link", { name: /^find your state$/i });
-    expect(findStateLink).toHaveAttribute("href", "/states");
-    fireEvent.click(findStateLink);
+    const browseStatesLink = screen.getByRole("link", { name: /^or browse rules by state$/i });
+    expect(browseStatesLink).toHaveAttribute("href", "/states");
+    fireEvent.click(browseStatesLink);
 
     await waitFor(() => {
       expect(window.location.pathname).toBe("/states");
