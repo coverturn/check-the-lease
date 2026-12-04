@@ -3,72 +3,28 @@ import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { USStateMap } from "@/components/USStateMap";
 import { Button } from "@/components/ds/Button";
-import { FlagCard } from "@/components/ds/FlagCard";
+import { FlagCardBase } from "@/components/ds/FlagCardBase";
 import { Footer } from "@/components/ds/Footer";
 import { Nav } from "@/components/ds/Nav";
+import {
+  IconCalendar,
+  IconClock,
+  IconDocumentSmall,
+  IconHelp,
+  IconHouseSmall,
+  IconKey,
+  IconLock,
+  IconMapPin,
+  IconScale,
+  IconShield,
+  IconUpload,
+  IconWarning,
+} from "@/components/icons/Icon";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import { track } from "@/lib/analytics";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
-
-function TopicIcon({ kind }: { kind: "deposit" | "entry" | "repairs" | "fees" | "ending" | "eviction" }) {
-  const common = {
-    width: 24,
-    height: 24,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true,
-  };
-  switch (kind) {
-    case "deposit":
-      return (
-        <svg {...common}>
-          <rect x="3" y="6" width="18" height="12" rx="2" />
-          <circle cx="12" cy="12" r="2.5" />
-        </svg>
-      );
-    case "entry":
-      return (
-        <svg {...common}>
-          <path d="M5 20V4h10v16" />
-          <path d="M3 20h18" />
-          <circle cx="12" cy="12" r="1" />
-        </svg>
-      );
-    case "repairs":
-      return (
-        <svg {...common}>
-          <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.1-2.1 2.3-2.3Z" />
-        </svg>
-      );
-    case "fees":
-      return (
-        <svg {...common}>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3 2" />
-        </svg>
-      );
-    case "ending":
-      return (
-        <svg {...common}>
-          <rect x="4" y="5" width="16" height="15" rx="2" />
-          <path d="M8 3v4M16 3v4M4 10h16" />
-        </svg>
-      );
-    case "eviction":
-      return (
-        <svg {...common}>
-          <path d="M6 3h9l4 4v14H6V3Z" />
-          <path d="M15 3v4h4M9 12h6M9 16h4" />
-        </svg>
-      );
-  }
-}
 
 export default function Home() {
   const [, navigate] = useLocation();
@@ -110,12 +66,54 @@ export default function Home() {
     : "Ask: \"Can we remove the line about changing locks?\"";
 
   const topics = [
-    { key: "deposit" as const, label: t("home_topic_deposit") },
-    { key: "entry" as const, label: t("home_topic_entry") },
-    { key: "repairs" as const, label: t("home_topic_repairs") },
-    { key: "fees" as const, label: t("home_topic_late_fees") },
-    { key: "ending" as const, label: t("home_topic_ending") },
-    { key: "eviction" as const, label: t("home_topic_eviction") },
+    {
+      key: "deposit",
+      label: t("home_topic_deposit"),
+      desc: t("home_topic_deposit_desc"),
+      icon: <IconLock size={44} />,
+    },
+    {
+      key: "entry",
+      label: t("home_topic_entry"),
+      desc: t("home_topic_entry_desc"),
+      icon: <IconKey size={44} />,
+    },
+    {
+      key: "repairs",
+      label: t("home_topic_repairs"),
+      desc: t("home_topic_repairs_desc"),
+      icon: <IconHouseSmall size={44} />,
+    },
+    {
+      key: "fees",
+      label: t("home_topic_late_fees"),
+      desc: t("home_topic_late_fees_desc"),
+      icon: <IconClock size={44} />,
+    },
+    {
+      key: "ending",
+      label: t("home_topic_ending"),
+      desc: t("home_topic_ending_desc"),
+      icon: <IconCalendar size={44} />,
+    },
+    {
+      key: "eviction",
+      label: t("home_topic_eviction"),
+      desc: t("home_topic_eviction_desc"),
+      icon: <IconDocumentSmall size={44} />,
+    },
+  ];
+
+  const trustFacts = [
+    { key: "privacy", text: t("home_trust_1"), icon: <IconShield size={36} /> },
+    { key: "law", text: t("home_trust_2"), icon: <IconScale size={36} /> },
+    { key: "advice", text: t("home_trust_3"), icon: <IconHelp size={36} /> },
+  ];
+
+  const steps = [
+    { n: "1", title: t("home_step1_title"), icon: <IconMapPin size={36} /> },
+    { n: "2", title: t("home_step2_title"), icon: <IconUpload size={36} /> },
+    { n: "3", title: t("home_step3_title"), icon: <IconWarning size={36} /> },
   ];
 
   const faqs = [
@@ -132,11 +130,12 @@ export default function Home() {
       <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* (1) HERO: Real product example built from FlagCard with 6s CSS-only loop */}
+        {/* (1) HERO (YELLOW): Real product example built from FlagCard with 6s CSS-only loop */}
         <section
           aria-labelledby="hero-heading"
           data-surface="light"
-          className="border-b-2 border-[var(--ink)] bg-[var(--sun)] py-10 text-[var(--ink)] sm:py-16"
+          data-band="sun"
+          className="border-b-2 border-[var(--ink)] bg-[var(--sun)] py-12 text-[var(--ink)] sm:py-20"
         >
           <div className="ctl-container grid grid-cols-1 items-center gap-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
             <div className="flex flex-col items-start">
@@ -164,14 +163,14 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Product-in-action preview (6s CSS loop, static final frame on reduced motion) */}
+            {/* Product-in-action preview (always visible from first paint; 6s CSS loop, static on reduced motion) */}
             <div
               data-testid="home-hero-example"
               aria-label={t("home_example_label")}
-              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 text-[var(--ink)] sm:p-6"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white p-5 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-6"
             >
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-quiet)] pb-2.5">
-                <span className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)]">
+                <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)]">
                   {t("home_example_label")}
                 </span>
                 <span className="font-mono text-[length:var(--text-label)] text-[var(--ink-2)]">
@@ -188,7 +187,8 @@ export default function Home() {
               </p>
 
               <div className="ctl-hero-demo-finding -mx-2 mt-4 border-t border-[var(--border-quiet)] px-2 pt-4 pb-1">
-                <FlagCard
+                <FlagCardBase
+                  cardStyle="hero"
                   severity="high"
                   headingLevel="h2"
                   title={heroHeadline}
@@ -196,44 +196,60 @@ export default function Home() {
                   quoteLang={isEs ? "en" : undefined}
                   matchedPhrase="$9,600 (three months' rent)"
                   location={isEs ? "Sección 3" : "Section 3"}
-                  explanation={heroLawLine}
-                  citation="Cal. Civ. Code § 1950.5"
+                  shortRuleText={heroLawLine}
+                  citationSlot={
+                    <a
+                      href="/states/ca"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                    >
+                      Cal. Civ. Code § 1950.5
+                    </a>
+                  }
                   stateCode="CA"
-                  className="border-t-0 bg-transparent py-0"
                 />
               </div>
             </div>
           </div>
         </section>
 
-        {/* (2) WHAT YOU GET: Distinct lock-change sample finding at reading size + clear sample CTA + flagged-off video slot */}
+        {/* (2) WHAT YOU GET (CREAM): White hard-shadow finding card with small Sample tag */}
         <section
           aria-labelledby="what-you-get-heading"
-          className="border-b border-[var(--border-quiet)] bg-[var(--paper)] py-12 sm:py-16"
+          data-surface="light"
+          data-band="paper"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
         >
           <div className="ctl-container max-w-3xl">
-            <h2 id="what-you-get-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+            <h2 id="what-you-get-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_what_you_get_heading")}
             </h2>
 
             <div data-testid="home-sample-finding">
-              <FlagCard
+              <FlagCardBase
+                elevated
                 severity="high"
-                exampleLabel={t("home_example_label")}
+                exampleLabel={t("home_sample_tag")}
                 title={lockHeadline}
                 quote="If rent is 5 days late, Landlord may change the locks without going to court."
                 quoteLang={isEs ? "en" : undefined}
                 matchedPhrase="change the locks without going to court"
                 location={isEs ? "Sección 5" : "Section 5"}
-                explanation={lockLawLine}
-                citation="Cal. Civ. Code § 789.3"
+                shortRuleText={lockLawLine}
+                citationSlot={
+                  <a
+                    href="/states/ca"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                  >
+                    Cal. Civ. Code § 789.3
+                  </a>
+                }
                 whatYouCanDo={lockAction}
                 stateCode="CA"
                 showLegalHelpLink={true}
               />
             </div>
 
-            <div className="mt-6">
+            <div className="mt-8">
               <Button href="/results/demo" variant="secondary" size="lg">
                 {t("home_sample_link")}
               </Button>
@@ -246,103 +262,154 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (3) WHAT WE CHECK: Six plain topics with icons */}
+        {/* (3) WHAT WE CHECK (FOREST GREEN): Six large tiles with brand icons and one plain line each */}
         <section
           aria-labelledby="what-we-check-heading"
-          className="border-b border-[var(--border-quiet)] bg-[var(--paper-2)] py-12 sm:py-16"
+          data-surface="dark"
+          data-band="forest"
+          className="border-b-2 border-[var(--ink)] bg-[var(--forest)] py-14 text-[var(--on-dark)] sm:py-20"
         >
-          <div className="ctl-container max-w-4xl">
-            <h2 id="what-we-check-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+          <div className="ctl-container max-w-5xl">
+            <h2 id="what-we-check-heading" className="ctl-h2 m-0 mb-8 text-[var(--on-dark)]">
               {t("home_what_we_check_heading")}
             </h2>
 
-            <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3">
+            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
               {topics.map((topic) => (
                 <li
                   key={topic.key}
-                  className="flex items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] px-4 py-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)]"
+                  data-surface="light"
+                  className="flex flex-col items-start gap-3 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-6"
                 >
-                  <span className="shrink-0 text-[var(--ink)]">
-                    <TopicIcon kind={topic.key} />
-                  </span>
-                  <span>{topic.label}</span>
+                  <div className="flex h-14 w-14 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]">
+                    {topic.icon}
+                  </div>
+                  <div>
+                    <h3 className="ctl-h3 m-0 text-[var(--ink)]">{topic.label}</h3>
+                    <p className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">{topic.desc}</p>
+                  </div>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        {/* (4) WHO IT IS FOR: Two cards (Renting / Landlord) + "Before you sign or after." */}
+        {/* (4) WHO IT IS FOR (CREAM): Two big coloured cards (Renting in navy, Landlord in burgundy) */}
         <section
           aria-labelledby="who-heading"
-          className="border-b border-[var(--border-quiet)] bg-[var(--paper)] py-12 sm:py-16"
+          data-surface="light"
+          data-band="paper"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
         >
-          <div className="ctl-container max-w-4xl">
+          <div className="ctl-container max-w-5xl">
             <h2 id="who-heading" className="ctl-h2 m-0 text-[var(--ink)]">
               {t("home_who_heading")}
             </h2>
-            <p className="ctl-lead m-0 mt-2 mb-6 text-[var(--ink-2)]">
+            <p className="ctl-lead m-0 mt-2 mb-8 text-[var(--ink-2)]">
               {t("home_who_line")}
             </p>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-6">
-                <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("home_who_renter_title")}</h3>
-                <p className="ctl-body m-0 text-[var(--ink-2)]">{t("home_who_renter_body")}</p>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div
+                data-surface="dark"
+                data-testid="home-who-renter-card"
+                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--navy)] p-6 text-[var(--on-dark)] shadow-[var(--shadow-card)] sm:p-8"
+              >
+                <div>
+                  <h3 className="ctl-h2 m-0 mb-3 text-[var(--on-dark)]">
+                    {t("home_who_renter_title")}
+                  </h3>
+                  <p className="ctl-body m-0 text-[var(--on-dark-2)]">
+                    {t("home_who_renter_body")}
+                  </p>
+                </div>
+                <div>
+                  <Button
+                    href="/check?role=renter"
+                    variant="onDark"
+                    size="lg"
+                    className="bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
+                  >
+                    {t("home_who_renter_cta")}
+                  </Button>
+                </div>
               </div>
-              <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-6">
-                <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("home_who_landlord_title")}</h3>
-                <p className="ctl-body m-0 text-[var(--ink-2)]">{t("home_who_landlord_body")}</p>
+
+              <div
+                data-surface="dark"
+                data-testid="home-who-landlord-card"
+                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--burgundy)] p-6 text-[var(--on-dark)] shadow-[var(--shadow-card)] sm:p-8"
+              >
+                <div>
+                  <h3 className="ctl-h2 m-0 mb-3 text-[var(--on-dark)]">
+                    {t("home_who_landlord_title")}
+                  </h3>
+                  <p className="ctl-body m-0 text-[var(--on-dark-2)]">
+                    {t("home_who_landlord_body")}
+                  </p>
+                </div>
+                <div>
+                  <Button href="/check?role=landlord" variant="onDark" size="lg">
+                    {t("home_who_landlord_cta")}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* (5) WHY TRUST IT: Three short factual statements */}
+        {/* (5) WHY TRUST IT (NAVY): Three short factual statements, each with a brand icon */}
         <section
           aria-labelledby="trust-heading"
           data-surface="dark"
-          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
+          data-band="navy"
+          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-14 text-[var(--on-dark)] sm:py-20"
         >
-          <div className="ctl-container max-w-4xl">
-            <h2 id="trust-heading" className="ctl-h2 m-0 mb-6 text-[var(--on-dark)]">
+          <div className="ctl-container max-w-5xl">
+            <h2 id="trust-heading" className="ctl-h2 m-0 mb-8 text-[var(--on-dark)]">
               {t("home_trust_heading")}
             </h2>
-            <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-3 sm:gap-6">
-              {[t("home_trust_1"), t("home_trust_2"), t("home_trust_3")].map((fact) => (
+            <ul className="m-0 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-3 sm:gap-6">
+              {trustFacts.map((fact) => (
                 <li
-                  key={fact}
-                  className="border-l-4 border-[var(--sun)] pl-4 font-display text-[length:var(--text-h3)] text-[var(--on-dark)]"
+                  key={fact.key}
+                  className="flex flex-col items-start gap-4 rounded-[var(--radius-md)] border-2 border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] p-5 sm:p-6"
                 >
-                  {fact}
+                  <div className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)]">
+                    {fact.icon}
+                  </div>
+                  <span className="font-display text-[length:var(--text-h3)] leading-snug text-[var(--on-dark)]">
+                    {fact.text}
+                  </span>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        {/* (6) HOW IT WORKS: Three steps in ONE compact row */}
+        {/* (6) HOW IT WORKS (YELLOW): Three numbered steps in ONE row with small step icons */}
         <section
           aria-labelledby="how-heading"
-          className="border-b border-[var(--border-quiet)] bg-[var(--paper)] py-12 sm:py-14"
+          data-surface="light"
+          data-band="sun"
+          className="border-b-2 border-[var(--ink)] bg-[var(--sun)] py-14 text-[var(--ink)] sm:py-20"
         >
-          <div className="ctl-container max-w-4xl">
-            <h2 id="how-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+          <div className="ctl-container max-w-5xl">
+            <h2 id="how-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_how_heading")}
             </h2>
-            <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-3 sm:gap-6">
-              {[
-                { n: "1", title: t("home_step1_title") },
-                { n: "2", title: t("home_step2_title") },
-                { n: "3", title: t("home_step3_title") },
-              ].map((step) => (
+            <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-3 sm:gap-5">
+              {steps.map((step) => (
                 <li
                   key={step.n}
-                  className="flex items-baseline gap-3 border-t-2 border-[var(--ink)] pt-3"
+                  className="flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 shadow-[var(--shadow-card)]"
                 >
-                  <span className="font-mono text-[length:var(--text-h3)] font-bold text-[var(--ink-2)]">
-                    {step.n}
-                  </span>
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]">
+                    {step.icon}
+                    <span className="absolute -top-2.5 -left-2.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--navy)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]">
+                      {step.n}
+                    </span>
+                  </div>
                   <span className="ctl-h3 text-[var(--ink)]">{step.title}</span>
                 </li>
               ))}
@@ -350,32 +417,36 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (7) FIND YOUR STATE: Compact map (~half height), below everything above */}
+        {/* (7) FIND YOUR STATE (CREAM): Compact map below everything above */}
         <section
           id="state-coverage"
           aria-labelledby="map-heading"
-          className="border-b border-[var(--border-quiet)] bg-[var(--paper-2)] py-12 sm:py-14"
+          data-surface="light"
+          data-band="paper"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
         >
           <div className="ctl-container max-w-4xl">
             <h2 id="map-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
               {t("home_map_heading")}
             </h2>
-            <p className="ctl-small m-0 mb-5 text-[var(--ink-2)]">{t("home_map_sub")}</p>
+            <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">{t("home_map_sub")}</p>
             <USStateMap onStateClick={handleStateTap} compact />
           </div>
         </section>
 
-        {/* (8) FIVE QUESTIONS AND ANSWERS */}
+        {/* (8) COMMON QUESTIONS (BEIGE): Five crisp Q&As */}
         <section
           id="after-map"
           aria-labelledby="faq-heading"
-          className="border-b border-[var(--border-quiet)] bg-[var(--paper)] py-12 sm:py-16"
+          data-surface="light"
+          data-band="paper-2"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)] py-14 sm:py-20"
         >
           <div className="ctl-container max-w-3xl">
-            <h2 id="faq-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+            <h2 id="faq-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_faq_heading")}
             </h2>
-            <dl className="m-0 divide-y divide-[var(--border-quiet)] border-y border-[var(--border-quiet)]">
+            <dl className="m-0 divide-y divide-[var(--border-quiet)] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white px-5 shadow-[var(--shadow-card)] sm:px-7">
               {faqs.map((item) => (
                 <div key={item.q} className="py-5">
                   <dt className="ctl-h3 m-0 text-[var(--ink)]">{item.q}</dt>
@@ -386,20 +457,22 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (9) ONE CLOSING BUTTON */}
+        {/* (9) CLOSING BAND (FOREST GREEN): White heading + main hard-shadow button */}
         <section
           aria-labelledby="closing-heading"
-          className="bg-[var(--paper-2)] py-12 text-center sm:py-16"
+          data-surface="dark"
+          data-band="forest"
+          className="bg-[var(--forest)] py-14 text-center text-[var(--on-dark)] sm:py-20"
         >
           <div className="ctl-container max-w-xl">
-            <h2 id="closing-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+            <h2 id="closing-heading" className="ctl-h2 m-0 mb-7 text-[var(--on-dark)]">
               {t("home_closing_heading")}
             </h2>
             <Button
               href="/check"
-              variant="primary"
+              variant="onDark"
               size="lg"
-              className="px-9 py-4 text-[length:var(--text-lead)]"
+              className="bg-[var(--sun)] px-9 py-4 text-[length:var(--text-lead)] text-[var(--ink)] hover:bg-[var(--paper)]"
             >
               {t("home_cta")}
             </Button>

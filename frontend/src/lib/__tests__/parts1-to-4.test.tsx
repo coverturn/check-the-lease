@@ -37,11 +37,17 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     window.history.pushState({}, "", "/results/demo");
     const view = renderWithLang("en", <ResultsPage id="demo" />);
 
-    // (a) Verdict: 1 sentence in display face & ink colour, zero side menu / tablists, disclaimer once in main and once in footer
+    // (a) Verdict: full-width burgundy band when high risk exists, white display verdict + counts line, zero side menu / tablists
+    const verdictBand = screen.getByTestId("results-verdict-band");
+    expect(verdictBand.getAttribute("data-verdict-tone")).toBe("burgundy");
+    expect(verdictBand.className).toContain("bg-[var(--burgundy)]");
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.textContent?.trim()).toMatch(/^We found 4 things to check, including 2 high risk\.$/);
     expect(h1.className).toContain("ctl-display");
-    expect(h1.className).toContain("text-[var(--ink)]");
+    expect(h1.className).toContain("text-[var(--on-dark)]");
+    expect(screen.getByTestId("results-counts-line")).toHaveTextContent(
+      "2 high risk · 1 medium · 1 low",
+    );
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
 
     const disclaimerHits = screen.getAllByText(/information, not legal advice\./i);
@@ -66,16 +72,27 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     expect(posMissing).toBeLessThan(posActions);
     expect(posActions).toBeLessThan(posAsk);
 
-    // (b) Your lease at a glance: all terms visible
+    // (b) Your lease at a glance: white card with hard shadow, all terms visible
     expect(screen.getByRole("heading", { level: 2, name: /your lease at a glance/i })).toBeInTheDocument();
+    const glanceCard = screen.getByTestId("results-glance-card");
+    expect(glanceCard.className).toContain("bg-white");
+    expect(glanceCard.className).toContain("shadow-[var(--shadow-card)]");
     expect(main.textContent).toContain("$3,200/mo");
     expect(main.textContent).toContain("$9,600");
     expect(main.textContent).toContain("12 months");
     expect(main.textContent).toContain("No notice");
 
-    // (c) Findings: all 4 visible, no Show more / Show why, no MATCH: NOT SURE
+    // (c) Findings: all 4 visible in white cards with semantic coloured edges + pale yellow/blue panels
     const articles = Array.from(main.querySelectorAll("#section-flags article"));
     expect(articles).toHaveLength(4);
+    expect(articles[0].className).toContain("bg-white");
+    expect(articles[0].className).toContain("border-l-[var(--burgundy)]");
+    expect(within(articles[0] as HTMLElement).getByTestId("finding-lease-panel").className).toContain(
+      "bg-[var(--tint-sun)]",
+    );
+    expect(within(articles[0] as HTMLElement).getByTestId("finding-law-panel").className).toContain(
+      "bg-[var(--tint-navy)]",
+    );
     expect(main.textContent).not.toMatch(/MATCH:\s*NOT SURE/i);
     expect(screen.queryByRole("button", { name: /show why/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /show more/i })).not.toBeInTheDocument();
@@ -94,8 +111,9 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
       expect(helpLinks.length).toBeLessThanOrEqual(1);
     }
 
-    // (e) Action block has message to copy, Save as PDF, Check another lease, Free. No account. File not kept., and NOTHING for flagged-off email slot
+    // (e) Action block sits on a full-width navy band with message to copy, Save as PDF, Check another lease, Free. No account. File not kept., and NOTHING for flagged-off email slot
     const actions = main.querySelector("#section-actions") as HTMLElement;
+    expect(actions.className).toContain("bg-[var(--navy)]");
     expect(within(actions).getByRole("button", { name: /copy message/i })).toBeInTheDocument();
     expect(within(actions).getByRole("button", { name: /save as pdf/i })).toBeInTheDocument();
     expect(within(actions).getByRole("link", { name: /check another lease/i })).toBeInTheDocument();

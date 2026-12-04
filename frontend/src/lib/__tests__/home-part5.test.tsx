@@ -1,11 +1,12 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import axe from "axe-core";
 import fs from "node:fs";
 import path from "node:path";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import HomePage from "@/pages/home";
+import CheckPage from "@/pages/check";
 
 vi.mock("react-simple-maps", () => ({
   ComposableMap: ({ children }: { children: React.ReactNode }) => (
@@ -113,24 +114,64 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       expect(heroExample.textContent).toContain(lang === "en" ? "Your lease says" : "Tu contrato dice");
       expect(heroExample.textContent).toContain(lang === "en" ? "The law says" : "La ley dice");
 
-      // (2) What you get: distinct lock-change sample finding (not repeating hero deposit) + sample CTA + flagged-off video slot
+      // (2) What you get: distinct lock-change sample finding on white hard-shadow card with Sample tag
       expect(screen.getByRole("heading", { level: 2, name: expected.whatYouGet })).toBeInTheDocument();
       const sampleFinding = screen.getByTestId("home-sample-finding");
+      const sampleArticle = sampleFinding.querySelector("article") as HTMLElement;
+      expect(sampleArticle.className).toContain("bg-white");
+      expect(sampleArticle.className).toContain("shadow-[var(--shadow-card)]");
+      expect(sampleFinding.textContent).toContain(lang === "en" ? "Sample" : "Ejemplo");
       expect(sampleFinding.textContent).toContain("Cal. Civ. Code § 789.3");
       expect(sampleFinding.textContent).not.toContain("$9,600");
       expect(heroExample.textContent).toContain("Cal. Civ. Code § 1950.5");
       expect(screen.getByRole("link", { name: expected.sampleCta })).toHaveAttribute("href", "/results/demo");
       expect(screen.queryByTestId("home-sample-video-slot")).not.toBeInTheDocument();
 
-      // (3) What we check: 6 topics
+      // (3) What we check: 6 topics + one plain line under each
       expect(screen.getByRole("heading", { level: 2, name: expected.whatWeCheck })).toBeInTheDocument();
       for (const topic of expected.topics) {
         expect(text).toContain(topic);
       }
+      expect(text).toContain(
+        lang === "en"
+          ? "How much, and when you get it back."
+          : "Cuánto piden y cuándo te lo devuelven.",
+      );
 
-      // (4) Who it is for
+      // (4) Who it is for: navy Renting card + burgundy Landlord card with role-preselected links
       expect(screen.getByRole("heading", { level: 2, name: expected.who })).toBeInTheDocument();
       expect(text).toContain(expected.whoLine);
+      expect(screen.getByTestId("home-who-renter-card").className).toContain("bg-[var(--navy)]");
+      expect(screen.getByTestId("home-who-landlord-card").className).toContain("bg-[var(--burgundy)]");
+      expect(
+        screen.getByRole("link", {
+          name: lang === "en" ? "Check as a renter" : "Revisar como inquilino",
+        }),
+      ).toHaveAttribute("href", "/check?role=renter");
+      expect(
+        screen.getByRole("link", {
+          name: lang === "en" ? "Check as a landlord" : "Revisar como dueño",
+        }),
+      ).toHaveAttribute("href", "/check?role=landlord");
+
+      // Band rhythm: 9 full-width sections, no two neighbouring sections share a background
+      const bands = Array.from(main.querySelectorAll("section[data-band]")).map((s) =>
+        s.getAttribute("data-band"),
+      );
+      expect(bands).toEqual([
+        "sun",
+        "paper",
+        "forest",
+        "paper",
+        "navy",
+        "sun",
+        "paper",
+        "paper-2",
+        "forest",
+      ]);
+      for (let i = 1; i < bands.length; i++) {
+        expect(bands[i]).not.toBe(bands[i - 1]);
+      }
 
       // (5) Why trust it: 3 short facts, no invented accuracy/count/audit/testimonial claims
       expect(screen.getByRole("heading", { level: 2, name: expected.trust })).toBeInTheDocument();
@@ -178,5 +219,14 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
     expect(reducedBlock).toContain(".ctl-hero-demo-highlight");
     expect(reducedBlock).toContain(".ctl-hero-demo-finding");
     expect(reducedBlock).toContain("opacity: 1");
+  });
+
+  it("preselects role from /check?role=landlord and skips the Who are you step cleanly", () => {
+    window.history.pushState({}, "", "/check?state=CA&role=landlord");
+    const view = renderWithLang("en", <CheckPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Have you signed it?");
+    fireEvent.click(screen.getByRole("button", { name: "Not yet" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Upload your lease.");
+    view.unmount();
   });
 });

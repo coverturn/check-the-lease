@@ -31,7 +31,7 @@ import {
   getStateDisplayName,
 } from "@/lib/states";
 import { getPlaceCoverage } from "@/lib/coverage";
-import { formatRuleDate } from "@/lib/rule-loader";
+import { formatRuleDate } from "@/lib/rule-display";
 import { track } from "@/lib/analytics";
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
 
@@ -612,7 +612,7 @@ export default function Results(props: { id?: string; params?: { id?: string } }
     );
   }
 
-  // (a) Verdict: ONE clear sentence
+  // (a) Verdict: ONE clear sentence + semantic colour band + one counts line
   const verdictSentence =
     counts.flags === 0
       ? t("results_clean_title")
@@ -623,6 +623,23 @@ export default function Results(props: { id?: string; params?: { id?: string } }
         : lang === "es"
           ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar en tu contrato.`
           : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check in your lease.`;
+
+  const verdictTone =
+    counts.flags === 0 ? "forest" : counts.high > 0 ? "burgundy" : "navy";
+  const verdictBgClass =
+    verdictTone === "forest"
+      ? "bg-[var(--forest)]"
+      : verdictTone === "burgundy"
+        ? "bg-[var(--burgundy)]"
+        : "bg-[var(--navy)]";
+
+  const countsLine = [
+    counts.high > 0 ? `${counts.high} ${t("results_count_high")}` : null,
+    counts.medium > 0 ? `${counts.medium} ${t("results_count_medium")}` : null,
+    counts.low > 0 ? `${counts.low} ${t("results_count_low")}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const hasUnconfirmed = sortedIssues.some((issue) => {
     const status =
@@ -691,23 +708,34 @@ export default function Results(props: { id?: string; params?: { id?: string } }
       <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* (a) Verdict: one sentence, nothing beside it; disclaimer once here (and once in footer) */}
+        {/* (a) Verdict: full-width semantic colour band (burgundy high / navy medium-low / forest clean) */}
         <section
           aria-labelledby="results-heading"
-          className="border-b border-[var(--border-quiet)] bg-[var(--paper-2)] py-8 sm:py-12"
+          data-surface="dark"
+          data-testid="results-verdict-band"
+          data-verdict-tone={verdictTone}
+          className={`border-b-2 border-[var(--ink)] py-10 text-[var(--on-dark)] sm:py-14 ${verdictBgClass}`}
         >
           <div className="ctl-container max-w-3xl">
             <p
               data-testid="report-print-meta"
-              className="ctl-small m-0 mb-3 font-medium text-[var(--ink-2)]"
+              className="ctl-small m-0 mb-3 font-medium text-[var(--on-dark-2)]"
             >
               {printCheckedMeta}
               {isDemo && !placeHasAuditedData ? ` · ${t("results_demo_badge")}` : ""}
             </p>
-            <h1 id="results-heading" className="ctl-display m-0 text-[var(--ink)]">
+            <h1 id="results-heading" className="ctl-display m-0 text-[var(--on-dark)]">
               {verdictSentence}
             </h1>
-            <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">
+            {countsLine && (
+              <p
+                data-testid="results-counts-line"
+                className="ctl-lead m-0 mt-3 font-semibold text-[var(--on-dark)]"
+              >
+                {countsLine}
+              </p>
+            )}
+            <p className="ctl-small m-0 mt-3 text-[var(--on-dark-2)]">
               {t("notice_title")}
             </p>
 
@@ -715,8 +743,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
             {hasUnconfirmed && (
               <p
                 role="note"
+                data-surface="light"
                 data-testid="report-unconfirmed-banner"
-                className="ctl-small m-0 mt-4 border-l-4 border-[var(--ink)] bg-[var(--paper)] px-4 py-3 font-medium text-[var(--ink)]"
+                className="ctl-small m-0 mt-5 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-3 font-medium text-[var(--ink)]"
               >
                 {t("results_unconfirmed_banner")}
               </p>
@@ -724,18 +753,21 @@ export default function Results(props: { id?: string; params?: { id?: string } }
           </div>
         </section>
 
-        <div className="ctl-container max-w-3xl py-8 sm:py-12">
+        <div className="ctl-container max-w-3xl py-10 sm:py-14">
           <div className="flex flex-col gap-12 sm:gap-14">
-            {/* (b) Your lease at a glance: rent, deposit, length, entry, all shown */}
+            {/* (b) Your lease at a glance: white card with hard shadow */}
             {result.key_terms.length > 0 && (
               <section id="section-terms" aria-labelledby="terms-heading">
                 <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_terms")}
                 </h2>
-                <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--border-quiet)] py-5 sm:grid-cols-3">
+                <dl
+                  data-testid="results-glance-card"
+                  className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white p-5 shadow-[var(--shadow-card)] sm:grid-cols-3 sm:p-6"
+                >
                   {result.key_terms.map((term, idx) => (
                     <div key={`${term.label}-${idx}`} className="min-w-0">
-                      <dt className="font-sans text-[length:var(--text-small)] text-[var(--ink-2)]">
+                      <dt className="font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
                         {term.label.charAt(0) + term.label.slice(1).toLowerCase()}
                       </dt>
                       <dd className="ctl-h3 m-0 mt-1 text-[var(--ink)]">{term.value}</dd>
@@ -745,19 +777,19 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               </section>
             )}
 
-            {/* (c) Findings, worst first, ALL visible, no "Show more" */}
+            {/* (c) Findings, worst first, ALL visible, each in its own white card on cream */}
             <section id="section-flags" aria-labelledby="flags-heading">
-              <h2 id="flags-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+              <h2 id="flags-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                 {t("results_section_flags")} ({counts.flags})
               </h2>
 
               {sortedIssues.length === 0 ? (
-                <div className="border-y border-[var(--border-quiet)] py-6">
+                <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white p-6">
                   <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("results_clean_title")}</h3>
                   <p className="ctl-body m-0 text-[var(--ink-2)]">{t("results_clean_body")}</p>
                 </div>
               ) : (
-                <div className="flex flex-col">
+                <div className="flex flex-col gap-6">
                   {sortedIssues.map((issue) => {
                     const matchedRule =
                       findRuleById(issue.rule_ids[0]) ??
@@ -797,10 +829,10 @@ export default function Results(props: { id?: string; params?: { id?: string } }
             {/* (d) Missing from the lease, all shown */}
             {allProts.length > 0 && (
               <section id="section-missing" aria-labelledby="missing-heading">
-                <h2 id="missing-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+                <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_missing")} ({allProts.length})
                 </h2>
-                <ul className="m-0 list-none divide-y divide-[var(--border-quiet)] border-y border-[var(--border-quiet)] p-0">
+                <ul className="m-0 list-none divide-y divide-[var(--border-quiet)] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white px-5 p-0 sm:px-6">
                   {allProts.map((item, idx) => (
                     <li key={idx} className="ctl-print-break-avoid py-4">
                       <h3 className="ctl-h3 m-0 mb-1 text-[var(--ink)]">{item.title}</h3>
@@ -814,10 +846,10 @@ export default function Results(props: { id?: string; params?: { id?: string } }
             {/* Optional Parent notes */}
             {result.parent_considerations && result.parent_considerations.length > 0 && (
               <section aria-labelledby="parents-heading">
-                <h2 id="parents-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+                <h2 id="parents-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
                   {t("results_section_parents")}
                 </h2>
-                <ul className="m-0 list-none divide-y divide-[var(--border-quiet)] border-y border-[var(--border-quiet)] p-0">
+                <ul className="m-0 list-none divide-y divide-[var(--border-quiet)] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white px-5 p-0 sm:px-6">
                   {result.parent_considerations.map((item, idx) => (
                     <li key={idx} className="py-4">
                       <h3 className="ctl-h3 m-0 mb-1 text-[var(--ink)]">{item.title}</h3>
@@ -827,67 +859,80 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                 </ul>
               </section>
             )}
+          </div>
+        </div>
 
-            {/* (e) One action block at the end: message to copy, Save as PDF, Check another lease */}
-            <section
-              id="section-actions"
-              aria-labelledby="actions-heading"
-              className="border-t-2 border-[var(--ink)] pt-8 ctl-no-print"
-            >
-              <h2 id="actions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                {t("results_actions_heading")}
-              </h2>
+        {/* (e) Full-width NAVY closing action block: message to copy, Save as PDF, Check another lease */}
+        <section
+          id="section-actions"
+          aria-labelledby="actions-heading"
+          data-surface="dark"
+          data-band="navy"
+          className="border-y-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16 ctl-no-print"
+        >
+          <div className="ctl-container max-w-3xl">
+            <h2 id="actions-heading" className="ctl-h2 m-0 mb-5 text-[var(--on-dark)]">
+              {t("results_actions_heading")}
+            </h2>
 
-              <Field
-                id="landlord-message-draft"
-                label={isLandlord ? t("results_msg_landlord_edit_label") : t("results_msg_edit_label")}
-                multiline
-                rows={7}
-                textareaProps={{
-                  value: messageDraft,
-                  onChange: (e) => setMessageDraft(e.target.value),
-                }}
-              />
+            <Field
+              id="landlord-message-draft"
+              label={isLandlord ? t("results_msg_landlord_edit_label") : t("results_msg_edit_label")}
+              multiline
+              rows={7}
+              onDark
+              textareaProps={{
+                value: messageDraft,
+                onChange: (e) => setMessageDraft(e.target.value),
+              }}
+            />
 
-              {/* Primary action carries the only button shadow; secondary actions stay flat */}
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Button variant="primary" size="lg" onClick={() => void handleCopyMessage()}>
-                  {messageCopied
-                    ? t("results_copied")
-                    : isLandlord
-                      ? t("results_msg_landlord_cta")
-                      : t("results_msg_cta")}
-                </Button>
+            {/* Primary action carries the hard shadow; secondary actions stay crisp and flat */}
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Button
+                variant="onDark"
+                size="lg"
+                onClick={() => void handleCopyMessage()}
+                className="bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
+              >
+                {messageCopied
+                  ? t("results_copied")
+                  : isLandlord
+                    ? t("results_msg_landlord_cta")
+                    : t("results_msg_cta")}
+              </Button>
 
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-5 py-2.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
-                >
-                  {t("results_print")}
-                </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] border-2 border-[var(--on-dark-border)] bg-transparent px-5 py-2.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] hover:border-[var(--paper)] hover:bg-[var(--on-dark-surface)] cursor-pointer"
+              >
+                {t("results_print")}
+              </button>
 
-                <a
-                  href="/check"
-                  className="inline-flex min-h-[44px] items-center justify-center px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--action)]"
-                >
-                  {t("results_check_another")}
-                </a>
-              </div>
+              <a
+                href="/check"
+                className="inline-flex min-h-[44px] items-center justify-center px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--on-dark)] underline underline-offset-4 hover:text-[var(--sun)]"
+              >
+                {t("results_check_another")}
+              </a>
+            </div>
 
-              <p className="ctl-small m-0 mt-4 text-[var(--ink-2)]">{t("home_quiet")}</p>
+            <p className="ctl-small m-0 mt-4 text-[var(--on-dark-2)]">{t("home_quiet")}</p>
 
-              {/* Part 4: Flagged-off slot for future "Email me a private link" box (renders nothing when OFF) */}
-              {FEATURE_FLAGS.emailPrivateLink ? (
-                <div data-testid="email-private-link-slot" className="mt-6" />
-              ) : null}
-            </section>
+            {/* Part 4: Flagged-off slot for future "Email me a private link" box (renders nothing when OFF) */}
+            {FEATURE_FLAGS.emailPrivateLink ? (
+              <div data-testid="email-private-link-slot" className="mt-6" />
+            ) : null}
+          </div>
+        </section>
 
-            {/* Ask box below the action block */}
+        {/* Ask box & Feedback cleanly below on cream */}
+        <div className="ctl-container max-w-3xl py-10 sm:py-12 ctl-no-print">
+          <div className="flex flex-col gap-10">
             <section
               id="section-ask"
               aria-label={t("results_ask_heading")}
-              className="border-t border-[var(--border-quiet)] pt-8 ctl-no-print"
             >
               <AskPanel
                 stateCode={stateCode}
@@ -897,10 +942,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               />
             </section>
 
-            {/* Feedback & Report a mistake below Ask */}
             <section
               aria-label={lang === "es" ? "Comentarios" : "Feedback"}
-              className="border-t border-[var(--border-quiet)] pt-8 ctl-no-print"
+              className="border-t border-[var(--border-quiet)] pt-8"
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
