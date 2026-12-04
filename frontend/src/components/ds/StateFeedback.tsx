@@ -103,7 +103,7 @@ export function BusyState({ onRetry, children }: BusyStateProps) {
     <div
       role="status"
       aria-live="polite"
-      className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-sun)] p-5 shadow-[var(--shadow-control)]"
+      className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-sun)] p-5"
     >
       <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{t("state_busy_title")}</h3>
       <p className="ctl-small m-0 mb-4 text-[var(--ink)]">{children ?? t("state_busy_body")}</p>

@@ -24,7 +24,6 @@ import {
   getRuleShortDisplay,
   isShowUnconfirmedEnabled,
 } from "@/lib/rule-loader";
-import { getStateColorTheme } from "@/lib/state-colors";
 import { track } from "@/lib/analytics";
 
 // The housing programme entries have not been fact-checked (an independent audit found
@@ -218,8 +217,9 @@ export default function StateDetailPage() {
     );
   }
 
-  const theme = getStateColorTheme(state.code);
-  const isDark = theme.surface === "dark";
+  // Every state header uses the navy of the other secondary pages (one palette site-wide).
+  const theme = { bgVar: "var(--navy)", surface: "dark" as const };
+  const isDark = true;
   const showUnconfirmed = isShowUnconfirmedEnabled();
   const placeCoverage = getPlaceCoverage(state.code);
   const confirmedCount = state.hasAuditedFile
@@ -314,26 +314,7 @@ export default function StateDetailPage() {
               </Button>
             </div>
 
-            <svg
-              aria-hidden="true"
-              focusable="false"
-              viewBox="0 0 220 150"
-              className="pointer-events-none hidden h-[clamp(6.5rem,13vw,10rem)] w-auto shrink-0 select-none sm:block"
-            >
-              <text
-                x="110"
-                y="120"
-                textAnchor="middle"
-                fontFamily="Fraunces, Georgia, serif"
-                fontSize="132"
-                fontWeight="600"
-                letterSpacing="-6"
-                fill={isDark ? "var(--on-dark)" : "var(--ink)"}
-                fillOpacity={isDark ? 0.2 : 0.15}
-              >
-                {state.code}
-              </text>
-            </svg>
+            {/* No decorative state-code watermark. */}
           </div>
         </section>
 

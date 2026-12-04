@@ -68,7 +68,7 @@ export function Select({
           className={cn(
             "w-full min-h-[46px] rounded-[var(--radius-sm)] border-2 bg-[var(--paper)] px-3.5 py-2.5",
             "font-sans text-[length:var(--text-body)] text-[var(--ink)] cursor-pointer",
-            "shadow-[var(--shadow-control)] transition-colors duration-150",
+            "transition-colors duration-150",
             error ? "border-[var(--burgundy)]" : "border-[var(--ink)]",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             className,

@@ -85,7 +85,8 @@ export function isShowUnconfirmedEnabled(override?: boolean): boolean {
   if (typeof override === "boolean") return override;
   if (testShowUnconfirmedOverride !== null) return testShowUnconfirmedOverride;
   if (typeof __SHOW_UNCONFIRMED__ === "boolean") return __SHOW_UNCONFIRMED__;
-  return true;
+  // Fail closed: unconfirmed rules are never shown unless a build explicitly opts in.
+  return false;
 }
 
 export function normalizeRuleStatus(raw?: string | null): RuleStatus {

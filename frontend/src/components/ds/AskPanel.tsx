@@ -62,7 +62,7 @@ const TOPIC_MATCHERS: Array<{
     pattern: /\b(late fee|grace period|rent increase|rent cap|rent control)\b/i,
     label: (s, lang) =>
       lang === "es"
-        ? `¿Qué reglas hay sobre renta y pago tarde en ${s}?`
+        ? `¿Qué reglas hay sobre renta y pagos tardíos en ${s}?`
         : `What are the rent and late fee rules in ${s}?`,
   },
   {

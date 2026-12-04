@@ -76,8 +76,8 @@ export default function About() {
               </h1>
               <p className="ctl-lead m-0 text-[var(--on-dark-2)]">
                 {isEs
-                  ? "Una revisión de contratos gratis para inquilinos. En inglés y español."
-                  : "A free lease check for renters. In English and Spanish."}
+                  ? "Una revisión de contratos gratis para inquilinos y propietarios. En inglés y español."
+                  : "A free lease check for renters and landlords. In English and Spanish."}
               </p>
             </div>
           </div>

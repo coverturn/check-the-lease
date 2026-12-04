@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +10,8 @@ const distDir = path.join(frontendDir, "dist", "public");
 
 const SITE_ORIGIN = "https://checkthelease.com";
 const isPreviewNoIndex = process.env.PREVIEW_NOINDEX === "1";
-const rawShowUnconfirmed = process.env.SHOW_UNCONFIRMED ?? process.env.VITE_SHOW_UNCONFIRMED ?? "true";
+// Fail closed: unconfirmed rules are never prerendered unless a build explicitly opts in.
+const rawShowUnconfirmed = process.env.SHOW_UNCONFIRMED ?? process.env.VITE_SHOW_UNCONFIRMED ?? "false";
 const showUnconfirmed = rawShowUnconfirmed !== "false" && rawShowUnconfirmed !== "0";
 
 function escapeHtml(str) {
@@ -400,8 +402,13 @@ for (const state of states) {
     },
     bodyHtml,
   });
+  // A place with no confirmed rules is not indexed, even in production.
+  const stateHtmlFinal =
+    state.coverage.confirmed === 0 && !isPreviewNoIndex
+      ? stateHtml.replace("</head>", '    <meta name="robots" content="noindex, follow" />\n  </head>')
+      : stateHtml;
 
-  fs.writeFileSync(path.join(dir, "index.html"), stateHtml, "utf8");
+  fs.writeFileSync(path.join(dir, "index.html"), stateHtmlFinal, "utf8");
 }
 
 // 2b. Emit per-route static HTML shells so direct loads get the exact route <title> immediately
@@ -568,12 +575,41 @@ const robotsTxt = isPreviewNoIndex
   : `User-agent: *\nAllow: /\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
 fs.writeFileSync(path.join(distDir, "robots.txt"), robotsTxt, "utf8");
 
-// 5. Generate preview _headers with X-Robots-Tag when building for preview
-if (isPreviewNoIndex) {
-  const headersContent = `/*\n  X-Robots-Tag: noindex, nofollow\n`;
-  fs.writeFileSync(path.join(distDir, "_headers"), headersContent, "utf8");
-}
+// 5. Generate _headers: security headers on every build, plus X-Robots-Tag on previews.
+// The Content-Security-Policy hashes every inline <script> in the built index.html,
+// so the only inline script that may run is the one we ship.
+const builtIndex = fs.readFileSync(indexPath, "utf8");
+const inlineScriptHashes = [...builtIndex.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+  (m) => `'sha256-${crypto.createHash("sha256").update(m[1], "utf8").digest("base64")}'`,
+);
+const analyticsHosts = "https://us.i.posthog.com https://eu.i.posthog.com https://us-assets.i.posthog.com https://eu-assets.i.posthog.com";
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' ${inlineScriptHashes.join(" ")} ${analyticsHosts}`.replace(/\s+/g, " ").trim(),
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self' ${analyticsHosts}`,
+  "media-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+const headerLines = [
+  "/*",
+  "  Strict-Transport-Security: max-age=31536000; includeSubDomains",
+  "  X-Content-Type-Options: nosniff",
+  "  Referrer-Policy: strict-origin-when-cross-origin",
+  "  X-Frame-Options: DENY",
+  "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "  Cross-Origin-Opener-Policy: same-origin",
+  `  Content-Security-Policy: ${CONTENT_SECURITY_POLICY}`,
+  isPreviewNoIndex ? "  X-Robots-Tag: noindex, nofollow" : null,
+].filter(Boolean);
+fs.writeFileSync(path.join(distDir, "_headers"), `${headerLines.join("\n")}\n`, "utf8");
 
 console.log(
-  `Prerendered /states and ${states.length} state guides, sitemap.xml (${staticUrls.length} URLs), and robots.txt${isPreviewNoIndex ? " (+ preview _headers noindex)" : ""}.`,
+  `Prerendered /states and ${states.length} state guides, sitemap.xml (${staticUrls.length} URLs), and robots.txt, _headers${isPreviewNoIndex ? " (+ preview noindex)" : ""}.`,
 );

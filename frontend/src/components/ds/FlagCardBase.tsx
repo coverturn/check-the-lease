@@ -39,17 +39,14 @@ const SEVERITY_LABEL_KEY: Record<Severity, "sev_high" | "sev_medium" | "sev_low"
   low: "sev_low",
 };
 
-const SEVERITY_TEXT_CLASS: Record<Severity, string> = {
-  high: "text-[var(--risk-high)]",
-  medium: "text-[var(--risk-medium)]",
-  low: "text-[var(--risk-low)]",
+/** Filled risk chip: colour plus the risk word, never colour alone. All pairs pass WCAG AA. */
+const SEVERITY_CHIP_CLASS: Record<Severity, string> = {
+  high: "bg-[var(--risk-high)] text-white",
+  medium: "bg-[var(--risk-medium)] text-[var(--ink)]",
+  low: "bg-[var(--risk-low)] text-white",
 };
 
-const SEVERITY_DOT_CLASS: Record<Severity, string> = {
-  high: "bg-[var(--risk-high)]",
-  medium: "bg-[var(--risk-medium)]",
-  low: "bg-[var(--risk-low)]",
-};
+
 
 function renderHighlightedQuote(quote: string, highlight?: string, animateLoop = false) {
   if (!highlight) return quote;
@@ -113,12 +110,11 @@ export function FlagCardBase({
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-sans text-[length:var(--text-small)] leading-snug">
         <span
           data-testid="finding-status-label"
-          className={cn("inline-flex items-center gap-2 font-semibold", SEVERITY_TEXT_CLASS[severity])}
+          className={cn(
+            "inline-flex items-center rounded-[var(--radius-sm)] px-2 py-0.5 font-semibold leading-snug",
+            SEVERITY_CHIP_CLASS[severity],
+          )}
         >
-          <span
-            aria-hidden="true"
-            className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full", SEVERITY_DOT_CLASS[severity])}
-          />
           {t(SEVERITY_LABEL_KEY[severity])}
         </span>
         {exampleLabel && (

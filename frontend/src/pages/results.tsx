@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRoute } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import {
-  AskPanel,
-  Button,
-  FlagCard,
-  Footer,
-  Nav,
-} from "@/components/ds";
+import { AskPanel, Button, FlagCard, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
@@ -75,7 +69,10 @@ function readFailureParam(): FailureView | null {
   return null;
 }
 
-function readIntakeOverridesFromUrl(): { stage?: SigningStage; perspective?: Perspective } {
+function readIntakeOverridesFromUrl(): {
+  stage?: SigningStage;
+  perspective?: Perspective;
+} {
   try {
     const params = new URLSearchParams(window.location.search);
     const rawStage = params.get("stage");
@@ -100,7 +97,14 @@ function ReportStateVisual({ kind }: { kind: FailureView | "empty" }) {
         className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--forest)]"
       >
         <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
-          <circle cx="24" cy="24" r="18" fill="var(--sun)" stroke="var(--ink)" strokeWidth="2.8" />
+          <circle
+            cx="24"
+            cy="24"
+            r="18"
+            fill="var(--sun)"
+            stroke="var(--ink)"
+            strokeWidth="2.8"
+          />
           <path
             d="M15 24.5 L21.5 31 L34 17.5"
             stroke="var(--ink)"
@@ -125,7 +129,14 @@ function ReportStateVisual({ kind }: { kind: FailureView | "empty" }) {
             stroke="var(--ink)"
             strokeWidth="2.8"
           />
-          <circle cx="24" cy="21" r="5" fill="var(--paper)" stroke="var(--ink)" strokeWidth="2.5" />
+          <circle
+            cx="24"
+            cy="21"
+            r="5"
+            fill="var(--paper)"
+            stroke="var(--ink)"
+            strokeWidth="2.5"
+          />
         </svg>
       </div>
     );
@@ -144,7 +155,12 @@ function ReportStateVisual({ kind }: { kind: FailureView | "empty" }) {
             strokeWidth="2.8"
             strokeLinejoin="round"
           />
-          <path d="M24 19 V28" stroke="var(--ink)" strokeWidth="3.4" strokeLinecap="round" />
+          <path
+            d="M24 19 V28"
+            stroke="var(--ink)"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+          />
           <circle cx="24" cy="33.5" r="2.2" fill="var(--ink)" />
         </svg>
       </div>
@@ -163,7 +179,12 @@ function ReportStateVisual({ kind }: { kind: FailureView | "empty" }) {
           strokeWidth="2.8"
           strokeLinejoin="round"
         />
-        <path d="M29 8 V15 H36" stroke="var(--ink)" strokeWidth="2.8" strokeLinejoin="round" />
+        <path
+          d="M29 8 V15 H36"
+          stroke="var(--ink)"
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
         <path
           d="M21 23 C21 20.8 27 20.8 27 23.5 C27 25.5 24 25.8 24 28"
           stroke="var(--ink)"
@@ -176,7 +197,9 @@ function ReportStateVisual({ kind }: { kind: FailureView | "empty" }) {
   );
 }
 
-export default function Results(props: { id?: string; params?: { id?: string } } = {}) {
+export default function Results(
+  props: { id?: string; params?: { id?: string } } = {},
+) {
   const [, params] = useRoute("/results/:id");
   const routeId = props.id ?? props.params?.id ?? params?.id ?? "demo";
   const isDemo = routeId === "demo";
@@ -195,7 +218,8 @@ export default function Results(props: { id?: string; params?: { id?: string } }
       const demoIntake: ScanIntake = {
         ...DEFAULT_DEMO_INTAKE,
         stage: urlOverrides.stage ?? DEFAULT_DEMO_INTAKE.stage,
-        perspective: urlOverrides.perspective ?? DEFAULT_DEMO_INTAKE.perspective,
+        perspective:
+          urlOverrides.perspective ?? DEFAULT_DEMO_INTAKE.perspective,
         language: lang,
       };
       const base = buildMockScanResult(demoIntake, "demo");
@@ -268,7 +292,14 @@ export default function Results(props: { id?: string; params?: { id?: string } }
       window.clearTimeout(slowTimer);
       controller.abort();
     };
-  }, [needsLiveFetchId, failureView, fetchRetryKey, lang, urlOverrides.stage, urlOverrides.perspective]);
+  }, [
+    needsLiveFetchId,
+    failureView,
+    fetchRetryKey,
+    lang,
+    urlOverrides.stage,
+    urlOverrides.perspective,
+  ]);
 
   // Rebuild demo sample when language switches
   useEffect(() => {
@@ -306,7 +337,8 @@ export default function Results(props: { id?: string; params?: { id?: string } }
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
   const stage: SigningStage = urlOverrides.stage ?? intake?.stage ?? "before";
-  const perspective: Perspective = urlOverrides.perspective ?? intake?.perspective ?? "renter";
+  const perspective: Perspective =
+    urlOverrides.perspective ?? intake?.perspective ?? "renter";
   const isLandlord = perspective === "landlord";
   const isSigned = stage === "already";
 
@@ -316,7 +348,7 @@ export default function Results(props: { id?: string; params?: { id?: string } }
   const placeCoverage = useMemo(() => getPlaceCoverage(stateCode), [stateCode]);
   const placeCheckedDateFormatted = useMemo(() => {
     const raw = stateObj?.hasAuditedFile
-      ? stateObj.lastChecked ?? placeCoverage.last_checked
+      ? (stateObj.lastChecked ?? placeCoverage.last_checked)
       : placeCoverage.last_checked;
     if (raw) return formatRuleDate(raw, lang) ?? raw;
     return stateObj?.lawCheck ? stateObj.lawCheck.date[lang] : null;
@@ -337,14 +369,19 @@ export default function Results(props: { id?: string; params?: { id?: string } }
       pageType: "report",
       breadcrumbs: [
         { name: "Check the Lease", path: "/" },
-        { name: t("results_eyebrow"), path: isDemo ? "/results/demo" : `/results/${routeId}` },
+        {
+          name: t("results_eyebrow"),
+          path: isDemo ? "/results/demo" : `/results/${routeId}`,
+        },
       ],
     },
   );
 
   const sortedIssues = useMemo(() => {
     if (!result) return [];
-    return [...result.potential_issues].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
+    return [...result.potential_issues].sort(
+      (a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity],
+    );
   }, [result]);
 
   const counts = useMemo(() => {
@@ -401,7 +438,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
       : [
           ...renterProts,
           ...landlordProts.filter(
-            (p) => p.helps === "both" && !renterProts.some((r) => r.title === p.title),
+            (p) =>
+              p.helps === "both" &&
+              !renterProts.some((r) => r.title === p.title),
           ),
         ];
   }, [result, isLandlord]);
@@ -429,7 +468,10 @@ export default function Results(props: { id?: string; params?: { id?: string } }
         ? t("results_msg_landlord_intro_checked")
             .replace("{place}", stateName)
             .replace("{date}", placeCheckedDateFormatted)
-        : t("results_msg_landlord_intro_unchecked").replace("{place}", stateName);
+        : t("results_msg_landlord_intro_unchecked").replace(
+            "{place}",
+            stateName,
+          );
       const bullets =
         sortedIssues.length > 0
           ? sortedIssues.map((item) => {
@@ -438,7 +480,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               return `- ${loc}${item.title}${cit}`;
             })
           : [];
-      return [intro, "", ...bullets, "", t("results_msg_landlord_close")].join("\n");
+      return [intro, "", ...bullets, "", t("results_msg_landlord_close")].join(
+        "\n",
+      );
     }
 
     const intro = isSigned
@@ -454,7 +498,16 @@ export default function Results(props: { id?: string; params?: { id?: string } }
         : t("results_msg_intro_unchecked").replace("{place}", stateName);
     const bullets = questions.map((q) => `- ${q}`);
     return [intro, "", ...bullets, "", t("results_msg_thanks")].join("\n");
-  }, [isLandlord, isSigned, sortedIssues, questions, lang, stateName, placeCheckedDateFormatted, t]);
+  }, [
+    isLandlord,
+    isSigned,
+    sortedIssues,
+    questions,
+    lang,
+    stateName,
+    placeCheckedDateFormatted,
+    t,
+  ]);
 
   useEffect(() => {
     setMessageDraft(defaultCopyMessage);
@@ -536,7 +589,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10"
             >
               <ReportStateVisual kind={failureView} />
-              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{stateConfig.title}</h1>
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
+                {stateConfig.title}
+              </h1>
               <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
                 {stateConfig.body}
               </p>
@@ -556,7 +611,11 @@ export default function Results(props: { id?: string; params?: { id?: string } }
       <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
         <SkipLink />
         <Nav />
-        <main id="main" className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16" role="main">
+        <main
+          id="main"
+          className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16"
+          role="main"
+        >
           <div className="ctl-container max-w-lg text-center">
             <div
               role="status"
@@ -564,9 +623,13 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               data-testid="report-slow-state"
               className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10"
             >
-              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{t("results_loading_title")}</h1>
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
+                {t("results_loading_title")}
+              </h1>
               <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
-                {reportSlow || failureView === "slow" ? t("results_slow_body") : t("check_progress_wait")}
+                {reportSlow || failureView === "slow"
+                  ? t("results_slow_body")
+                  : t("check_progress_wait")}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button
@@ -593,11 +656,17 @@ export default function Results(props: { id?: string; params?: { id?: string } }
       <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
         <SkipLink />
         <Nav />
-        <main id="main" className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16" role="main">
+        <main
+          id="main"
+          className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16"
+          role="main"
+        >
           <div className="ctl-container max-w-lg text-center">
             <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10">
               <ReportStateVisual kind="empty" />
-              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{t("results_empty_title")}</h1>
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
+                {t("results_empty_title")}
+              </h1>
               <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
                 {t("results_empty_body")}
               </p>
@@ -626,15 +695,29 @@ export default function Results(props: { id?: string; params?: { id?: string } }
 
   const countItems = [
     counts.high > 0
-      ? { key: "high", label: `${counts.high} ${t("results_count_high")}`, dotClass: "bg-[var(--risk-high)]" }
+      ? {
+          key: "high",
+          label: `${counts.high} ${t("results_count_high")}`,
+          dotClass: "bg-[var(--risk-high)]",
+        }
       : null,
     counts.medium > 0
-      ? { key: "medium", label: `${counts.medium} ${t("results_count_medium")}`, dotClass: "bg-[var(--risk-medium)]" }
+      ? {
+          key: "medium",
+          label: `${counts.medium} ${t("results_count_medium")}`,
+          dotClass: "bg-[var(--risk-medium)]",
+        }
       : null,
     counts.low > 0
-      ? { key: "low", label: `${counts.low} ${t("results_count_low")}`, dotClass: "bg-[var(--risk-low)]" }
+      ? {
+          key: "low",
+          label: `${counts.low} ${t("results_count_low")}`,
+          dotClass: "bg-[var(--risk-low)]",
+        }
       : null,
-  ].filter((item): item is { key: string; label: string; dotClass: string } => Boolean(item));
+  ].filter((item): item is { key: string; label: string; dotClass: string } =>
+    Boolean(item),
+  );
 
   const headerMetaLine =
     isDemo && !placeHasAuditedData
@@ -644,7 +727,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
   const hasUnconfirmed = sortedIssues.some((issue) => {
     const status =
       issue.verification_status ??
-      (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined);
+      (issue.rule_ids[0]
+        ? result.rule_verifications?.[issue.rule_ids[0]]
+        : undefined);
     return status === "unverified" || !placeHasAuditedData;
   });
 
@@ -661,12 +746,25 @@ export default function Results(props: { id?: string; params?: { id?: string } }
     } catch {
       /* ignore */
     }
-    track("copy_message_used", { state: stateCode, language: lang, perspective, stage });
-    track("exported_or_copied", { state: stateCode, language: lang, action: "copy_message" });
+    track("copy_message_used", {
+      state: stateCode,
+      language: lang,
+      perspective,
+      stage,
+    });
+    track("exported_or_copied", {
+      state: stateCode,
+      language: lang,
+      action: "copy_message",
+    });
   };
 
   const handlePrint = () => {
-    track("exported_or_copied", { state: stateCode, language: lang, action: "print" });
+    track("exported_or_copied", {
+      state: stateCode,
+      language: lang,
+      action: "print",
+    });
     window.print();
   };
 
@@ -735,9 +833,15 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                 className="ctl-lead m-0 mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-[var(--on-dark)]"
               >
                 {countItems.map((item, idx) => (
-                  <span key={item.key} className="inline-flex items-center gap-2">
+                  <span
+                    key={item.key}
+                    className="inline-flex items-center gap-2"
+                  >
                     {idx > 0 && (
-                      <span aria-hidden="true" className="text-[var(--on-dark-muted)]">
+                      <span
+                        aria-hidden="true"
+                        className="text-[var(--on-dark-muted)]"
+                      >
                         ·
                       </span>
                     )}
@@ -750,7 +854,13 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                 ))}
               </p>
             )}
-            <p className="ctl-small m-0 mt-3 text-[var(--on-dark-2)]">
+            <p
+              data-testid="results-may-miss"
+              className="ctl-body m-0 mt-4 text-[var(--on-dark)]"
+            >
+              {t("results_may_miss")}
+            </p>
+            <p className="ctl-small m-0 mt-2 text-[var(--on-dark-2)]">
               {t("notice_title")}
             </p>
 
@@ -762,7 +872,10 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                 className="mt-5 border-t border-[var(--on-dark-border)] pt-4 text-[var(--on-dark)]"
               >
                 <p className="ctl-body m-0 text-[var(--on-dark)]">
-                  {t("results_unconfirmed_banner").replace("{place}", stateName)}
+                  {t("results_unconfirmed_banner").replace(
+                    "{place}",
+                    stateName,
+                  )}
                 </p>
                 <p className="m-0 mt-1">
                   <a
@@ -783,7 +896,10 @@ export default function Results(props: { id?: string; params?: { id?: string } }
             {/* (3) AT A GLANCE: no card, no shadow; 3-col desktop / 2-col phone between two 1px ink rules */}
             {result.key_terms.length > 0 && (
               <section id="section-terms" aria-labelledby="terms-heading">
-                <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                <h2
+                  id="terms-heading"
+                  className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
+                >
                   {t("results_section_terms")}
                 </h2>
                 <dl
@@ -793,9 +909,12 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                   {result.key_terms.map((term, idx) => (
                     <div key={`${term.label}-${idx}`} className="min-w-0">
                       <dt className="font-sans text-[13px] font-bold text-[var(--ink-2)]">
-                        {term.label.charAt(0) + term.label.slice(1).toLowerCase()}
+                        {term.label.charAt(0) +
+                          term.label.slice(1).toLowerCase()}
                       </dt>
-                      <dd className="ctl-h3 m-0 mt-1 text-[var(--ink)]">{term.value}</dd>
+                      <dd className="ctl-h3 m-0 mt-1 text-[var(--ink)]">
+                        {term.value}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -804,27 +923,41 @@ export default function Results(props: { id?: string; params?: { id?: string } }
 
             {/* (4) FINDINGS: no cards, no shadows, no tints; 48px space and 1px rule between findings */}
             <section id="section-flags" aria-labelledby="flags-heading">
-              <h2 id="flags-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+              <h2
+                id="flags-heading"
+                className="ctl-h2 m-0 mb-6 text-[var(--ink)]"
+              >
                 {t("results_section_flags")} ({counts.flags})
               </h2>
 
               {sortedIssues.length === 0 ? (
                 <div className="border-y border-[var(--ink)] py-6">
-                  <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("results_clean_title")}</h3>
-                  <p className="ctl-body m-0 text-[var(--ink-2)]">{t("results_clean_body")}</p>
+                  <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">
+                    {t("results_clean_title")}
+                  </h3>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">
+                    {t("results_clean_body")}
+                  </p>
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--ink)]/25">
                   {sortedIssues.map((issue) => {
                     const matchedRule =
                       findRuleById(issue.rule_ids[0]) ??
-                      (issue.citation ? findRuleByCitation(stateCode, issue.citation) : null);
+                      (issue.citation
+                        ? findRuleByCitation(stateCode, issue.citation)
+                        : null);
                     const effectiveVerification = !placeHasAuditedData
                       ? "unverified"
-                      : issue.verification_status ??
-                        (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined);
+                      : (issue.verification_status ??
+                        (issue.rule_ids[0]
+                          ? result.rule_verifications?.[issue.rule_ids[0]]
+                          : undefined));
                     return (
-                      <div key={issue.id} className="py-12 first:pt-2 last:pb-0">
+                      <div
+                        key={issue.id}
+                        className="py-12 first:pt-2 last:pb-0"
+                      >
                         <FlagCard
                           severity={issue.severity}
                           title={issue.title}
@@ -842,7 +975,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                           verificationStatus={effectiveVerification}
                           showPerCardUnverifiedNote={false}
                           showLegalHelpLink={Boolean(
-                            stateCode && !isLandlord && (issue.escalated || isSigned),
+                            stateCode &&
+                            !isLandlord &&
+                            (issue.escalated || isSigned),
                           )}
                         />
                       </div>
@@ -855,7 +990,10 @@ export default function Results(props: { id?: string; params?: { id?: string } }
             {/* (5) MISSING FROM THE LEASE: plain list with thin 1px rules (no bottom border to avoid double rule above Next steps) */}
             {allProts.length > 0 && (
               <section id="section-missing" aria-labelledby="missing-heading">
-                <h2 id="missing-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                <h2
+                  id="missing-heading"
+                  className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
+                >
                   {t("results_section_missing")} ({allProts.length})
                 </h2>
                 <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-t border-[var(--ink)] p-0">
@@ -864,7 +1002,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                       <h3 className="m-0 mb-1 font-display text-[20px] font-medium leading-snug text-[var(--ink)]">
                         {item.title}
                       </h3>
-                      <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
+                      <p className="ctl-body m-0 text-[var(--ink-2)]">
+                        {item.explanation}
+                      </p>
                     </li>
                   ))}
                 </ul>
@@ -872,23 +1012,29 @@ export default function Results(props: { id?: string; params?: { id?: string } }
             )}
 
             {/* Optional Parent notes: plain ruled list */}
-            {result.parent_considerations && result.parent_considerations.length > 0 && (
-              <section aria-labelledby="parents-heading">
-                <h2 id="parents-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                  {t("results_section_parents")}
-                </h2>
-                <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-t border-[var(--ink)] p-0">
-                  {result.parent_considerations.map((item, idx) => (
-                    <li key={idx} className="py-4">
-                      <h3 className="m-0 mb-1 font-display text-[20px] font-medium leading-snug text-[var(--ink)]">
-                        {item.title}
-                      </h3>
-                      <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            {result.parent_considerations &&
+              result.parent_considerations.length > 0 && (
+                <section aria-labelledby="parents-heading">
+                  <h2
+                    id="parents-heading"
+                    className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
+                  >
+                    {t("results_section_parents")}
+                  </h2>
+                  <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-t border-[var(--ink)] p-0">
+                    {result.parent_considerations.map((item, idx) => (
+                      <li key={idx} className="py-4">
+                        <h3 className="m-0 mb-1 font-display text-[20px] font-medium leading-snug text-[var(--ink)]">
+                          {item.title}
+                        </h3>
+                        <p className="ctl-body m-0 text-[var(--ink-2)]">
+                          {item.explanation}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
             {/* (6) NEXT STEPS: 1px rule above, simple 1px textarea, ONE forest primary hard-shadow button, secondary text buttons */}
             <section
@@ -896,7 +1042,10 @@ export default function Results(props: { id?: string; params?: { id?: string } }
               aria-labelledby="actions-heading"
               className="border-t border-[var(--ink)] pt-10 ctl-no-print"
             >
-              <h2 id="actions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+              <h2
+                id="actions-heading"
+                className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
+              >
                 {t("results_actions_heading")}
               </h2>
 
@@ -905,7 +1054,9 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                   htmlFor="landlord-message-draft"
                   className="font-sans text-[13px] font-bold text-[var(--ink)]"
                 >
-                  {isLandlord ? t("results_msg_landlord_edit_label") : t("results_msg_edit_label")}
+                  {isLandlord
+                    ? t("results_msg_landlord_edit_label")
+                    : t("results_msg_edit_label")}
                 </label>
                 <textarea
                   id="landlord-message-draft"
@@ -942,11 +1093,15 @@ export default function Results(props: { id?: string; params?: { id?: string } }
                   href="/check"
                   className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)]"
                 >
-                  {t("results_check_another")}
+                  {isDemo
+                    ? t("results_check_mine")
+                    : t("results_check_another")}
                 </a>
               </div>
 
-              <p className="ctl-small m-0 mt-4 text-[var(--ink-2)]">{t("home_quiet")}</p>
+              <p className="ctl-small m-0 mt-4 text-[var(--ink-2)]">
+                {t("home_quiet")}
+              </p>
 
               {/* Flagged-off slot for future "Email me a private link" box (renders nothing when OFF) */}
               {FEATURE_FLAGS.emailPrivateLink ? (
@@ -956,7 +1111,11 @@ export default function Results(props: { id?: string; params?: { id?: string } }
 
             {/* Ask block stays behind liveAsk flag until live answers exist */}
             {FEATURE_FLAGS.liveAsk && getApiMode() === "live" ? (
-              <section id="section-ask" aria-label={t("results_ask_heading")} className="ctl-no-print">
+              <section
+                id="section-ask"
+                aria-label={t("results_ask_heading")}
+                className="ctl-no-print"
+              >
                 <AskPanel
                   stateCode={stateCode}
                   stateName={stateName}
@@ -967,103 +1126,114 @@ export default function Results(props: { id?: string; params?: { id?: string } }
             ) : null}
 
             {/* Feedback: plain ruled footer row, no hard shadows */}
-            <section
-              aria-label={lang === "es" ? "Comentarios" : "Feedback"}
-              className="border-t border-[var(--ink)]/20 pt-8 ctl-no-print"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
-                    {lang === "es" ? "¿Te sirvió?" : "Helpful?"}
-                  </span>
-                  {(["up", "down"] as const).map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      aria-pressed={rating === val}
-                      onClick={() => void handleRating(val)}
-                      className={
-                        rating === val
-                          ? "min-h-[44px] rounded-[4px] border border-[var(--ink)] bg-[var(--ink)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] cursor-pointer"
-                          : "min-h-[44px] rounded-[4px] border border-[var(--ink)]/40 bg-transparent px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
-                      }
-                    >
-                      {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReportOpen((v) => !v);
-                    setReportSent(false);
-                  }}
-                  aria-expanded={reportOpen}
-                  className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] underline underline-offset-4 hover:text-[var(--ink)] cursor-pointer"
-                >
-                  {t("results_report_wrong")}
-                </button>
-              </div>
-
-              {reportOpen && (
-                <div className="mt-5 border-t border-[var(--ink)]/20 pt-5">
-                  <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">{t("results_report_heading")}</h2>
-                  {reportSent ? (
-                    <p role="status" className="ctl-body m-0 font-semibold text-[var(--action)]">
-                      {t("results_report_sent")}
-                    </p>
-                  ) : (
-                    <form onSubmit={handleWrongResultSubmit} className="flex flex-col gap-4">
-                      <div className="flex flex-col gap-1.5">
-                        <label
-                          htmlFor="wrong-result-note"
-                          className="font-sans text-[13px] font-bold text-[var(--ink)]"
-                        >
-                          {t("results_report_note_label")}
-                        </label>
-                        <textarea
-                          id="wrong-result-note"
-                          rows={3}
-                          value={reportNote}
-                          onChange={(e) => setReportNote(e.target.value)}
-                          className="min-h-[96px] w-full resize-y rounded-[4px] border border-[var(--ink)] bg-white px-3.5 py-2.5 font-sans text-[length:var(--text-body)] text-[var(--ink)]"
-                        />
-                      </div>
-                      <label
-                        htmlFor="include-scan-check"
-                        className="flex min-h-[44px] cursor-pointer items-center gap-3 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
+            {/* Feedback is hidden on the sample report; it only makes sense on a real one. */}
+            {!isDemo && (
+              <section
+                aria-label={lang === "es" ? "Comentarios" : "Feedback"}
+                className="border-t border-[var(--ink)]/20 pt-8 ctl-no-print"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+                      {lang === "es" ? "¿Te sirvió?" : "Helpful?"}
+                    </span>
+                    {(["up", "down"] as const).map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={rating === val}
+                        onClick={() => void handleRating(val)}
+                        className={
+                          rating === val
+                            ? "min-h-[44px] rounded-[4px] border border-[var(--ink)] bg-[var(--ink)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] cursor-pointer"
+                            : "min-h-[44px] rounded-[4px] border border-[var(--ink)]/40 bg-transparent px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+                        }
                       >
-                        <input
-                          id="include-scan-check"
-                          type="checkbox"
-                          checked={includeScan}
-                          onChange={(e) => setIncludeScan(e.target.checked)}
-                          className="h-5 w-5 accent-[var(--forest)]"
-                        />
-                        <span>{t("results_report_include")}</span>
-                      </label>
-                      <div className="flex items-center gap-5">
-                        <button
-                          type="submit"
-                          disabled={reportSending}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] border border-[var(--ink)] bg-[var(--forest)] px-5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] hover:bg-[var(--action)] disabled:opacity-50 cursor-pointer"
-                        >
-                          {t("results_report_submit")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setReportOpen(false)}
-                          className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 cursor-pointer"
-                        >
-                          {lang === "es" ? "Cancelar" : "Cancel"}
-                        </button>
-                      </div>
-                    </form>
-                  )}
+                        {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportOpen((v) => !v);
+                      setReportSent(false);
+                    }}
+                    aria-expanded={reportOpen}
+                    className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] underline underline-offset-4 hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    {t("results_report_wrong")}
+                  </button>
                 </div>
-              )}
-            </section>
+
+                {reportOpen && (
+                  <div className="mt-5 border-t border-[var(--ink)]/20 pt-5">
+                    <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">
+                      {t("results_report_heading")}
+                    </h2>
+                    {reportSent ? (
+                      <p
+                        role="status"
+                        className="ctl-body m-0 font-semibold text-[var(--action)]"
+                      >
+                        {t("results_report_sent")}
+                      </p>
+                    ) : (
+                      <form
+                        onSubmit={handleWrongResultSubmit}
+                        className="flex flex-col gap-4"
+                      >
+                        <div className="flex flex-col gap-1.5">
+                          <label
+                            htmlFor="wrong-result-note"
+                            className="font-sans text-[13px] font-bold text-[var(--ink)]"
+                          >
+                            {t("results_report_note_label")}
+                          </label>
+                          <textarea
+                            id="wrong-result-note"
+                            rows={3}
+                            value={reportNote}
+                            onChange={(e) => setReportNote(e.target.value)}
+                            className="min-h-[96px] w-full resize-y rounded-[4px] border border-[var(--ink)] bg-white px-3.5 py-2.5 font-sans text-[length:var(--text-body)] text-[var(--ink)]"
+                          />
+                        </div>
+                        <label
+                          htmlFor="include-scan-check"
+                          className="flex min-h-[44px] cursor-pointer items-center gap-3 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
+                        >
+                          <input
+                            id="include-scan-check"
+                            type="checkbox"
+                            checked={includeScan}
+                            onChange={(e) => setIncludeScan(e.target.checked)}
+                            className="h-5 w-5 accent-[var(--forest)]"
+                          />
+                          <span>{t("results_report_include")}</span>
+                        </label>
+                        <div className="flex items-center gap-5">
+                          <button
+                            type="submit"
+                            disabled={reportSending}
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] border border-[var(--ink)] bg-[var(--forest)] px-5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] hover:bg-[var(--action)] disabled:opacity-50 cursor-pointer"
+                          >
+                            {t("results_report_submit")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReportOpen(false)}
+                            className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 cursor-pointer"
+                          >
+                            {lang === "es" ? "Cancelar" : "Cancel"}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         </div>
       </main>

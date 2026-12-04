@@ -44,8 +44,8 @@ export default function Home() {
   }, [lang]);
 
   const heroHeadline = isEs
-    ? "Tu contrato pide $9,600 de depósito. El límite normal es un mes de renta."
-    : "Your lease asks for a $9,600 deposit. The usual limit is one month's rent.";
+    ? "Tu contrato pide $9,600 de depósito. California suele limitar los depósitos a un mes de renta."
+    : "Your lease asks for a $9,600 deposit. California usually limits deposits to one month's rent.";
   const heroLawLine = isEs
     ? "En California, la mayoría de los depósitos tienen un tope de un mes de renta."
     : "California limits most security deposits to one month's rent.";
@@ -157,13 +157,16 @@ export default function Home() {
               <p className="ctl-small m-0 mt-4 font-medium text-[var(--ink)]">
                 {t("home_quiet")}
               </p>
+              <p data-testid="home-preview-line" className="ctl-small m-0 mt-1 text-[var(--ink)]">
+                {t("home_preview_line")}
+              </p>
             </div>
 
             {/* Product-in-action preview (single hard-shadow card on the site; no duplicate quote) */}
             <div
               data-testid="home-hero-example"
               aria-label={t("home_example_label")}
-              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white p-5 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-6"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white p-5 text-[var(--ink)] shadow-[var(--shadow-hero)] sm:p-6"
             >
               <div className="mb-4 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)]">
@@ -178,6 +181,7 @@ export default function Home() {
                 <FlagCardBase
                   animateHighlight
                   severity="high"
+                  matchWords={t("flag_not_confirmed_check")}
                   headingLevel="h2"
                   title={heroHeadline}
                   quote="Tenant pays $9,600 (three months' rent) as a deposit."
@@ -219,6 +223,7 @@ export default function Home() {
               <FlagCardBase
                 severity="high"
                 exampleLabel={t("home_sample_tag")}
+                matchWords={t("flag_not_confirmed_check")}
                 title={lockHeadline}
                 quote="If rent is 5 days late, Landlord may change the locks without going to court."
                 quoteLang={isEs ? "en" : undefined}

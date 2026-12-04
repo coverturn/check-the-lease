@@ -58,8 +58,8 @@ export const T = {
     es: "¿Podemos contar cómo se usa este sitio? No incluimos el texto de tu contrato.",
   },
   consent_mobile_body: {
-    en: "Count site visits? No lease text.",
-    es: "¿Contar visitas? Sin tu contrato.",
+    en: "Can we count how people use this site? We do not include your lease text.",
+    es: "¿Podemos contar cómo se usa este sitio? No incluimos el texto de tu contrato.",
   },
   consent_accept: { en: "Allow", es: "Permitir" },
   consent_reject: { en: "No thanks", es: "No, gracias" },
@@ -106,7 +106,7 @@ export const T = {
     en: "Who fixes problems, and how fast.",
     es: "Quién arregla daños y qué tan rápido.",
   },
-  home_topic_late_fees: { en: "Late fees", es: "Cargos por atraso" },
+  home_topic_late_fees: { en: "Late fees", es: "Cargos por pago tardío" },
   home_topic_late_fees_desc: {
     en: "When a fee starts, and how high it goes.",
     es: "Cuándo se cobra y cuál es el límite.",
@@ -143,8 +143,19 @@ export const T = {
   },
   home_trust_heading: { en: "Why trust it", es: "Por qué confiar" },
   home_trust_1: { en: "We do not keep your file.", es: "No guardamos tu archivo." },
-  home_trust_2: { en: "Every rule links to the law.", es: "Cada regla enlaza a la ley." },
-  home_trust_3: { en: "Information, not legal advice.", es: "Información, no consejo legal." },
+  results_may_miss: {
+    en: "We may miss problems. A short list does not mean the rest of your lease is fine.",
+    es: "Podemos pasar por alto problemas. Una lista corta no significa que el resto de tu contrato esté bien.",
+  },
+  home_preview_line: {
+    en: "Preview: we have not confirmed any state's rules yet.",
+    es: "Versión de prueba: todavía no confirmamos las reglas de ningún estado.",
+  },
+  home_trust_2: {
+    en: "Every finding quotes your lease and names the law.",
+    es: "Cada hallazgo cita tu contrato y nombra la ley.",
+  },
+  home_trust_3: { en: "Information, not legal advice.", es: "Información, no asesoría legal." },
   home_faq_heading: { en: "Common questions", es: "Preguntas comunes" },
   home_faq_1_q: { en: "Is it free?", es: "¿Es gratis?" },
   home_faq_1_a: {
@@ -156,10 +167,10 @@ export const T = {
     en: "No. We read your file to make your report and do not keep it.",
     es: "No. Leemos tu archivo para hacer tu reporte y no lo guardamos.",
   },
-  home_faq_3_q: { en: "Is this legal advice?", es: "¿Esto es consejo legal?" },
+  home_faq_3_q: { en: "Is this legal advice?", es: "¿Esto es asesoría legal?" },
   home_faq_3_a: {
     en: "No. This is plain information. For legal advice, talk to a lawyer or free legal aid.",
-    es: "No. Es información simple. Para consejo legal, habla con un abogado o ayuda legal gratis.",
+    es: "No. Es información simple. Para asesoría legal, habla con un abogado o ayuda legal gratis.",
   },
   home_faq_4_q: {
     en: "I already signed, can I still use it?",
@@ -253,8 +264,8 @@ export const T = {
   check_s2_heading: { en: "Upload your lease.", es: "Sube tu contrato." },
   check_s2_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
   check_s2_paper_tip: {
-    en: "Paper only? Scan with Notes or Files.",
-    es: "¿Solo en papel? Escanéalo en Notas o Archivos.",
+    en: "Paper? Scan it to PDF with your phone.",
+    es: "¿En papel? Escanéalo a PDF con tu teléfono.",
   },
   check_s2_sample: {
     en: "Try our sample lease",
@@ -331,11 +342,11 @@ export const T = {
   },
   sure_medium: {
     en: "This line may match the rule. Ask free legal help to check.",
-    es: "Esta línea puede coincidir con la regla. Pide a ayuda legal gratis que la revise.",
+    es: "Esta línea puede coincidir con la regla. Pide a un servicio de ayuda legal gratis que la revise.",
   },
   sure_low: {
     en: "This line may match the rule. Ask free legal help to check.",
-    es: "Esta línea puede coincidir con la regla. Pide a ayuda legal gratis que la revise.",
+    es: "Esta línea puede coincidir con la regla. Pide a un servicio de ayuda legal gratis que la revise.",
   },
   flag_quote_heading: { en: "Your lease says", es: "Tu contrato dice" },
   flag_law_heading: { en: "The law says", es: "La ley dice" },
@@ -352,6 +363,10 @@ export const T = {
   flag_landlord_action: {
     en: "This clause may not match the law. Check it with a lawyer before you rely on it.",
     es: "Esta cláusula podría no coincidir con la ley. Revísala con un abogado antes de usarla.",
+  },
+  flag_not_confirmed_check: {
+    en: "Not confirmed yet. Ask free legal help to check this.",
+    es: "Sin confirmar. Pide a un servicio de ayuda legal gratis que revise esto.",
   },
   flag_status_unverified: {
     en: "Not confirmed yet. We have not compared this rule with the law's text.",
@@ -398,6 +413,7 @@ export const T = {
   },
   results_report_wrong: { en: "Report a mistake", es: "Reportar error" },
   results_check_another: { en: "Check another lease", es: "Revisar otro contrato" },
+  results_check_mine: { en: "Check my lease", es: "Revisar mi contrato" },
   results_section_flags: {
     en: "Things to check",
     es: "Cosas por revisar",

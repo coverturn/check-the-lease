@@ -333,8 +333,8 @@ export function USStateMap({
                 className={cn(
                   "ctl-pressable min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-3.5 py-2 text-left cursor-pointer transition-colors duration-150",
                   isSelected
-                    ? "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)] shadow-[var(--shadow-control)]"
-                    : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--paper-2)]",
+                    ? "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)]"
+                    : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-2)]",
                 )}
               >
                 <span

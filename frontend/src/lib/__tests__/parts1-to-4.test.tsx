@@ -103,7 +103,7 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     expect(articles[0].className).not.toContain("bg-white");
     expect(articles[0].className).not.toContain("border-l-[6px]");
     expect(within(articles[0] as HTMLElement).getByTestId("finding-status-label").className).toContain(
-      "text-[var(--risk-high)]",
+      "bg-[var(--risk-high)]",
     );
     expect(within(articles[0] as HTMLElement).getByTestId("finding-lease-panel").className).not.toContain(
       "bg-[var(--tint-sun)]",
@@ -112,17 +112,17 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
       "bg-[var(--tint-law)]",
     );
     expect(within(articles[2] as HTMLElement).getByTestId("finding-status-label").className).toContain(
-      "text-[var(--risk-medium)]",
+      "bg-[var(--risk-medium)]",
     );
     expect(main.textContent).not.toMatch(/MATCH:\s*NOT SURE/i);
     expect(screen.queryByRole("button", { name: /show why/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /show more/i })).not.toBeInTheDocument();
 
-    // Finding 1 has both location and "Could cost:"; finding 2 has location but NO cost
+    // Finding 1 has a location but no "Could cost:" (a deposit is refundable, so it is not a cost);
+    // its What to do names the two-month small-landlord exception.
     expect(within(articles[0] as HTMLElement).getByTestId("finding-location")).toHaveTextContent("Section 3");
-    expect(within(articles[0] as HTMLElement).getByTestId("finding-cost")).toHaveTextContent(
-      "Could cost: $6,400 over the usual one-month rent limit.",
-    );
+    expect(within(articles[0] as HTMLElement).queryByTestId("finding-cost")).not.toBeInTheDocument();
+    expect(articles[0].textContent).toContain("Some small landlords may ask for two months");
     expect(within(articles[1] as HTMLElement).getByTestId("finding-location")).toHaveTextContent("Section 5");
     expect(within(articles[1] as HTMLElement).queryByTestId("finding-cost")).not.toBeInTheDocument();
 
@@ -148,7 +148,7 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     expect(renterDraft).not.toContain("(rules not confirmed yet)");
     expect(within(actions).getByRole("button", { name: /copy message/i })).toBeInTheDocument();
     expect(within(actions).getByRole("button", { name: /save as pdf/i })).toBeInTheDocument();
-    expect(within(actions).getByRole("link", { name: /check another lease/i })).toBeInTheDocument();
+    expect(within(actions).getByRole("link", { name: /check my lease/i })).toBeInTheDocument();
     expect(actions.textContent).toContain("Free. No account. File not kept.");
     expect(screen.queryByTestId("email-private-link-slot")).not.toBeInTheDocument();
     expect(actions.textContent).not.toMatch(/email me a private link/i);

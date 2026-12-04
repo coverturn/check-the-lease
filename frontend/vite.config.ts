@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "path";
 
 const rawShowUnconfirmed =
-  process.env.SHOW_UNCONFIRMED ?? process.env.VITE_SHOW_UNCONFIRMED ?? "true";
+  process.env.SHOW_UNCONFIRMED ?? process.env.VITE_SHOW_UNCONFIRMED ?? "false";
 const showUnconfirmed = rawShowUnconfirmed !== "false" && rawShowUnconfirmed !== "0";
 
 const coverageCandidates = [

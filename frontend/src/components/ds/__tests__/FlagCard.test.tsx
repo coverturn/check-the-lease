@@ -166,7 +166,7 @@ describe("FlagCard", () => {
     expect(screen.queryByText(/clearly matches/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/MATCH:/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("finding-match-note")).toHaveTextContent(
-      "This line may match the rule. Ask free legal help to check.",
+      "Not confirmed yet. Ask free legal help to check this.",
     );
     expect(document.querySelector('blockquote[lang="en"]')).not.toBeNull();
   });

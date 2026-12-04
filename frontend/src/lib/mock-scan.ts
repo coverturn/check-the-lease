@@ -47,14 +47,14 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           rule_ids: ["us-lease.CA.006"],
           verification_status: "unverified" as const,
           title: isEs
-            ? "Tu contrato pide $9,600 de depósito. La regla de California pone un límite de un mes de renta."
-            : "Your lease asks for a $9,600 deposit. California rules set the limit at one month's rent.",
+            ? "Tu contrato pide $9,600 de depósito. California suele limitar los depósitos a un mes de renta."
+            : "Your lease asks for a $9,600 deposit. California usually limits deposits to one month's rent.",
           what_this_means: isEs
-            ? "Eso es tres meses de renta, o sea $6,400 más que el límite normal."
-            : "That is three months of rent, which is $6,400 over the usual limit.",
+            ? "Esto es $6,400 más que un mes de renta. Algunos propietarios pequeños pueden pedir dos meses. Pregunta a un servicio de ayuda legal gratis qué límite aplica."
+            : "This is $6,400 more than one month's rent. Some small landlords may ask for two months. Ask free legal help which limit applies.",
           what_you_can_do: isEs
-            ? "Pregunta: \"¿El depósito puede ser un mes de renta?\""
-            : "Ask: \"Can the deposit be one month's rent?\"",
+            ? "Pregunta: \"¿El depósito puede ser un mes de renta?\" Algunos propietarios pequeños pueden pedir dos meses, así que pregunta a un servicio de ayuda legal gratis qué límite aplica."
+            : "Ask: \"Can the deposit be one month's rent?\" Some small landlords may ask for two months, so ask free legal help which limit applies.",
           explanation: isEs
             ? "California limita casi todos los depósitos a un mes de renta. Este contrato pide $9,600. Son tres meses."
             : "California limits most deposits to one month's rent. This lease asks for $9,600. That is three months.",
@@ -62,9 +62,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
           location: isEs ? "Sección 3" : "Section 3",
-          cost: isEs
-            ? "$6,400 más que el límite habitual de un mes de renta."
-            : "$6,400 over the usual one-month rent limit.",
+          // A deposit is refundable, so it is not shown as a cost.
         },
         {
           id: "flag-2",
@@ -138,9 +136,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
           location: isEs ? "Sección 3" : "Section 3",
-          cost: isEs
-            ? "$6,400 más que un mes de renta."
-            : "$6,400 more than one month's rent.",
+          // A deposit is refundable, so it is not shown as a cost.
         },
         {
           id: "flag-2",
@@ -189,9 +185,9 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
   const missing_protections = {
     renter: [
       {
-        title: isEs ? "Sin cargo fijo por atraso" : "No set late fee",
+        title: isEs ? "Sin cargo fijo por pago tardío" : "No set late fee",
         explanation: isEs
-          ? "Pregunta cuánto es el cargo por atraso, en dólares."
+          ? "Pregunta cuánto es el cargo por pago tardío, en dólares."
           : "Ask what the late fee is, in dollars.",
         helps: "renter" as const,
       },
@@ -226,17 +222,17 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
         helps: "landlord" as const,
       },
       {
-        title: isEs ? "Monto fijo por pago tarde" : "A set late fee",
+        title: isEs ? "Monto fijo por pago tardío" : "A set late fee",
         explanation: isEs
           ? "Poner una suma fija evita peleas luego."
           : "A dollar amount avoids fights later.",
         helps: "landlord" as const,
       },
       {
-        title: isEs ? "Cómo entregar la casa al salir" : "Move-out rules",
+        title: isEs ? "Sin pasos para la mudanza" : "No move-out steps",
         explanation: isEs
-          ? "Aclarar qué es desgaste normal reduce disputas."
-          : "Say what counts as normal wear.",
+          ? "El contrato no dice qué cuenta como desgaste normal."
+          : "The lease does not say what counts as normal wear.",
         helps: "both" as const,
       },
     ],
@@ -247,7 +243,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
         "¿El depósito puede ser un mes de renta?",
         "¿Puede quitar la parte sobre cambiar las cerraduras?",
         "¿Cuánto aviso me dará antes de entrar a la casa?",
-        "¿Cuánto cuesta exactamente el cargo por pago tarde?",
+        "¿Cuánto cuesta exactamente el cargo por pago tardío?",
         "¿Dónde envío un mensaje si algo se rompe?",
       ]
     : [

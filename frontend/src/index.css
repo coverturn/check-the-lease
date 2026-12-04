@@ -223,13 +223,7 @@
 }
 
 .ctl-card-interactive:hover {
-  transform: translate(2px, 2px);
-  box-shadow: var(--shadow-card-hover);
-}
-
-.ctl-card-interactive:active {
-  transform: translate(4px, 4px);
-  box-shadow: 0 0 0 0 var(--ink);
+  background-color: var(--paper-hover);
 }
 
 /* ── Progress step active pulse ── */

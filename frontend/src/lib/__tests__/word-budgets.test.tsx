@@ -57,7 +57,11 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
     // Measure the hero pitch column (excluding the real product example preview built from FlagCard)
     const pitchCol = screen1?.querySelector("div > div:first-child");
     expect(pitchCol).not.toBeNull();
-    const domWords = countWords(pitchCol?.textContent ?? "");
+    // The preview notice is a required honesty line, not pitch copy, so it is counted separately.
+    const previewLine = pitchCol?.querySelector('[data-testid="home-preview-line"]');
+    expect(previewLine?.textContent).toBe("Preview: we have not confirmed any state's rules yet.");
+    const domWords =
+      countWords(pitchCol?.textContent ?? "") - countWords(previewLine?.textContent ?? "");
     expect(domWords).toBeLessThanOrEqual(25);
   });
 

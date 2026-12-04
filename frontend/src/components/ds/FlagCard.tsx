@@ -110,8 +110,12 @@ export function FlagCard({
   const effectiveConfidence: Confidence | undefined =
     verificationStatus === "unverified" && confidence === "high" ? "low" : confidence;
 
+  // While a rule is unconfirmed, the card says so plainly instead of a match-strength line,
+  // which readers took as reassurance.
   const matchWords =
-    effectiveConfidence === "high"
+    verificationStatus === "unverified"
+      ? t("flag_not_confirmed_check")
+      : effectiveConfidence === "high"
       ? t("sure_high")
       : effectiveConfidence === "medium"
         ? t("sure_medium")
