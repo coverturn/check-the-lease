@@ -1,0 +1,172 @@
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import axe from "axe-core";
+import fs from "node:fs";
+import path from "node:path";
+import { LanguageProvider } from "@/contexts/LanguageContext";
+import { FEATURE_FLAGS } from "@/lib/feature-flags";
+import HomePage from "@/pages/home";
+
+vi.mock("react-simple-maps", () => ({
+  ComposableMap: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="mock-us-map">{children}</div>
+  ),
+  Geographies: () => null,
+  Geography: () => null,
+}));
+
+function renderWithLang(lang: "en" | "es", ui: React.ReactElement) {
+  window.localStorage.setItem("ctl-lang", lang);
+  return render(<LanguageProvider>{ui}</LanguageProvider>);
+}
+
+describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced motion, axe = 0)", () => {
+  afterEach(() => {
+    cleanup();
+    window.localStorage.clear();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("renders all 9 sections in exact order in English and Spanish with zero axe violations and flagged-off video slot", async () => {
+    expect(FEATURE_FLAGS.homeSampleVideo).toBe(false);
+
+    for (const [lang, expected] of [
+      [
+        "en",
+        {
+          h1: "Check your lease.",
+          lead: "Upload it. See what breaks your state's rules, in plain words.",
+          quiet: "Free. No account. File not kept.",
+          example: "Example",
+          whatYouGet: "What you get",
+          sampleCta: "See the full sample report",
+          whatWeCheck: "What we check",
+          topics: ["Deposit", "Entry", "Repairs", "Late fees", "Ending the lease", "Eviction notice"],
+          who: "Who it is for",
+          whoLine: "Before you sign or after.",
+          trust: "Why trust it",
+          trustFacts: [
+            "We do not keep your file.",
+            "Every rule links to the law.",
+            "Information, not legal advice.",
+          ],
+          how: "How it works",
+          map: "Find your state",
+          faqQuestions: [
+            "Is it free?",
+            "Do you keep my lease?",
+            "Is this legal advice?",
+            "I already signed, can I still use it?",
+            "I am a landlord, can I use it?",
+          ],
+        },
+      ],
+      [
+        "es",
+        {
+          h1: "Revisa tu contrato.",
+          lead: "Súbelo. Mira qué rompe las reglas de tu estado, en palabras simples.",
+          quiet: "Gratis. Sin cuenta. No guardamos tu archivo.",
+          example: "Ejemplo",
+          whatYouGet: "Lo que obtienes",
+          sampleCta: "Ver el reporte de ejemplo completo",
+          whatWeCheck: "Qué revisamos",
+          topics: [
+            "Depósito",
+            "Entrada",
+            "Reparaciones",
+            "Cargos por atraso",
+            "Terminar el contrato",
+            "Aviso de desalojo",
+          ],
+          who: "Para quién es",
+          whoLine: "Antes o después de firmar.",
+          trust: "Por qué confiar",
+          trustFacts: [
+            "No guardamos tu archivo.",
+            "Cada regla enlaza a la ley.",
+            "Información, no consejo legal.",
+          ],
+          how: "Cómo funciona",
+          map: "Busca tu estado",
+          faqQuestions: [
+            "¿Es gratis?",
+            "¿Guardan mi contrato?",
+            "¿Esto es consejo legal?",
+            "Ya firmé, ¿aún puedo usarlo?",
+            "Soy dueño, ¿puedo usarlo?",
+          ],
+        },
+      ],
+    ] as const) {
+      window.history.pushState({}, "", "/");
+      const view = renderWithLang(lang, <HomePage />);
+      const main = screen.getByRole("main");
+      const text = main.textContent ?? "";
+
+      // (1) Hero + real product example built from FlagCard
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(expected.h1);
+      expect(text).toContain(expected.lead);
+      expect(text).toContain(expected.quiet);
+      const heroExample = screen.getByTestId("home-hero-example");
+      expect(heroExample.textContent).toContain(expected.example);
+      expect(heroExample.textContent).toContain(lang === "en" ? "Your lease says" : "Tu contrato dice");
+      expect(heroExample.textContent).toContain(lang === "en" ? "The law says" : "La ley dice");
+
+      // (2) What you get + sample CTA + flagged-off video slot renders nothing
+      expect(screen.getByRole("heading", { level: 2, name: expected.whatYouGet })).toBeInTheDocument();
+      expect(screen.getByTestId("home-sample-finding")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: expected.sampleCta })).toHaveAttribute("href", "/results/demo");
+      expect(screen.queryByTestId("home-sample-video-slot")).not.toBeInTheDocument();
+
+      // (3) What we check: 6 topics
+      expect(screen.getByRole("heading", { level: 2, name: expected.whatWeCheck })).toBeInTheDocument();
+      for (const topic of expected.topics) {
+        expect(text).toContain(topic);
+      }
+
+      // (4) Who it is for
+      expect(screen.getByRole("heading", { level: 2, name: expected.who })).toBeInTheDocument();
+      expect(text).toContain(expected.whoLine);
+
+      // (5) Why trust it: 3 short facts, no invented accuracy/count/audit/testimonial claims
+      expect(screen.getByRole("heading", { level: 2, name: expected.trust })).toBeInTheDocument();
+      for (const fact of expected.trustFacts) {
+        expect(text).toContain(fact);
+      }
+      expect(text).not.toMatch(/99%|100% accurate|audited by lawyers|527|526/i);
+
+      // (6) How it works + (7) Find your state map below everything above
+      const html = main.innerHTML;
+      expect(html.indexOf("what-you-get-heading")).toBeLessThan(html.indexOf("what-we-check-heading"));
+      expect(html.indexOf("what-we-check-heading")).toBeLessThan(html.indexOf("who-heading"));
+      expect(html.indexOf("who-heading")).toBeLessThan(html.indexOf("trust-heading"));
+      expect(html.indexOf("trust-heading")).toBeLessThan(html.indexOf("how-heading"));
+      expect(html.indexOf("how-heading")).toBeLessThan(html.indexOf("map-heading"));
+      expect(html.indexOf("map-heading")).toBeLessThan(html.indexOf("faq-heading"));
+      expect(html.indexOf("faq-heading")).toBeLessThan(html.indexOf("closing-heading"));
+
+      // (8) Five Q&As
+      for (const q of expected.faqQuestions) {
+        expect(text).toContain(q);
+      }
+
+      // Zero axe violations
+      const axeRes = await axe.run(view.container);
+      expect(axeRes.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+
+      view.unmount();
+    }
+  });
+
+  it("defines a 6-second CSS-only hero loop with a static final frame under prefers-reduced-motion", () => {
+    const css = fs.readFileSync(path.resolve(__dirname, "../../index.css"), "utf8");
+    expect(css).toContain("@keyframes ctl-hero-demo-highlight");
+    expect(css).toContain("@keyframes ctl-hero-demo-finding");
+    expect(css).toContain("6s ease-in-out infinite");
+    const reducedBlock = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reducedBlock).toContain(".ctl-hero-demo-highlight");
+    expect(reducedBlock).toContain(".ctl-hero-demo-finding");
+    expect(reducedBlock).toContain("opacity: 1");
+  });
+});

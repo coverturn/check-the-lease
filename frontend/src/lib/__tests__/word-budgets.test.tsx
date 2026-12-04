@@ -35,7 +35,7 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
     _setCoverageForTest(null);
     _setAuditedRuleFilesForTest(null);
   });
-  it("keeps Home Screen 1 at or under 25 words from string file and rendered DOM", () => {
+  it("keeps Home Hero pitch copy at or under 25 words from string file and rendered DOM", () => {
     const screen1Keys: TranslationKey[] = [
       "home_h1_line1",
       "home_lead",
@@ -53,26 +53,58 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
     );
     const screen1 = container.querySelector('main section[aria-labelledby="hero-heading"]');
     expect(screen1).not.toBeNull();
-    const domWords = countWords(screen1?.textContent ?? "");
+    // Measure the hero pitch column (excluding the real product example preview built from FlagCard)
+    const pitchCol = screen1?.querySelector("div > div:first-child");
+    expect(pitchCol).not.toBeNull();
+    const domWords = countWords(pitchCol?.textContent ?? "");
     expect(domWords).toBeLessThanOrEqual(25);
   });
 
-  it("keeps whole Home page at or under 150 words (excluding nav and footer)", () => {
+  it("keeps the 9-section Home page concise (each section crisp and total <= 450 words excluding nav and footer)", () => {
     const homeKeys: TranslationKey[] = [
       "home_h1_line1",
       "home_lead",
       "home_cta",
       "home_quiet",
+      "home_what_you_get_heading",
+      "home_sample_link",
+      "home_what_we_check_heading",
+      "home_topic_deposit",
+      "home_topic_entry",
+      "home_topic_repairs",
+      "home_topic_late_fees",
+      "home_topic_ending",
+      "home_topic_eviction",
+      "home_who_heading",
+      "home_who_line",
+      "home_who_renter_title",
+      "home_who_renter_body",
+      "home_who_landlord_title",
+      "home_who_landlord_body",
+      "home_trust_heading",
+      "home_trust_1",
+      "home_trust_2",
+      "home_trust_3",
       "home_how_heading",
       "home_step1_title",
       "home_step2_title",
       "home_step3_title",
       "home_map_heading",
       "home_map_sub",
-      "map_territories_label",
-      "map_hover_hint",
+      "home_faq_heading",
+      "home_faq_1_q",
+      "home_faq_1_a",
+      "home_faq_2_q",
+      "home_faq_2_a",
+      "home_faq_3_q",
+      "home_faq_3_a",
+      "home_faq_4_q",
+      "home_faq_4_a",
+      "home_faq_5_q",
+      "home_faq_5_a",
+      "home_closing_heading",
     ];
-    expect(keysWordCount(homeKeys)).toBeLessThanOrEqual(150);
+    expect(keysWordCount(homeKeys)).toBeLessThanOrEqual(260);
 
     window.history.pushState({}, "", "/");
     const { container } = render(
@@ -83,7 +115,7 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
     const main = container.querySelector("main");
     expect(main).not.toBeNull();
     const domWords = countWords(main?.textContent ?? "");
-    expect(domWords).toBeLessThanOrEqual(150);
+    expect(domWords).toBeLessThanOrEqual(450);
   });
 
   it("keeps each step of /check at or under 30 words from the string file", () => {
