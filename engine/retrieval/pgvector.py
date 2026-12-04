@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import logging
-import os
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from engine.db.connection import connect
 from engine.packs.schema import Pack, Rule
-from engine.retrieval.base import RuleRetriever
+from engine.retrieval.base import RuleRetriever, is_confirmed_only
 from engine.retrieval.embeddings import Embedder, LocalEmbedder
 
 logger = logging.getLogger(__name__)
@@ -45,18 +44,14 @@ class PgVectorRuleRetriever(RuleRetriever):
     def _only_confirmed(self) -> bool:
         if self._confirmed_only is not None:
             return self._confirmed_only
-        return os.environ.get("CONFIRMED_ONLY", "false").strip().lower() in (
-            "1",
-            "true",
-            "yes",
-            "on",
-        )
+        return is_confirmed_only()
 
     def _hydrate_rule(self, row: Any) -> Rule:
         """Build a Rule from a SQL row while preserving pack verification and template metadata."""
         rule_id = str(row[0])
         has_extra = len(row) >= 11
         has_stage = len(row) >= 14
+        has_status = len(row) >= 15
         plain = row[7] if has_extra else None
         plain_es = row[8] if has_extra else None
         full_es = row[9] if has_extra else None
@@ -73,6 +68,12 @@ class PgVectorRuleRetriever(RuleRetriever):
             except ValueError:
                 review_by = None
         review_reason = str(row[13]) if has_stage and row[13] is not None else None
+        raw_status = row[14] if has_status else None
+        status = (
+            raw_status
+            if raw_status in ("confirmed", "not_confirmed", "retired")
+            else None
+        )
 
         pack_rule = self._pack_rules.get(rule_id)
         if pack_rule is not None:
@@ -99,6 +100,10 @@ class PgVectorRuleRetriever(RuleRetriever):
                     updates["review_by"] = review_by
                 if review_reason is not None:
                     updates["review_reason"] = review_reason
+            if status is not None:
+                updates["status"] = status
+                if status == "retired":
+                    updates["retired"] = True
             return pack_rule.model_copy(update=updates)
         return Rule(
             id=rule_id,
@@ -111,6 +116,8 @@ class PgVectorRuleRetriever(RuleRetriever):
             clause_types=list(row[3] or []),
             statute_refs=list(row[4] or []),
             applies_to=list(row[5] or ["renter", "landlord"]),
+            status=status or "not_confirmed",
+            retired=(status == "retired"),
             approval_stage=approval_stage,
             review_by=review_by,
             review_reason=review_reason,
@@ -200,7 +207,7 @@ class PgVectorRuleRetriever(RuleRetriever):
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
                            GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score,
                            plain, plain_es, full_es, gaps,
-                           approval_stage, review_by, review_reason
+                           approval_stage, review_by, review_reason, status
                     FROM rules
                     WHERE jurisdiction_code = %s
                       AND embedding IS NOT NULL
@@ -266,7 +273,7 @@ class PgVectorRuleRetriever(RuleRetriever):
                     SELECT id, text, citation, clause_types, statute_refs, applies_to,
                            GREATEST(0.0, LEAST(1.0, 1.0 - (embedding <=> %s::vector))) AS score,
                            plain, plain_es, full_es, gaps,
-                           approval_stage, review_by, review_reason
+                           approval_stage, review_by, review_reason, status
                     FROM rules
                     WHERE jurisdiction_code = %s
                       AND embedding IS NOT NULL

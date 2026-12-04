@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -100,60 +101,69 @@ def run_cost_report(
     recorded = load_replay_fixture(fixture_path)
     cases_by_id = _discover_eval_cases()
     pack = load_pack(pack_path)
-    retriever = InMemoryRuleRetriever(pack)
+    prev_confirmed_only = os.environ.get("CONFIRMED_ONLY")
+    if prev_confirmed_only is None:
+        os.environ["CONFIRMED_ONLY"] = "false"
+    try:
+        retriever = InMemoryRuleRetriever(pack)
 
-    rows: list[ScanCostRow] = []
-    for case_id in sorted(recorded):
-        if case_id not in cases_by_id:
-            continue
-        suite_name, case = cases_by_id[case_id]
-        replay = _TrackingReplayLLM(ReplayLLM(recorded[case_id], case_id=case_id))
-        intake = Intake(
-            state=case.labels.jurisdiction,
-            perspective=case.labels.perspective,
-        )
-        run_res = run_pipeline(
-            case.document_path.read_bytes(),
-            intake,
-            pack,
-            replay,
-            retriever=retriever,
-        )
-
-        stage_ms: dict[str, float] = {stage: 0.0 for stage in PIPELINE_STAGES}
-        for trace in run_res.traces:
-            if trace.step in stage_ms:
-                stage_ms[trace.step] = round(stage_ms[trace.step] + trace.duration_ms, 2)
-
-        model_calls = sum(t.model_calls for t in run_res.traces)
-        input_tokens = sum(t.prompt_tokens for t in run_res.traces)
-        output_tokens = sum(t.completion_tokens for t in run_res.traces)
-        total_tokens = input_tokens + output_tokens
-        model_name = next((r.model for r in replay.responses if r.model), "unknown")
-        cost_vals = [t.cost_usd for t in run_res.traces if t.cost_usd is not None]
-        if cost_vals:
-            est_cost = round(sum(cost_vals), 6)
-        else:
-            est_cost = round(estimate_cost_usd(model_name, input_tokens, output_tokens) or 0.0, 6)
-        recorded_model_ms = round(sum(r.duration_ms for r in replay.responses), 1)
-        total_local_ms = round(sum(stage_ms.values()), 2)
-
-        rows.append(
-            ScanCostRow(
-                case_id=case_id,
-                suite=suite_name,
-                model=model_name,
-                model_calls=model_calls,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                total_tokens=total_tokens,
-                est_cost_usd=est_cost,
-                recorded_model_ms=recorded_model_ms,
-                stage_ms=stage_ms,
-                total_local_ms=total_local_ms,
+        rows: list[ScanCostRow] = []
+        for case_id in sorted(recorded):
+            if case_id not in cases_by_id:
+                continue
+            suite_name, case = cases_by_id[case_id]
+            replay = _TrackingReplayLLM(ReplayLLM(recorded[case_id], case_id=case_id))
+            intake = Intake(
+                state=case.labels.jurisdiction,
+                perspective=case.labels.perspective,
             )
-        )
-    return rows
+            run_res = run_pipeline(
+                case.document_path.read_bytes(),
+                intake,
+                pack,
+                replay,
+                retriever=retriever,
+            )
+
+            stage_ms: dict[str, float] = {stage: 0.0 for stage in PIPELINE_STAGES}
+            for trace in run_res.traces:
+                if trace.step in stage_ms:
+                    stage_ms[trace.step] = round(stage_ms[trace.step] + trace.duration_ms, 2)
+
+            model_calls = sum(t.model_calls for t in run_res.traces)
+            input_tokens = sum(t.prompt_tokens for t in run_res.traces)
+            output_tokens = sum(t.completion_tokens for t in run_res.traces)
+            total_tokens = input_tokens + output_tokens
+            model_name = next((r.model for r in replay.responses if r.model), "unknown")
+            cost_vals = [t.cost_usd for t in run_res.traces if t.cost_usd is not None]
+            if cost_vals:
+                est_cost = round(sum(cost_vals), 6)
+            else:
+                est_cost = round(
+                    estimate_cost_usd(model_name, input_tokens, output_tokens) or 0.0, 6
+                )
+            recorded_model_ms = round(sum(r.duration_ms for r in replay.responses), 1)
+            total_local_ms = round(sum(stage_ms.values()), 2)
+
+            rows.append(
+                ScanCostRow(
+                    case_id=case_id,
+                    suite=suite_name,
+                    model=model_name,
+                    model_calls=model_calls,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    total_tokens=total_tokens,
+                    est_cost_usd=est_cost,
+                    recorded_model_ms=recorded_model_ms,
+                    stage_ms=stage_ms,
+                    total_local_ms=total_local_ms,
+                )
+            )
+        return rows
+    finally:
+        if prev_confirmed_only is None:
+            os.environ.pop("CONFIRMED_ONLY", None)
 
 
 def render_cost_markdown(rows: Sequence[ScanCostRow], *, fixture_rel: str) -> str:

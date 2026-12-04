@@ -15,6 +15,7 @@ else
 fi
 
 FIXTURE="${EVAL_REPLAY_FIXTURE:-$REPO_ROOT/evals/fixtures/recorded_eval_responses.json}"
+export CONFIRMED_ONLY="${CONFIRMED_ONLY:-false}"
 
 cd "$REPO_ROOT"
 exec "$PYTHON" - "$FIXTURE" "$@" <<'PY'

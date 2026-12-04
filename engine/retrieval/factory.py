@@ -2,20 +2,14 @@
 
 from __future__ import annotations
 
-import os
-
 from engine.db.config import get_database_url
 from engine.packs.schema import Pack
-from engine.retrieval.base import RuleRetriever
+from engine.retrieval.base import RuleRetriever, is_confirmed_only
 from engine.retrieval.embeddings import Embedder
 from engine.retrieval.memory import InMemoryRuleRetriever
 from engine.retrieval.pgvector import PgVectorRuleRetriever
 
-
-def is_confirmed_only() -> bool:
-    """Return True when the ``CONFIRMED_ONLY`` environment setting is enabled (default False)."""
-    raw = os.environ.get("CONFIRMED_ONLY", "false").strip().lower()
-    return raw in ("1", "true", "yes", "on")
+__all__ = ["create_retriever", "is_confirmed_only"]
 
 
 def create_retriever(

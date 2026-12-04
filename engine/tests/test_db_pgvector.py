@@ -152,7 +152,10 @@ def test_migrations_and_privacy_schema_constraints() -> None:
                 )
 
 
-def test_load_pack_is_idempotent_and_pgvector_retrieves_rules_and_passages() -> None:
+def test_load_pack_is_idempotent_and_pgvector_retrieves_rules_and_passages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CONFIRMED_ONLY", "false")
     run_migrations(DATABASE_URL)
     pack = _make_test_pack()
     embedder = FakeEmbedder()

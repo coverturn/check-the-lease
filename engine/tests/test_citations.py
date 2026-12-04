@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from engine.packs import Pack, PackConfig, Rule, ScoringThresholds, load_pack
 from engine.pipeline.citations import (
     GroundingReport,
@@ -282,7 +284,10 @@ class TestGroundAnalysis:
         ground_analysis(data, "CA", LEASE, SAMPLE_PACK)
         assert data["potential_issues"][0]["citation"] == "Fake § 1"
 
-    def test_california_production_fixture_grounds_cleanly(self) -> None:
+    def test_california_production_fixture_grounds_cleanly(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("CONFIRMED_ONLY", "false")
         fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
         analysis, report = ground_analysis(
             fixture["analysis"], fixture["state"], fixture["leaseText"], SAMPLE_PACK
@@ -295,7 +300,10 @@ class TestGroundAnalysis:
         assert report.quotes_kept > 0
         assert len(analysis["potential_issues"]) == len(fixture["analysis"]["potential_issues"])
 
-    def test_california_production_fixture_strips_tampered_citation_and_quote(self) -> None:
+    def test_california_production_fixture_strips_tampered_citation_and_quote(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("CONFIRMED_ONLY", "false")
         fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
         tampered = copy.deepcopy(fixture["analysis"])
         tampered["potential_issues"][1]["citation"] = "Cal. Civ. Code § 9999.99"

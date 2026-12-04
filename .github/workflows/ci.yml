@@ -52,10 +52,14 @@ jobs:
       - run: mypy engine evals scripts
       - run: pytest -m "not db and not live"
       - name: Run pipeline smoke tests (FakeLLM wiring check)
+        env:
+          CONFIRMED_ONLY: "false"
         run: |
           python -m evals.run --suite leases --smoke --no-write
           python -m evals.run --suite injection --smoke --no-write
       - name: Run recorded real-model replay evals
+        env:
+          CONFIRMED_ONLY: "false"
         run: |
           python -m evals.run --suite injection --replay evals/fixtures/recorded_eval_responses.json --no-write
           python -m evals.run --suite leases --replay evals/fixtures/recorded_eval_responses.json --no-write

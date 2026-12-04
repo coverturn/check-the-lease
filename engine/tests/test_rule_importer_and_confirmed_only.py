@@ -425,13 +425,36 @@ def test_confirmed_only_filters_unconfirmed_rules_and_api_returns_quotes_and_sou
         original_quote="Landlord will return the security deposit within 60 days after move-out.",
     )
 
-    # Default CONFIRMED_ONLY=false -> both TX.001 and TX.004 retrieved.
+    # Fail-closed default: unset CONFIRMED_ONLY -> ONLY confirmed TX.001 is retrieved.
     monkeypatch.delenv("CONFIRMED_ONLY", raising=False)
+    from engine.retrieval import base as retrieval_base
+    from engine.retrieval import factory as retrieval_factory
+
+    assert retrieval_factory.is_confirmed_only is retrieval_base.is_confirmed_only
+    assert retrieval_base.is_confirmed_only() is True
+    retriever_default = InMemoryRuleRetriever(pack)
+    assert {hit.rule.id for hit in retriever_default.retrieve(clause, "TX")} == {"us-lease.TX.001"}
+    assert PgVectorRuleRetriever(pack)._only_confirmed() is True
+
+    # Empty or unrecognized CONFIRMED_ONLY values also fail closed (True).
+    for bad_val in ("", "   ", "maybe", "flase", "2"):
+        monkeypatch.setenv("CONFIRMED_ONLY", bad_val)
+        assert retrieval_base.is_confirmed_only() is True
+        assert InMemoryRuleRetriever(pack)._only_confirmed() is True
+        assert PgVectorRuleRetriever(pack)._only_confirmed() is True
+
+    # Explicit CONFIRMED_ONLY=false -> both TX.001 and TX.004 retrieved.
+    for false_val in ("false", "0", "no", "off", "FALSE"):
+        monkeypatch.setenv("CONFIRMED_ONLY", false_val)
+        assert retrieval_base.is_confirmed_only() is False
+        assert InMemoryRuleRetriever(pack)._only_confirmed() is False
+        assert PgVectorRuleRetriever(pack)._only_confirmed() is False
+    monkeypatch.setenv("CONFIRMED_ONLY", "false")
     retriever_all = InMemoryRuleRetriever(pack)
     ids_all = {hit.rule.id for hit in retriever_all.retrieve(clause, "TX")}
     assert ids_all == {"us-lease.TX.001", "us-lease.TX.004"}
 
-    # CONFIRMED_ONLY=true -> ONLY confirmed TX.001 is retrieved.
+    # Explicit CONFIRMED_ONLY=true -> ONLY confirmed TX.001 is retrieved.
     monkeypatch.setenv("CONFIRMED_ONLY", "true")
     retriever_confirmed = InMemoryRuleRetriever(pack)
     ids_confirmed = {hit.rule.id for hit in retriever_confirmed.retrieve(clause, "TX")}

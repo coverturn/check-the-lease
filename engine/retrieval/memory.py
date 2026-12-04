@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from typing import TYPE_CHECKING
 
 from engine.packs.schema import Pack
-from engine.retrieval.base import RuleRetriever
+from engine.retrieval.base import RuleRetriever, is_confirmed_only
 from engine.retrieval.chunking import chunk_statute
 from engine.retrieval.embeddings import FakeEmbedder
 
@@ -16,10 +15,6 @@ if TYPE_CHECKING:
 EXACT_TYPE_SCORE = 1.0
 UNCLASSIFIED_RULE_SCORE = 0.5
 MIN_QUERY_SIMILARITY = 0.05
-
-
-def _env_confirmed_only() -> bool:
-    return os.environ.get("CONFIRMED_ONLY", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _dot(a: list[float], b: list[float]) -> float:
@@ -38,7 +33,7 @@ class InMemoryRuleRetriever(RuleRetriever):
     def _only_confirmed(self) -> bool:
         if self._confirmed_only is not None:
             return self._confirmed_only
-        return _env_confirmed_only()
+        return is_confirmed_only()
 
     def _passages_for_refs(
         self,
