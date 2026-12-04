@@ -1,5 +1,5 @@
 {
-  // Real-engine preview config (DO NOT deploy until ENGINE_URL is set and ENGINE_KEY secret is uploaded).
+  // Real-engine preview config. Deploy only after the ENGINE_KEY Worker secret is uploaded (owner login).
   // Mock preview continues to use wrangler.preview.jsonc.
   "name": "check-the-lease-v2",
   "compatibility_date": "2026-06-11",
@@ -12,6 +12,6 @@
   },
   "vars": {
     "ENABLE_ENGINE_PROXY": "true",
-    "ENGINE_URL": ""
+    "ENGINE_URL": "https://ctl-engine-175160845901.us-central1.run.app"
   }
 }
