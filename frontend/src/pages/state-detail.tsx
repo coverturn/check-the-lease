@@ -15,6 +15,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import { getPlaceCoverage } from "@/lib/coverage";
+import { getApiMode } from "@/lib/api";
+import { FEATURE_FLAGS } from "@/lib/feature-flags";
 import { getStateByCode, getStateDisplayName, type StateRule } from "@/lib/states";
 import {
   formatRuleDate,
@@ -540,25 +542,29 @@ export default function StateDetailPage() {
           </section>
         )}
 
-        {/* Ask about this state's law */}
+        {/* Notice (and AskPanel behind liveAsk flag until live answers exist) */}
         <section
           aria-label={
-            lang === "es"
-              ? `Pregunta sobre las reglas de ${displayName}`
-              : `Ask about ${displayName} renter rules`
+            FEATURE_FLAGS.liveAsk && getApiMode() === "live"
+              ? lang === "es"
+                ? `Pregunta sobre las reglas de ${displayName}`
+                : `Ask about ${displayName} renter rules`
+              : t("notice_title")
           }
           className="bg-[var(--paper)] py-12 sm:py-16"
         >
           <div className="ctl-container flex flex-col gap-8">
-            <AskPanel
-              stateCode={state.code}
-              stateName={displayName}
-              heading={
-                lang === "es"
-                  ? `Pregunta sobre las reglas de ${displayName}`
-                  : `Ask about ${displayName} renter rules`
-              }
-            />
+            {FEATURE_FLAGS.liveAsk && getApiMode() === "live" ? (
+              <AskPanel
+                stateCode={state.code}
+                stateName={displayName}
+                heading={
+                  lang === "es"
+                    ? `Pregunta sobre las reglas de ${displayName}`
+                    : `Ask about ${displayName} renter rules`
+                }
+              />
+            ) : null}
             <Notice />
           </div>
         </section>

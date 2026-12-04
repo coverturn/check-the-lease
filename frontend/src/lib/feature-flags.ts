@@ -7,4 +7,6 @@ export const FEATURE_FLAGS = {
   emailPrivateLink: false,
   /** Future product walkthrough video slot in the Home "What you get" section. */
   homeSampleVideo: false,
+  /** Live "Ask about your state's rules" panel on results and state pages (OFF until live answers exist). */
+  liveAsk: false,
 } as const;

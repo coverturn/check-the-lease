@@ -57,7 +57,7 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     expect(screen.getAllByTestId("report-unconfirmed-banner")).toHaveLength(1);
     expect(screen.queryByTestId("flag-verification-line")).not.toBeInTheDocument();
 
-    // Order in DOM: verdict -> terms -> flags -> missing -> actions -> ask
+    // Order in DOM: verdict -> terms -> flags -> missing -> actions (Ask block hidden behind liveAsk flag)
     const main = screen.getByRole("main");
     const mainHtml = main.innerHTML;
     const posVerdict = mainHtml.indexOf("results-heading");
@@ -65,12 +65,12 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     const posFlags = mainHtml.indexOf("section-flags");
     const posMissing = mainHtml.indexOf("section-missing");
     const posActions = mainHtml.indexOf("section-actions");
-    const posAsk = mainHtml.indexOf("section-ask");
     expect(posVerdict).toBeLessThan(posTerms);
     expect(posTerms).toBeLessThan(posFlags);
     expect(posFlags).toBeLessThan(posMissing);
     expect(posMissing).toBeLessThan(posActions);
-    expect(posActions).toBeLessThan(posAsk);
+    expect(FEATURE_FLAGS.liveAsk).toBe(false);
+    expect(main.querySelector("#section-ask")).toBeNull();
 
     // (b) Your lease at a glance: white card with hard shadow, all terms visible
     expect(screen.getByRole("heading", { level: 2, name: /your lease at a glance/i })).toBeInTheDocument();

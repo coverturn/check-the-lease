@@ -14,6 +14,7 @@ import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import {
   fetchReportById,
+  getApiMode,
   loadScanFromSession,
   submitFeedback,
   type Perspective,
@@ -927,24 +928,27 @@ export default function Results(props: { id?: string; params?: { id?: string } }
           </div>
         </section>
 
-        {/* Ask box & Feedback cleanly below on cream */}
+        {/* Feedback cleanly below on cream (Ask block stays behind liveAsk flag until live answers exist) */}
         <div className="ctl-container max-w-3xl py-10 sm:py-12 ctl-no-print">
           <div className="flex flex-col gap-10">
-            <section
-              id="section-ask"
-              aria-label={t("results_ask_heading")}
-            >
-              <AskPanel
-                stateCode={stateCode}
-                stateName={stateName}
-                scanId={result.id}
-                heading={t("results_ask_heading")}
-              />
-            </section>
+            {FEATURE_FLAGS.liveAsk && getApiMode() === "live" ? (
+              <section id="section-ask" aria-label={t("results_ask_heading")}>
+                <AskPanel
+                  stateCode={stateCode}
+                  stateName={stateName}
+                  scanId={result.id}
+                  heading={t("results_ask_heading")}
+                />
+              </section>
+            ) : null}
 
             <section
               aria-label={lang === "es" ? "Comentarios" : "Feedback"}
-              className="border-t border-[var(--border-quiet)] pt-8"
+              className={
+                FEATURE_FLAGS.liveAsk && getApiMode() === "live"
+                  ? "border-t border-[var(--border-quiet)] pt-8"
+                  : undefined
+              }
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
