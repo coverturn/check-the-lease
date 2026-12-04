@@ -227,10 +227,96 @@ export async function runScan(
     throw new ApiError("We could not finish your check. Try again.", response.status, response.status >= 500 ? "server" : "invalid");
   }
 
-  const data = (await response.json()) as ScanResult;
+  const raw = (await response.json()) as Record<string, unknown>;
+  if (raw.refused === true) {
+    throw new ApiError(
+      typeof raw.refusal_reason === "string" && raw.refusal_reason.trim()
+        ? raw.refusal_reason
+        : "This does not look like a lease. Try another file.",
+      422,
+      "invalid",
+    );
+  }
+  const data = normalizeLiveScan(raw, intake);
   const doneSteps: PipelineStepState[] = PIPELINE_STEP_IDS.map((id) => ({ id, status: "done" }));
   options?.onProgress?.(doneSteps);
-  return { ...data, mode: "live" };
+  return data;
+}
+
+function confidenceLabel(value: unknown, label?: unknown): Confidence {
+  if (label === "high" || label === "medium" || label === "low") return label;
+  if (value === "high" || value === "medium" || value === "low") return value;
+  if (typeof value === "number") return value >= 0.75 ? "high" : value >= 0.5 ? "medium" : "low";
+  return "low";
+}
+
+function verificationFrom(value: unknown): VerificationStatus | undefined {
+  if (value === "verified" || value === "confirmed") return "verified";
+  if (value === "unverified" || value === "not_confirmed") return "unverified";
+  if (value === "corrected" || value === "superseded") return value;
+  return undefined;
+}
+
+/**
+ * The engine returns its own result shape (no id or state, numeric confidence,
+ * `warnings`, `rule_verification`). Map it onto the shape the report page reads.
+ */
+export function normalizeLiveScan(raw: Record<string, unknown>, intake: ScanIntake): ScanResult {
+  const stateTag = (intake.state || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+  const langTag = intake.language === "es" ? "es" : "en";
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  const issuesRaw = Array.isArray(raw.potential_issues) ? (raw.potential_issues as Record<string, unknown>[]) : [];
+  const potential_issues: PotentialIssue[] = issuesRaw.map((it, i) => {
+    const ruleId = typeof it.rule_id === "string" ? it.rule_id : undefined;
+    const existingIds = Array.isArray(it.rule_ids) ? (it.rule_ids as string[]) : undefined;
+    return {
+      ...(it as unknown as PotentialIssue),
+      id: typeof it.id === "string" && it.id ? it.id : `${ruleId ?? "issue"}-${i + 1}`,
+      severity: it.severity === "high" || it.severity === "low" ? it.severity : "medium",
+      confidence: confidenceLabel(it.confidence, it.confidence_label),
+      escalated: Boolean(it.escalated),
+      rule_ids: existingIds ?? (ruleId ? [ruleId] : []),
+      verification_status:
+        verificationFrom(it.verification_status) ?? verificationFrom(it.rule_verification),
+      title: String(it.title ?? ""),
+      explanation: String(it.explanation ?? ""),
+      citation: typeof it.citation === "string" ? it.citation : undefined,
+      original_quote: typeof it.original_quote === "string" ? it.original_quote : undefined,
+    };
+  });
+  const mp = (raw.missing_protections ?? {}) as Partial<ScanResult["missing_protections"]>;
+  const questions = Array.isArray(raw.questions) ? (raw.questions as string[]) : [];
+  const missing_protections = {
+    renter: Array.isArray(mp.renter) ? mp.renter : [],
+    landlord: Array.isArray(mp.landlord) ? mp.landlord : [],
+  };
+  return {
+    ...(raw as unknown as ScanResult),
+    id: typeof raw.id === "string" && raw.id ? raw.id : `scan-${stateTag}-${langTag}-${rand}`,
+    state: typeof raw.state === "string" && raw.state ? raw.state : intake.state,
+    mode: "live",
+    summary: String(raw.summary ?? ""),
+    confidence: confidenceLabel(raw.confidence),
+    escalated: Boolean(raw.escalated),
+    rule_ids: Array.isArray(raw.rule_ids) ? (raw.rule_ids as string[]) : [],
+    scan_warnings: Array.isArray(raw.scan_warnings)
+      ? (raw.scan_warnings as string[])
+      : Array.isArray(raw.warnings)
+        ? (raw.warnings as string[])
+        : [],
+    key_terms: Array.isArray(raw.key_terms) ? (raw.key_terms as KeyTerm[]) : [],
+    potential_issues,
+    missing_protections,
+    questions,
+    stats: {
+      potential_issues: potential_issues.length,
+      missing_protections: missing_protections.renter.length + missing_protections.landlord.length,
+      questions: questions.length,
+    },
+  };
 }
 
 export async function askQuestion(req: AskRequest): Promise<AskResponse> {
