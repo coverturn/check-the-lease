@@ -299,7 +299,7 @@ export default function Home() {
               <div
                 data-surface="dark"
                 data-testid="home-who-renter-card"
-                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--navy)] p-6 text-[var(--on-dark)] shadow-[var(--shadow-card)] sm:p-8"
+                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] bg-[var(--navy)] p-6 text-[var(--on-dark)] sm:p-8"
               >
                 <div>
                   <h3 className="ctl-h2 m-0 mb-3 text-[var(--on-dark)]">
@@ -324,7 +324,7 @@ export default function Home() {
               <div
                 data-surface="light"
                 data-testid="home-who-landlord-card"
-                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-6 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-8"
+                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper)] p-6 text-[var(--ink)] sm:p-8"
               >
                 <div>
                   <h3 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">

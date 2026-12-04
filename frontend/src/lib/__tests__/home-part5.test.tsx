@@ -139,13 +139,16 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
           : "Cuánto piden y cuándo te lo devuelven.",
       );
 
-      // (4) Who it is for: navy Renting card + cream 2px-border Landlord card (never maroon)
+      // (4) Who it is for: navy Renting panel (no border/shadow) + cream 1px-border Landlord panel (no shadow)
       expect(screen.getByRole("heading", { level: 2, name: expected.who })).toBeInTheDocument();
       expect(text).toContain(expected.whoLine);
-      expect(screen.getByTestId("home-who-renter-card").className).toContain("bg-[var(--navy)]");
+      const renterCard = screen.getByTestId("home-who-renter-card");
+      expect(renterCard.className).toContain("bg-[var(--navy)]");
+      expect(renterCard.className).not.toContain("shadow-");
       const landlordCard = screen.getByTestId("home-who-landlord-card");
       expect(landlordCard.className).toContain("bg-[var(--paper)]");
-      expect(landlordCard.className).toContain("border-2");
+      expect(landlordCard.className).toContain("border ");
+      expect(landlordCard.className).not.toContain("shadow-");
       expect(landlordCard.className).not.toContain("bg-[var(--burgundy)]");
       expect(
         screen.getByRole("link", {
