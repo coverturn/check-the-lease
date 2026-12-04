@@ -1,5 +1,11 @@
 import { useState, useRef, useCallback } from "react";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
+import { getCoverageSummary, getPlaceCoverageStatus } from "@/lib/coverage";
+import { getStateColorTheme } from "@/lib/state-colors";
+import { getSpanishStateName } from "@/lib/state-names";
+import { cn } from "@/lib/utils";
 
 const GEO_URL = "/us-states.json";
 
@@ -34,199 +40,216 @@ export const STATE_NAMES: Record<string, string> = {
   AS: "American Samoa", MP: "N. Mariana Islands",
 };
 
-const STATE_FILL: Record<string, string> = {
-  WA: "#3F6086", OR: "#C97A4A", CA: "#5A8B7A",
-  AK: "#61809C", HI: "#7A2C3D",
-  ID: "#5A8B7A", MT: "#D89B72", WY: "#1E3A5F",
-  CO: "#8A9BB3", UT: "#7BA08F", NV: "#3F6086", AZ: "#C97A4A", NM: "#7A2C3D",
-  ND: "#61809C", SD: "#8A9BB3", NE: "#5A8B7A",
-  KS: "#B08968", OK: "#7A2C3D", TX: "#1E3A5F",
-  MN: "#8A9BB3", WI: "#61809C", MI: "#C97A4A",
-  IA: "#7BA08F", IL: "#5A8B7A", IN: "#1E3A5F", OH: "#B08968",
-  MO: "#61809C", AR: "#8A9BB3", LA: "#5A8B7A",
-  KY: "#C97A4A", TN: "#1E3A5F", VA: "#B08968",
-  WV: "#7A2C3D", NC: "#61809C", SC: "#8A9BB3",
-  GA: "#C97A4A", FL: "#5A8B7A", AL: "#1E3A5F", MS: "#B08968",
-  NY: "#7A2C3D", PA: "#61809C", ME: "#8A9BB3",
-  NH: "#C97A4A", VT: "#5A8B7A", MA: "#1E3A5F",
-  RI: "#B08968", CT: "#7A2C3D", NJ: "#61809C",
-  DE: "#8A9BB3", MD: "#C97A4A", DC: "#5A8B7A",
-};
+const TERRITORY_CODES = ["DC", "PR", "GU", "VI", "AS", "MP"] as const;
 
-const TERRITORY_INFO: { abbr: string; fill: string }[] = [
-  { abbr: "DC", fill: "#5A8B7A" },
-  { abbr: "PR", fill: "#3F6086" },
-  { abbr: "GU", fill: "#8A9BB3" },
-  { abbr: "VI", fill: "#C97A4A" },
-  { abbr: "AS", fill: "#7A2C3D" },
-  { abbr: "MP", fill: "#61809C" },
-];
-
-function lighten(hex: string, amount = 0.28): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const lr = Math.min(255, Math.round(r + (255 - r) * amount));
-  const lg = Math.min(255, Math.round(g + (255 - g) * amount));
-  const lb = Math.min(255, Math.round(b + (255 - b) * amount));
-  return `#${lr.toString(16).padStart(2, "0")}${lg.toString(16).padStart(2, "0")}${lb.toString(16).padStart(2, "0")}`;
-}
-
-/* ── Stylised US flag ─────────────────────────────────────────────────────────── */
-export function USFlag({ width: w = 52, height: h = 28 }: { width?: number; height?: number }) {
+export function USFlag({
+  width: w = 52,
+  height: h = 28,
+  lang = "en",
+}: {
+  width?: number;
+  height?: number;
+  lang?: "en" | "es";
+}) {
   const stripeH = h / 13;
   const cantonW = w * 0.384;
   const cantonH = stripeH * 7;
   const starRows = [6, 5, 6, 5, 6, 5, 6, 5, 6] as const;
-  const rowCount = 9;
-  const starRY = cantonH / rowCount;
+  const starRY = cantonH / 9;
 
   return (
     <svg
-      width={w} height={h}
+      width={w}
+      height={h}
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label="United States flag"
-      style={{ borderRadius: 2, border: "1.5px solid #171717", display: "block", flexShrink: 0 }}
+      aria-label={lang === "es" ? "Bandera de Estados Unidos" : "United States flag"}
+      className="block shrink-0 rounded-none border border-[var(--ink)]"
     >
       {Array.from({ length: 13 }, (_, i) => (
-        <rect key={i} x={0} y={i * stripeH} width={w} height={stripeH + 0.5}
-          fill={i % 2 === 0 ? "#7A2C3D" : "#FBF8F1"} />
+        <rect
+          key={i}
+          x={0}
+          y={i * stripeH}
+          width={w}
+          height={stripeH + 0.5}
+          fill={i % 2 === 0 ? "var(--burgundy)" : "var(--paper)"}
+        />
       ))}
-      <rect x={0} y={0} width={cantonW} height={cantonH} fill="#1E3A5F" />
+      <rect x={0} y={0} width={cantonW} height={cantonH} fill="var(--navy)" />
       {starRows.map((cols, row) =>
         Array.from({ length: cols }, (_, col) => {
-          const offset = cols === 5 ? (cantonW / (6 * 2)) : 0;
+          const offset = cols === 5 ? cantonW / 12 : 0;
           const x = offset + (cantonW / (cols + 1)) * (col + 1);
           const y = starRY * (row + 0.5);
           return (
-            <circle key={`${row}-${col}`} cx={x} cy={y} r={Math.min(w, h) * 0.028}
-              fill="#FBF8F1" />
+            <circle
+              key={`${row}-${col}`}
+              cx={x}
+              cy={y}
+              r={Math.min(w, h) * 0.028}
+              fill="var(--paper)"
+            />
           );
-        })
+        }),
       )}
     </svg>
   );
 }
 
 interface USStateMapProps {
+  selectedState?: string | null;
   onStateClick: (stateKey: string) => void;
+  /** Stretch edge-to-edge and fill more vertical height on phone screens */
+  fullBleedMobile?: boolean;
+  /** Render the map at about half height (used on Home) */
+  compact?: boolean;
+  /** Optional anchor id placed after the map for the Skip the map link */
+  afterMapId?: string;
 }
 
-export function USStateMap({ onStateClick }: USStateMapProps) {
+export function USStateMap({
+  selectedState,
+  onStateClick,
+  fullBleedMobile = false,
+  compact = false,
+  afterMapId = "after-map",
+}: USStateMapProps) {
+  const { lang } = useLanguage();
+  const t = useT(lang);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
-  const [hovTerr, setHovTerr] = useState<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  const handleMouseEnter = useCallback(
-    (abbr: string) => (evt: React.MouseEvent<SVGPathElement>) => {
-      setHovered(abbr);
-      const wrapper = wrapperRef.current;
-      if (!wrapper) return;
-      const wr = wrapper.getBoundingClientRect();
-      const tr = (evt.currentTarget as SVGPathElement).getBoundingClientRect();
-      setTooltipPos({ x: tr.left - wr.left + tr.width / 2, y: tr.top - wr.top });
-    },
-    []
-  );
-
+  const handleMouseEnter = useCallback((abbr: string) => () => setHovered(abbr), []);
   const handleMouseLeave = useCallback(() => setHovered(null), []);
   const handleClick = useCallback((abbr: string) => () => onStateClick(abbr), [onStateClick]);
 
-  const active = hovered;
+  const active = hovered ?? selectedState ?? null;
+  const hasAnyConfirmed = getCoverageSummary().placesWithConfirmed > 0;
+  const labelFor = (abbr: string) =>
+    lang === "es" ? getSpanishStateName(abbr) || STATE_NAMES[abbr] || abbr : STATE_NAMES[abbr] || abbr;
+  const statusLabelFor = (abbr: string) =>
+    getPlaceCoverageStatus(abbr) === "confirmed"
+      ? t("coverage_status_confirmed")
+      : t("coverage_status_checking");
 
   return (
-    <div ref={wrapperRef} style={{ position: "relative", width: "100%" }}>
+    <div ref={wrapperRef} className="relative w-full">
+      <a
+        href={`#${afterMapId}`}
+        className="sr-only focus:not-sr-only focus:mb-3 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-[var(--radius-sm)] focus:border-2 focus:border-[var(--ink)] focus:bg-[var(--sun)] focus:px-4 focus:font-sans focus:text-[length:var(--text-small)] focus:font-semibold focus:text-[var(--ink)]"
+      >
+        {lang === "es" ? "Saltar el mapa" : "Skip the map"}
+      </a>
 
-      {/* ── Floating tooltip - follows cursor over map states ── */}
-      {hovered && (
+      {/* Visible status legend (show Confirmed only when >= 1 place is confirmed from an audited export) */}
+      {hasAnyConfirmed && (
         <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            left: tooltipPos.x,
-            top: Math.max(0, tooltipPos.y - 46),
-            transform: "translateX(-50%)",
-            pointerEvents: "none",
-            zIndex: 30,
-            backgroundColor: "#171717",
-            color: "#FBF8F1",
-            fontFamily: "var(--app-font-sans)",
-            fontSize: 12,
-            fontWeight: 700,
-            padding: "5px 12px",
-            borderRadius: 7,
-            boxShadow: "2px 2px 0 0 rgba(23,23,23,0.4)",
-            whiteSpace: "nowrap",
-            letterSpacing: "0.01em",
-          }}
+          data-testid="map-status-legend"
+          role="group"
+          aria-label={t("map_legend_label")}
+          className={cn(
+            "mb-3 flex flex-wrap items-center gap-x-5 gap-y-2",
+            fullBleedMobile && "px-4 sm:px-0",
+          )}
         >
-          {STATE_NAMES[hovered] ?? hovered}
+          <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--sun)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+            >
+              ✓
+            </span>
+            <span>{t("coverage_status_confirmed")}</span>
+          </span>
+          <span className="inline-flex items-center gap-2 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink-2)]">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] border-2 border-solid border-[var(--ink)] bg-[var(--paper-2)] font-mono text-[11px] font-bold leading-none text-[var(--ink)]"
+            >
+              ·
+            </span>
+            <span>{t("coverage_status_checking")}</span>
+          </span>
         </div>
       )}
 
-      {/* ── Map frame ──
-           outer div: border + shadow + radius (no overflow so Alaska inset never clips)
-           inner div: overflow hidden + matching radius for clean corners on the SVG    ── */}
       <div
-        style={{
-          position: "relative",
-          border: "2.5px solid #171717",
-          borderRadius: 20,
-          boxShadow: "6px 6px 0 0 #171717",
-          backgroundColor: "#D6E4F0",
-        }}
+        className={cn(
+          "relative border-2 border-[var(--ink)] bg-[var(--map-ocean)]",
+          fullBleedMobile
+            ? "flex min-h-[48svh] items-center rounded-none border-x-0 sm:block sm:min-h-0 sm:rounded-[var(--radius-md)] sm:border-x-2"
+            : "rounded-[var(--radius-md)]",
+        )}
       >
-        {/* inner clip - slightly smaller radius so the SVG corners are clean */}
-        <div style={{ borderRadius: 17, overflow: "hidden", lineHeight: 0 }}>
-          {/*
-            projectionConfig scale 880 (vs default ~1000) gives Alaska's inset
-            more breathing room at the bottom-left so it is fully visible.
-            width=800 height=490 keeps the standard react-simple-maps aspect ratio.
-          */}
+        <div
+          className={cn(
+            "w-full overflow-hidden leading-none",
+            compact
+              ? "mx-auto max-w-lg pt-2 pb-14 sm:py-2 rounded-[calc(var(--radius-md)-2px)]"
+              : fullBleedMobile
+                ? "py-6 sm:py-0 sm:rounded-[calc(var(--radius-md)-2px)]"
+                : "rounded-[calc(var(--radius-md)-2px)]",
+          )}
+        >
           <ComposableMap
             projection="geoAlbersUsa"
-            projectionConfig={{ scale: 880 }}
-            width={800}
-            height={490}
-            style={{ width: "100%", height: "auto", display: "block" }}
+            projectionConfig={{ scale: 990 }}
+            width={780}
+            height={470}
+            style={{
+              width: "100%",
+              height: "auto",
+              maxHeight: compact ? "240px" : undefined,
+              display: "block",
+            }}
           >
             <Geographies geography={GEO_URL}>
               {({ geographies }) =>
                 geographies.map((geo) => {
                   const abbr = FIPS_TO_ABBR[geo.id as string];
                   if (!abbr) return null;
-                  const fill = STATE_FILL[abbr] ?? "#61809C";
+                  const status = getPlaceCoverageStatus(abbr);
+                  const isConfirmed = status === "confirmed";
+                  const fill = isConfirmed ? getStateColorTheme(abbr).bgVar : "var(--paper-2)";
+                  const isSelected = selectedState === abbr;
                   const isHov = hovered === abbr;
                   return (
                     <Geography
                       key={geo.rsmKey}
                       geography={geo}
+                      className="ctl-map-geo"
+                      data-coverage-status={status}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${abbr} · ${labelFor(abbr)} · ${statusLabelFor(abbr)}`}
+                      aria-pressed={isSelected}
                       onClick={handleClick(abbr)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onStateClick(abbr);
+                        }
+                      }}
                       onMouseEnter={handleMouseEnter(abbr)}
                       onMouseLeave={handleMouseLeave}
                       style={{
                         default: {
-                          fill: isHov ? lighten(fill) : fill,
-                          stroke: "#171717",
-                          strokeWidth: isHov ? 1.0 : 0.5,
-                          outline: "none",
+                          fill: isSelected ? "var(--sun)" : fill,
+                          stroke: "var(--ink)",
+                          strokeWidth: isSelected ? 1.8 : isConfirmed ? (isHov ? 1.8 : 1.4) : isHov ? 1.3 : 0.9,
                           cursor: "pointer",
-                          transition: "fill 0.12s ease",
                         },
                         hover: {
-                          fill: lighten(fill),
-                          stroke: "#171717",
-                          strokeWidth: 1.0,
-                          outline: "none",
+                          fill: isSelected ? "var(--sun)" : isConfirmed ? fill : "var(--paper)",
+                          stroke: "var(--ink)",
+                          strokeWidth: isConfirmed ? 1.8 : 1.3,
                           cursor: "pointer",
                         },
                         pressed: {
-                          fill: lighten(fill, 0.5),
-                          stroke: "#F5C547",
+                          fill: "var(--sun)",
+                          stroke: "var(--ink)",
                           strokeWidth: 1.8,
-                          outline: "none",
                           cursor: "pointer",
                         },
                       }}
@@ -238,128 +261,96 @@ export function USStateMap({ onStateClick }: USStateMapProps) {
           </ComposableMap>
         </div>
 
-        {/* ── Hovered state name - inside the map, bottom-left ── */}
+        {/* Active / hovered state label inside bottom-left */}
         <div
           aria-live="polite"
           aria-atomic="true"
-          style={{
-            position: "absolute",
-            bottom: 10,
-            left: 12,
-            pointerEvents: "none",
-            transition: "opacity 0.15s ease",
-            opacity: active ? 1 : 0,
-          }}
+          className="pointer-events-none absolute bottom-3 left-3 hidden sm:block"
         >
           {active && (
-            <div style={{
-              backgroundColor: "rgba(23,23,23,0.82)",
-              backdropFilter: "blur(4px)",
-              color: "#FBF8F1",
-              borderRadius: 10,
-              padding: "6px 12px 7px",
-              border: "1.5px solid rgba(251,248,241,0.15)",
-            }}>
-              <div style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: 15, fontWeight: 400, letterSpacing: "-0.01em", color: "#FBF8F1", lineHeight: 1.2 }}>
-                {STATE_NAMES[active] ?? active}
+            <div className="rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--ink)] px-3 py-2 text-[var(--paper)]">
+              <div className="font-display text-[length:var(--text-body)] italic leading-tight">
+                {labelFor(active)}
               </div>
-              <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, color: "rgba(251,248,241,0.5)", letterSpacing: "0.06em", marginTop: 2 }}>
-                click to view rights →
+              <div className="ctl-label mt-0.5 text-[var(--sun)]">
+                {getPlaceCoverageStatus(active) === "confirmed" ? "✓ " : ""}
+                {statusLabelFor(active)}
+              </div>
+              <div className="ctl-label mt-0.5 text-[var(--on-dark-2)]">
+                {t("map_hover_hint")}
               </div>
             </div>
           )}
         </div>
 
-        {/* ── Inset labels (Alaska / Hawaii) - bottom-right corner of map ── */}
-        <div style={{ position: "absolute", bottom: 10, right: 12, display: "flex", gap: 6, pointerEvents: "none" }}>
-          {["AK", "HI"].map((abbr) => (
-            <div key={abbr} style={{
-              fontFamily: "var(--app-font-mono)",
-              fontSize: 8,
-              fontWeight: 700,
-              letterSpacing: "0.1em",
-              color: "rgba(251,248,241,0.55)",
-              backgroundColor: "rgba(23,23,23,0.45)",
-              backdropFilter: "blur(3px)",
-              borderRadius: 5,
-              padding: "3px 7px",
-            }}>
-              {abbr}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── DC & US Territories - fully visible row BELOW the map ── */}
-      <div style={{ marginTop: 14 }}>
-        <div style={{
-          fontFamily: "var(--app-font-mono)",
-          fontSize: 9,
-          fontWeight: 700,
-          textTransform: "uppercase",
-          letterSpacing: "0.14em",
-          color: "var(--color-ink-muted)",
-          marginBottom: 8,
-          paddingLeft: 2,
-        }}>
-          DC &amp; US Territories - click to explore
-        </div>
-
-        <div
-          className="ctl-territory-grid"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(6, 1fr)",
-            gap: 8,
-          }}
-        >
-          {TERRITORY_INFO.map(({ abbr, fill }) => {
-            const isHov = hovTerr === abbr;
-            const name = STATE_NAMES[abbr] ?? abbr;
+        {/* Alaska / Hawaii quick-select buttons */}
+        <div className="absolute bottom-3 right-3 flex gap-1.5">
+          {(["AK", "HI"] as const).map((abbr) => {
+            const isSelected = selectedState === abbr;
+            const isConfirmed = getPlaceCoverageStatus(abbr) === "confirmed";
             return (
               <button
                 key={abbr}
+                type="button"
                 onClick={() => onStateClick(abbr)}
-                onMouseEnter={() => setHovTerr(abbr)}
-                onMouseLeave={() => setHovTerr(null)}
-                aria-label={`View ${name} tenant rights`}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "flex-start",
-                  padding: "10px 12px 9px",
-                  borderRadius: 10,
-                  border: `2px solid ${isHov ? "#171717" : "rgba(23,23,23,0.18)"}`,
-                  backgroundColor: isHov ? fill : `${fill}22`,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  transition: "all 0.15s ease",
-                  boxShadow: isHov ? "3px 3px 0 0 #171717" : "none",
-                  transform: isHov ? "translate(-1px,-1px)" : "none",
-                }}
+                aria-label={`${abbr} · ${labelFor(abbr)} · ${statusLabelFor(abbr)}`}
+                aria-pressed={isSelected}
+                data-coverage-status={isConfirmed ? "confirmed" : "being_checked"}
+                className={cn(
+                  "min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2.5 font-mono text-[length:var(--text-label)] font-semibold cursor-pointer transition-colors duration-150",
+                  isSelected
+                    ? "bg-[var(--sun)] text-[var(--ink)]"
+                    : isConfirmed
+                      ? "bg-[var(--navy)] text-[var(--paper)] hover:bg-[var(--ink)]"
+                      : "bg-[var(--ink)] text-[var(--paper)] hover:bg-[var(--navy)]",
+                )}
               >
-                <span aria-hidden="true" style={{ width: 13, height: 13, borderRadius: "50%", backgroundColor: isHov ? "#FBF8F1" : fill, border: "2px solid #171717", marginBottom: 6, display: "block", transition: "background-color 0.15s ease" }} />
-                <span style={{
-                  fontFamily: "var(--app-font-mono)",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: isHov ? "#FBF8F1" : "#171717",
-                  letterSpacing: "0.08em",
-                  lineHeight: 1,
-                  marginBottom: 3,
-                }}>
-                  {abbr}
+                {isConfirmed && <span aria-hidden="true">✓</span>}
+                {abbr}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Territories wrapped cleanly so none are cut off */}
+      <div id={afterMapId} className={cn("mt-4", fullBleedMobile && "px-4 sm:px-0")}>
+        <div className="ctl-label mb-2 text-[var(--ink-2)]">{t("map_territories_label")}</div>
+
+        <div className="flex flex-wrap gap-2">
+          {TERRITORY_CODES.map((abbr) => {
+            const isSelected = selectedState === abbr;
+            const isConfirmed = getPlaceCoverageStatus(abbr) === "confirmed";
+            const name = labelFor(abbr);
+            const fillVar = getStateColorTheme(abbr).bgVar;
+            return (
+              <button
+                key={abbr}
+                type="button"
+                onClick={() => onStateClick(abbr)}
+                aria-pressed={isSelected}
+                data-coverage-status={isConfirmed ? "confirmed" : "being_checked"}
+                className={cn(
+                  "min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 px-3.5 py-2 text-left cursor-pointer transition-colors duration-150",
+                  isSelected
+                    ? "border-[var(--ink)] bg-[var(--sun)] text-[var(--ink)]"
+                    : "border-[var(--ink)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-2)]",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-solid border-[var(--ink)] text-[10px] font-bold leading-none text-[var(--ink)]",
+                    !isConfirmed && "bg-[var(--paper-2)]",
+                  )}
+                  style={isConfirmed ? { backgroundColor: fillVar } : undefined}
+                >
+                  {isConfirmed ? "✓" : "·"}
                 </span>
-                <span style={{
-                  fontFamily: "var(--app-font-sans)",
-                  fontSize: 10,
-                  color: isHov ? "rgba(251,248,241,0.85)" : "var(--color-ink-muted)",
-                  lineHeight: 1.3,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  width: "100%",
-                }}>
+                <span className="font-mono text-[length:var(--text-label)] font-bold">
+                  {abbr}
+                </span>{" "}
+                <span className="font-sans text-[length:var(--text-small)] font-medium">
                   {name}
                 </span>
               </button>
@@ -367,19 +358,6 @@ export function USStateMap({ onStateClick }: USStateMapProps) {
           })}
         </div>
       </div>
-
-      {/* ── Status bar ── */}
-      <div style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 28 }}>
-        <span style={{
-          fontFamily: "var(--app-font-sans)",
-          fontSize: 12,
-          color: "var(--color-ink-muted)",
-          letterSpacing: "0.01em",
-        }}>
-          50 states · DC · Puerto Rico · Guam · US Virgin Islands · American Samoa · N. Mariana Islands
-        </span>
-      </div>
-
     </div>
   );
 }

@@ -1,0 +1,35 @@
+{
+  "pack_id": "us-lease-test",
+  "pack_version": "0.0.1-test",
+  "source": "database",
+  "places_with_confirmed_rules": 1,
+  "confirmed": 2,
+  "not_confirmed": 1,
+  "retired": 1,
+  "totals": {
+    "places_with_confirmed_rules": 1,
+    "confirmed": 2,
+    "not_confirmed": 1,
+    "retired": 1,
+    "total_rules": 4,
+    "active_rules": 3
+  },
+  "places": [
+    {
+      "code": "WY",
+      "name": "Wyoming",
+      "confirmed": 2,
+      "not_confirmed": 0,
+      "retired": 1,
+      "last_checked": "2026-12-01"
+    },
+    {
+      "code": "TX",
+      "name": "Texas",
+      "confirmed": 0,
+      "not_confirmed": 1,
+      "retired": 0,
+      "last_checked": null
+    }
+  ]
+}

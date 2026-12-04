@@ -6,3 +6,6 @@ dist/
 .dev.vars
 *.log
 .DS_Store
+
+# Audited law exports (statute quotes) are built into the site but never committed.
+frontend/data/audited/*.json

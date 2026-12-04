@@ -1,161 +1,835 @@
 import type { Lang } from "@/contexts/LanguageContext";
 
-const T = {
-  /* ── Nav ── */
-  nav_renters:        { en: "For renters",       es: "Para inquilinos" },
-  nav_landlords:      { en: "For landlords",     es: "Para propietarios" },
-  nav_how_it_works:   { en: "How it works",      es: "Cómo funciona" },
-  nav_cta:            { en: "Read my lease →",   es: "Leer mi contrato →" },
-  nav_analyse_another:{ en: "Read another lease →", es: "Leer otro contrato →" },
-  nav_about:          { en: "About",             es: "Acerca de" },
-  nav_privacy:        { en: "Privacy",           es: "Privacidad" },
-  nav_terms:          { en: "Terms",             es: "Términos" },
-
-  /* ── Upload - step labels ── */
-  upload_step1:       { en: "Upload",   es: "Subir" },
-  upload_step2:       { en: "State",    es: "Estado" },
-  upload_step3:       { en: "Stage",    es: "Etapa" },
-  upload_step4:       { en: "Optional", es: "Opcional" },
-
-  /* ── Upload - loading messages ── */
-  loading_1:          { en: "Reading your lease.",       es: "Leyendo tu contrato." },
-  loading_2:          { en: "Checking state law.",       es: "Verificando la ley estatal." },
-  loading_3:          { en: "Finding what matters.",     es: "Encontrando lo que importa." },
-  loading_4:          { en: "Almost there.",             es: "Casi listo." },
-
-  /* ── Upload - section headers ── */
-  upload_heading:     { en: "Your lease,\nin plain English.", es: "Tu contrato,\nen español claro." },
-  upload_sub:         { en: "Upload your PDF. We'll read it, flag the issues, and cite the law. All in plain English.", es: "Sube tu PDF. Lo leeremos, señalaremos los problemas y citaremos la ley. Todo en español claro." },
-  upload_step1_title: { en: "Upload your lease",     es: "Sube tu contrato" },
-  upload_step1_body:  { en: "Drop in your lease PDF. We never store the file.", es: "Arrastra tu contrato en PDF. Nunca guardamos el archivo." },
-  upload_step2_title: { en: "Pick your state",       es: "Elige tu estado" },
-  upload_step2_body:  { en: "Laws vary. We check yours.", es: "Las leyes varían. Revisamos las tuyas." },
-  upload_step3_title: { en: "Before or after signing?", es: "¿Antes o después de firmar?" },
-  upload_step4_title: { en: "A few more details",    es: "Algunos detalles más" },
-  upload_cta:         { en: "Analyse my lease →",    es: "Analizar mi contrato →" },
-  upload_sample:      { en: "Try a sample lease →",  es: "Ver contrato de muestra →" },
-  upload_sample_note: { en: "California sample, pre-signing, renter perspective.", es: "Muestra de California, antes de firmar, perspectiva de inquilino." },
-  upload_drop_active: { en: "Drop it here",          es: "Suéltalo aquí" },
-  upload_drop_idle:   { en: "Drop your lease PDF here, or",  es: "Arrastra tu contrato PDF aquí, o" },
-  upload_browse:      { en: "browse",                es: "selecciona" },
-  upload_requirements:{ en: "PDF only · max 25 MB", es: "Solo PDF · máximo 25 MB" },
-  upload_selected:    { en: "Selected:",             es: "Seleccionado:" },
-  upload_remove:      { en: "Remove",                es: "Quitar" },
-  upload_state_label: { en: "Which state is the property in?", es: "¿En qué estado está la propiedad?" },
-  upload_state_placeholder: { en: "- Select state -", es: "- Selecciona estado -" },
-  upload_stage_before:{ en: "Reviewing before signing", es: "Revisando antes de firmar" },
-  upload_stage_already:{ en: "Already signed",       es: "Ya firmé" },
-  upload_persp_renter:{ en: "I'm a renter",          es: "Soy inquilino/a" },
-  upload_persp_landlord:{ en: "I'm a landlord",      es: "Soy propietario/a" },
-  upload_persp_both:  { en: "Both sides",            es: "Ambos lados" },
-  upload_opt_parent:  { en: "I'm a parent or guardian", es: "Soy padre o tutor/a" },
-  upload_opt_housing_aid: { en: "I receive housing aid or vouchers", es: "Recibo ayuda de vivienda o vales" },
-  upload_opt_student: { en: "I'm a student or young renter", es: "Soy estudiante o inquilino/a joven" },
-  upload_opt_someone_else: { en: "Reviewing for someone else", es: "Revisando para alguien más" },
-  upload_error_pdf:   { en: "This file doesn't look like a PDF. Please upload a .pdf file.", es: "Este archivo no parece ser un PDF. Por favor sube un archivo .pdf." },
-  upload_error_size:  { en: "This file is over the 25 MB limit. Try compressing the PDF first.", es: "Este archivo supera el límite de 25 MB. Intenta comprimir el PDF primero." },
-  upload_loading_sub: { en: "law check · about 5–15 seconds", es: "verificación legal · unos 5–15 segundos" },
-
-  /* ── Results - header ── */
-  results_pre_label:  { en: "pre-signing review",   es: "revisión antes de firmar" },
-  results_post_label: { en: "post-signing read",    es: "lectura post-firma" },
-  results_renter_label:{ en: "renter",              es: "inquilino/a" },
-  results_landlord_label:{ en: "landlord",          es: "propietario/a" },
-  results_both_label: { en: "renter & landlord",    es: "inquilino/a y propietario/a" },
-
-  results_verdict_bad:  { en: "Heads up.",              es: "¡Atención." },
-  results_verdict_mid:  { en: "A few things to review.", es: "Algunas cosas a revisar." },
-  results_verdict_good: { en: "Looks pretty clean.",    es: "Parece bastante limpio." },
-  results_verdict_badge_bad:  { en: "Red flags found",   es: "Señales de alerta" },
-  results_verdict_badge_mid:  { en: "Some issues found", es: "Algunos problemas" },
-  results_verdict_badge_good: { en: "Looks clean",       es: "Se ve limpio" },
-  results_verdict_sub_bad:  {
-    en: (n: number) => `There ${n === 1 ? "is" : "are"} ${n} serious problem${n === 1 ? "" : "s"} with this lease. Read these carefully before you sign.`,
-    es: (n: number) => `Hay ${n} problema${n === 1 ? "" : "s"} grave${n === 1 ? "" : "s"} en este contrato. Léelos detenidamente antes de firmar.`,
+export const T = {
+  /* ── Navigation ── */
+  nav_state_guides: {
+    en: "State rules",
+    es: "Reglas por estado",
   },
-  results_verdict_sub_mid:  {
-    en: () => "Nothing deal-breaking, but a few things are worth asking about before you sign.",
-    es: () => "Nada que rompa el trato, pero hay cosas que vale la pena preguntar antes de firmar.",
+  nav_check_lease: { en: "Check my lease", es: "Revisar mi contrato" },
+  nav_skip: { en: "Skip to main content", es: "Ir al contenido" },
+  nav_open_menu: { en: "Open menu", es: "Abrir menú" },
+  nav_close_menu: { en: "Close menu", es: "Cerrar menú" },
+
+  /* ── Footer ── */
+  footer_col_legal: { en: "Legal", es: "Legal" },
+  footer_check_lease: { en: "Check my lease", es: "Revisar mi contrato" },
+  footer_state_guides: {
+    en: "State rules",
+    es: "Reglas por estado",
   },
-  results_verdict_sub_good: {
-    en: () => "We didn't find major issues. Read the notes below just to be sure.",
-    es: () => "No encontramos problemas graves. Lee las notas abajo para estar seguro/a.",
+  footer_sample_report: {
+    en: "Sample report",
+    es: "Reporte de ejemplo",
+  },
+  footer_how_it_works: { en: "How it works", es: "Cómo funciona" },
+  footer_how_its_built: { en: "How it's built", es: "Cómo está hecho" },
+  footer_build_log: {
+    en: "Build log",
+    es: "Registro",
+  },
+  footer_about: { en: "About", es: "Acerca de" },
+  footer_privacy: { en: "Privacy", es: "Privacidad" },
+  footer_terms: { en: "Terms", es: "Términos" },
+  footer_usage_counts: { en: "Usage counts", es: "Conteo de uso" },
+  footer_tagline: {
+    en: "Check your lease. Free. No account.",
+    es: "Revisa tu contrato. Gratis. Sin cuenta.",
+  },
+  footer_copyright: {
+    en: "© 2026 Check the Lease.",
+    es: "© 2026 Check the Lease.",
   },
 
-  results_stat_issues:    { en: "Red flags &\nthings to check",     es: "Alertas y\ncosas a revisar" },
-  results_stat_missing:   { en: "Missing\nprotections",             es: "Protecciones\nfaltantes" },
-  results_stat_q_before:  { en: "Questions to\nask before signing", es: "Preguntas para\nhacer antes de firmar" },
-  results_stat_q_after:   { en: "Things to\nkeep track of",        es: "Cosas que\ndebe seguir" },
+  /* ── Legal Notice ── */
+  notice_title: { en: "Information, not legal advice.", es: "Información, no asesoría legal." },
+  notice_body: {
+    en: "We are not a law firm. For advice, talk to a lawyer or free legal aid.",
+    es: "No somos un bufete de abogados. Para asesoría, habla con un abogado o con ayuda legal gratis.",
+  },
 
-  results_photo_caption:  { en: "Now you know what's in it.",       es: "Ahora sabes lo que dice." },
+  /* ── Consent Banner ── */
+  consent_title: {
+    en: "Help us improve?",
+    es: "¿Nos ayudas a mejorar?",
+  },
+  consent_body: {
+    en: "Can we count how people use this site? We do not include your lease text.",
+    es: "¿Podemos contar cómo se usa este sitio? No incluimos el texto de tu contrato.",
+  },
+  consent_mobile_body: {
+    en: "Can we count how people use this site? We do not include your lease text.",
+    es: "¿Podemos contar cómo se usa este sitio? No incluimos el texto de tu contrato.",
+  },
+  consent_accept: { en: "Allow", es: "Permitir" },
+  consent_reject: { en: "No thanks", es: "No, gracias" },
 
-  results_section01_eyebrow: { en: "The Basics",           es: "Lo Básico" },
-  results_section01_heading: { en: "Here's what your lease actually says.", es: "Esto es lo que dice tu contrato." },
-  results_section01_sub:     { en: "The most important numbers, pulled from your lease and explained in plain English.", es: "Los números más importantes, extraídos de tu contrato y explicados en español claro." },
+  /* ── Home: Hero & Product Sections ── */
+  home_h1_line1: { en: "Check your lease.", es: "Revisa tu contrato." },
+  home_lead: {
+    en: "Upload it. See which lines may break your state's rules, in plain words.",
+    es: "Súbelo. Mira qué líneas pueden romper las reglas de tu estado, en palabras simples.",
+  },
+  home_cta: { en: "Check my lease", es: "Revisar mi contrato" },
+  home_sample_link: {
+    en: "See the full sample report",
+    es: "Ver el reporte de ejemplo completo",
+  },
+  home_example_label: {
+    en: "Example",
+    es: "Ejemplo",
+  },
+  home_sample_tag: {
+    en: "Sample",
+    es: "Ejemplo",
+  },
+  home_what_you_get_heading: {
+    en: "What you get",
+    es: "Lo que obtienes",
+  },
+  home_what_we_check_heading: {
+    en: "What we check",
+    es: "Qué revisamos",
+  },
+  home_topic_deposit: { en: "Deposit", es: "Depósito" },
+  home_topic_deposit_desc: {
+    en: "How much, and when you get it back.",
+    es: "Cuánto piden y cuándo te lo devuelven.",
+  },
+  home_topic_entry: { en: "Entry", es: "Entrada" },
+  home_topic_entry_desc: {
+    en: "How much notice before anyone comes in.",
+    es: "Cuánto aviso deben darte antes de entrar.",
+  },
+  home_topic_repairs: { en: "Repairs", es: "Reparaciones" },
+  home_topic_repairs_desc: {
+    en: "Who fixes problems, and how fast.",
+    es: "Quién arregla daños y qué tan rápido.",
+  },
+  home_topic_late_fees: { en: "Late fees", es: "Cargos por pago tardío" },
+  home_topic_late_fees_desc: {
+    en: "When a fee starts, and how high it goes.",
+    es: "Cuándo se cobra y cuál es el límite.",
+  },
+  home_topic_ending: { en: "Ending the lease", es: "Terminar el contrato" },
+  home_topic_ending_desc: {
+    en: "Notice to leave, renew, or end early.",
+    es: "Aviso para salir, renovar o terminar antes.",
+  },
+  home_topic_eviction: { en: "Eviction notice", es: "Aviso de desalojo" },
+  home_topic_eviction_desc: {
+    en: "What notice and court steps are required.",
+    es: "Qué aviso y pasos en corte se piden.",
+  },
+  home_who_heading: { en: "Who it is for", es: "Para quién es" },
+  home_who_line: { en: "Before you sign or after.", es: "Antes o después de firmar." },
+  home_who_renter_title: { en: "Renting", es: "Inquilinos" },
+  home_who_renter_body: {
+    en: "Spot unfair lines, learn your state rules, and get clear questions to ask.",
+    es: "Detecta líneas injustas, conoce las reglas de tu estado y obtén preguntas claras.",
+  },
+  home_who_renter_cta: {
+    en: "Check as a renter",
+    es: "Revisar como inquilino",
+  },
+  home_who_landlord_title: { en: "Landlord", es: "Dueños" },
+  home_who_landlord_body: {
+    en: "Spot lines that may not match state rules so you can review them with a lawyer.",
+    es: "Detecta líneas que pueden no coincidir con las reglas para revisarlas con un abogado.",
+  },
+  home_who_landlord_cta: {
+    en: "Check as a landlord",
+    es: "Revisar como dueño",
+  },
+  home_trust_heading: { en: "Why trust it", es: "Por qué confiar" },
+  home_trust_1: { en: "We do not keep your file.", es: "No guardamos tu archivo." },
+  results_may_miss: {
+    en: "We may miss problems. A short list does not mean the rest of your lease is fine.",
+    es: "Podemos pasar por alto problemas. Una lista corta no significa que el resto de tu contrato esté bien.",
+  },
+  home_preview_line: {
+    en: "Preview: we have not confirmed any state's rules yet.",
+    es: "Versión de prueba: todavía no confirmamos las reglas de ningún estado.",
+  },
+  home_trust_2: {
+    en: "Every finding quotes your lease and names the law.",
+    es: "Cada hallazgo cita tu contrato y nombra la ley.",
+  },
+  home_trust_3: { en: "Information, not legal advice.", es: "Información, no asesoría legal." },
+  home_faq_heading: { en: "Common questions", es: "Preguntas comunes" },
+  home_faq_1_q: { en: "Is it free?", es: "¿Es gratis?" },
+  home_faq_1_a: {
+    en: "Yes. There is no fee and no account to make.",
+    es: "Sí. No cuesta nada y no necesitas crear una cuenta.",
+  },
+  home_faq_2_q: { en: "Do you keep my lease?", es: "¿Guardan mi contrato?" },
+  home_faq_2_a: {
+    en: "No. We read your file to make your report and do not keep it.",
+    es: "No. Leemos tu archivo para hacer tu reporte y no lo guardamos.",
+  },
+  home_faq_3_q: { en: "Is this legal advice?", es: "¿Esto es asesoría legal?" },
+  home_faq_3_a: {
+    en: "No. This is plain information. For legal advice, talk to a lawyer or free legal aid.",
+    es: "No. Es información simple. Para asesoría legal, habla con un abogado o ayuda legal gratis.",
+  },
+  home_faq_4_q: {
+    en: "I already signed, can I still use it?",
+    es: "Ya firmé, ¿aún puedo usarlo?",
+  },
+  home_faq_4_a: {
+    en: "Yes. Signing does not change what the law says. Get free legal help before you act.",
+    es: "Sí. Firmar no cambia lo que dice la ley. Busca ayuda legal gratis antes de actuar.",
+  },
+  home_faq_5_q: {
+    en: "I am a landlord, can I use it?",
+    es: "Soy dueño, ¿puedo usarlo?",
+  },
+  home_faq_5_a: {
+    en: "Yes. It flags lines that may not match state rules so you can check them with a lawyer.",
+    es: "Sí. Señala líneas que pueden no coincidir con las reglas para revisarlas con un abogado.",
+  },
+  home_closing_heading: {
+    en: "Ready to check your lease?",
+    es: "¿Listo para revisar tu contrato?",
+  },
+  state_law_unchecked_title: {
+    en: "Not confirmed yet",
+    es: "Sin confirmar",
+  },
+  home_quiet: {
+    en: "Free. No account. File not kept.",
+    es: "Gratis. Sin cuenta. No guardamos tu archivo.",
+  },
 
-  results_section02_eyebrow: { en: "Potential Issues",         es: "Problemas Potenciales" },
-  results_section02_heading: { en: "Clauses that need your attention.", es: "Cláusulas que necesitan tu atención." },
-  results_section02_sub_before: { en: "These are the parts of your lease that may create problems. Read each one carefully.", es: "Estas son las partes de tu contrato que pueden crear problemas. Lee cada una detenidamente." },
-  results_section02_sub_after:  { en: "Here's what to keep an eye on, now that you've signed.", es: "Esto es lo que debes tener en cuenta ahora que ya firmaste." },
-  results_section02_empty:      { en: "No flagged issues. That's a good sign.",     es: "Sin problemas marcados. Eso es una buena señal." },
+  /* ── Home: How it works (4 steps matching /check) ── */
+  home_how_heading: { en: "How it works", es: "Cómo funciona" },
+  home_step1_title: { en: "Pick your state", es: "Elige tu estado" },
+  home_step2_signed_title: { en: "Say if you signed", es: "Di si ya firmaste" },
+  home_step3_role_title: { en: "Say who you are", es: "Di quién eres" },
+  home_step2_title: { en: "Upload your lease", es: "Sube tu contrato" },
+  home_browse_states_link: {
+    en: "Or browse rules by state",
+    es: "O consulta las reglas por estado",
+  },
 
-  results_sev_high_label:    { en: "RED FLAG",     es: "ALERTA ROJA" },
-  results_sev_high_sub:      { en: "This needs your attention.", es: "Esto necesita tu atención." },
-  results_sev_med_label:     { en: "DOUBLE-CHECK", es: "VERIFICAR" },
-  results_sev_med_sub:       { en: "Worth clarifying before you sign.", es: "Vale la pena aclarar antes de firmar." },
-  results_sev_low_label:     { en: "MINOR NOTE",   es: "NOTA MENOR" },
-  results_sev_low_sub:       { en: "Low priority, but worth knowing.", es: "Baja prioridad, pero vale saberlo." },
+  /* ── Home: Map ── */
+  home_map_heading: {
+    en: "Find your state",
+    es: "Busca tu estado",
+  },
+  home_map_sub: {
+    en: "Tap your state to see the rules we checked.",
+    es: "Toca tu estado para ver las reglas que revisamos.",
+  },
+  map_territories_label: {
+    en: "DC and territories",
+    es: "DC y territorios",
+  },
+  map_hover_hint: {
+    en: "Tap to see rules",
+    es: "Toca para ver reglas",
+  },
+  map_legend_label: {
+    en: "Map key",
+    es: "Clave del mapa",
+  },
+  coverage_status_confirmed: {
+    en: "Confirmed",
+    es: "Confirmado",
+  },
+  coverage_status_checking: {
+    en: "Being checked",
+    es: "En revisión",
+  },
 
-  results_quote_label:       { en: "From your lease",  es: "De tu contrato" },
-  results_citation_show:     { en: "View legal citation", es: "Ver cita legal" },
-  results_citation_hide:     { en: "Hide citation",      es: "Ocultar cita" },
+  /* ── Check Flow (/check, <= 30 words per step) ── */
+  check_step_of: { en: "of 3", es: "de 3" },
+  check_step_of_4: { en: "of 4", es: "de 4" },
+  check_q_signed_heading: { en: "Have you signed it?", es: "¿Ya lo firmaste?" },
+  check_q_signed_no: { en: "Not yet", es: "Todavía no" },
+  check_q_signed_yes: { en: "Already signed", es: "Ya lo firmé" },
+  check_q_role_heading: { en: "Who are you?", es: "¿Quién eres?" },
+  check_q_role_renter: { en: "I am renting", es: "Estoy rentando" },
+  check_q_role_landlord: { en: "I am the landlord", es: "Soy el dueño" },
+  check_step_word: { en: "Step", es: "Paso" },
+  check_step_name_1: { en: "State", es: "Estado" },
+  check_step_name_2: { en: "Upload", es: "Subir" },
+  check_s1_heading: { en: "Which state is the home in?", es: "¿En qué estado está la casa?" },
+  check_s1_sub: { en: "Tap your state to continue.", es: "Toca tu estado para seguir." },
+  check_s1_search: { en: "Search state", es: "Buscar estado" },
+  check_s1_placeholder: { en: "Type a state name", es: "Escribe un estado" },
+  check_status_confirmed: { en: "Rules confirmed", es: "Reglas confirmadas" },
+  check_status_checking: { en: "Rules being checked", es: "Reglas en revisión" },
 
-  results_section03_eyebrow: { en: "Missing Protections",       es: "Protecciones Faltantes" },
-  results_section03_heading: { en: "What your lease doesn't say.", es: "Lo que tu contrato no dice." },
-  results_section03_sub:     { en: "Standard protections that are absent from this lease. Things worth asking about or adding.", es: "Protecciones estándar que faltan en este contrato. Cosas que vale la pena preguntar o agregar." },
-  results_section03_empty:   { en: "No missing protections flagged.", es: "Sin protecciones faltantes marcadas." },
+  check_s2_heading: { en: "Upload your lease.", es: "Sube tu contrato." },
+  check_s2_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
+  check_s2_paper_tip: {
+    en: "Paper? Take clear photos or scan to PDF.",
+    es: "¿En papel? Tómale fotos claras o escanéalo a PDF.",
+  },
+  check_s2_sample: {
+    en: "Try our sample lease",
+    es: "Prueba un contrato de ejemplo",
+  },
+  check_unchecked_guide: {
+    en: "We have not confirmed {state}'s rules yet. Use the report as a rough guide.",
+    es: "Todavía no confirmamos las reglas de {state}. Usa el reporte como guía.",
+  },
+  check_s2_err_missing: {
+    en: "Choose your lease file first.",
+    es: "Elige primero el archivo de tu contrato.",
+  },
+  states_legal_help_now: { en: "Get free legal help now", es: "Consigue ayuda legal gratis ahora" },
+  check_states_preview_line: {
+    en: "We have not confirmed any state's rules yet. You can still check your lease.",
+    es: "Todavía no confirmamos las reglas de ningún estado. Aun así puedes revisar tu contrato.",
+  },
 
-  results_section04_eyebrow_before: { en: "Questions to Ask",       es: "Preguntas Para Hacer" },
-  results_section04_eyebrow_after:  { en: "Things to Track",        es: "Cosas a Seguir" },
-  results_section04_heading_before: { en: "Before you sign, ask these.", es: "Antes de firmar, pregunta esto." },
-  results_section04_heading_after:  { en: "Since you've already signed.", es: "Dado que ya firmaste." },
-  results_section04_sub_before:     { en: "Use these questions to negotiate, clarify, or protect yourself.", es: "Usa estas preguntas para negociar, aclarar o protegerte." },
-  results_section04_sub_after:      { en: "Things to document and keep track of throughout your tenancy.", es: "Cosas para documentar y seguir durante tu arrendamiento." },
-  results_section04_checked:        { en: (n: number, total: number) => `${n} of ${total} done`, es: (n: number, total: number) => `${n} de ${total} hecho${n === 1 ? "" : "s"}` },
+  check_back: { en: "Back", es: "Atrás" },
+  check_next: { en: "Next", es: "Siguiente" },
+  check_submit: { en: "Check my lease", es: "Revisar mi contrato" },
 
-  results_parent_eyebrow: { en: "For Parents & Guardians", es: "Para Padres y Tutores" },
-  results_parent_heading: { en: "Family considerations.", es: "Consideraciones familiares." },
-  results_parent_sub:     { en: "Clauses that may affect household stability, school continuity, and children's wellbeing.", es: "Cláusulas que pueden afectar la estabilidad del hogar, la continuidad escolar y el bienestar de los niños." },
+  check_progress_1: { en: "Reading your lease", es: "Leyendo tu contrato" },
+  check_progress_2_prefix: { en: "Finding the rules for", es: "Buscando reglas para" },
+  check_progress_3: {
+    en: "Checking each part",
+    es: "Revisando cada parte",
+  },
+  check_progress_4: {
+    en: "Almost done",
+    es: "Casi listo",
+  },
+  check_progress_wait: {
+    en: "Keep this page open.",
+    es: "Deja esta página abierta.",
+  },
+  check_progress_slow: {
+    en: "Taking longer than usual. You can wait or cancel.",
+    es: "Tarda más de lo normal. Puedes esperar o cancelar.",
+  },
+  check_cancel: { en: "Cancel", es: "Cancelar" },
+  check_place_unsupported: {
+    en: "We do not cover that place yet. Pick a state or territory below.",
+    es: "Todavía no cubrimos ese lugar. Elige un estado o territorio abajo.",
+  },
 
-  results_resources_heading: { en: "California Resources",    es: "Recursos de California" },
-  results_resources_sub:     { en: "Free programs and legal aid available in California.", es: "Programas gratuitos y asistencia legal disponibles en California." },
-  results_resources_filter_all:       { en: "Show all",   es: "Ver todos" },
-  results_resources_filter_parent:    { en: "Parent",     es: "Padre/Madre" },
-  results_resources_filter_income:    { en: "Low-income", es: "Bajos ingresos" },
-  results_resources_filter_senior:    { en: "Senior",     es: "Senior" },
-  results_resources_filter_veteran:   { en: "Veteran",    es: "Veterano/a" },
-  results_resources_link:             { en: "Learn more →", es: "Más información →" },
-  results_no_resources:               { en: "No programs match this filter.", es: "Ningún programa coincide con este filtro." },
-  results_disclaimer:                 { en: "We're not affiliated with these organizations. Just pointing you toward people who can help.", es: "No estamos afiliados a estas organizaciones. Solo te señalamos hacia personas que pueden ayudar." },
+  /* ── FileDrop ── */
+  filedrop_label: { en: "Lease file", es: "Archivo del contrato" },
+  filedrop_prompt: { en: "Choose your lease file", es: "Elige el archivo de tu contrato" },
+  filedrop_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
+  filedrop_drop_now: { en: "Drop file now", es: "Suelta el archivo" },
+  filedrop_remove: { en: "Remove file", es: "Quitar archivo" },
+  filedrop_err_type: {
+    en: "We can't read that file type. Use PDF, Word or text.",
+    es: "No podemos leer ese tipo de archivo. Usa PDF, Word o texto.",
+  },
+  filedrop_err_size: {
+    en: "That file is too big. The limit is 25 MB.",
+    es: "Ese archivo es muy grande. El límite es 25 MB.",
+  },
 
-  /* ── Generic ── */
-  lang_toggle_label: { en: "Language", es: "Idioma" },
+  /* ── Severity & FlagCard ── */
+  sev_high: {
+    en: "High risk",
+    es: "Riesgo alto",
+  },
+  sev_medium: {
+    en: "Medium risk",
+    es: "Riesgo medio",
+  },
+  sev_low: {
+    en: "Low risk",
+    es: "Riesgo bajo",
+  },
+  sure_high: {
+    en: "This line clearly matches the rule.",
+    es: "Esta línea coincide claro con la regla.",
+  },
+  sure_medium: {
+    en: "This line may match the rule. Ask free legal help to check.",
+    es: "Esta línea puede coincidir con la regla. Pide a un servicio de ayuda legal gratis que la revise.",
+  },
+  sure_low: {
+    en: "This line may match the rule. Ask free legal help to check.",
+    es: "Esta línea puede coincidir con la regla. Pide a un servicio de ayuda legal gratis que la revise.",
+  },
+  flag_quote_heading: { en: "Your lease says", es: "Tu contrato dice" },
+  flag_law_heading: { en: "The law says", es: "La ley dice" },
+  flag_cost_heading: { en: "Could cost:", es: "Podría costar:" },
+  flag_what_to_do_heading: { en: "What to do", es: "Qué hacer" },
+  flag_default_renter_action: {
+    en: "Ask for this line to be changed or removed.",
+    es: "Pide que cambien o quiten esta línea.",
+  },
+  flag_signed_renter_action: {
+    en: "Signing does not change what the law says. Get free legal help before you act.",
+    es: "Firmar no cambia lo que dice la ley. Busca ayuda legal gratis antes de actuar.",
+  },
+  flag_landlord_action: {
+    en: "This clause may not match the law. Check it with a lawyer before you rely on it.",
+    es: "Esta cláusula podría no coincidir con la ley. Revísala con un abogado antes de usarla.",
+  },
+  flag_not_confirmed_check: {
+    en: "Not confirmed yet. Ask free legal help to check this.",
+    es: "Sin confirmar. Pide a un servicio de ayuda legal gratis que revise esto.",
+  },
+  flag_status_unverified: {
+    en: "Not confirmed yet. We have not compared this rule with the law's text.",
+    es: "Sin confirmar. No hemos comparado esta regla con el texto de la ley.",
+  },
+  flag_status_verified: {
+    en: "Rule confirmed.",
+    es: "Regla confirmada.",
+  },
+  flag_status_corrected: {
+    en: "Rule confirmed.",
+    es: "Regla confirmada.",
+  },
+  flag_status_superseded: {
+    en: "This rule has changed. Ask free legal aid.",
+    es: "Esta regla cambió. Pregunta a ayuda legal gratis.",
+  },
+  citation_view_rule: { en: "See the law", es: "Ver la ley" },
+  citation_hide_rule: { en: "Hide the law", es: "Ocultar la ley" },
+  citation_read_law_prefix: { en: "Read the law:", es: "Lee la ley:" },
+  citation_hide_law_prefix: { en: "Hide the law:", es: "Ocultar la ley:" },
+  rule_full_heading: { en: "Full rule", es: "Regla completa" },
+  rule_quotes_heading: { en: "The law's own words", es: "Palabras exactas de la ley" },
+  rule_official_link: { en: "Read the official page", es: "Leer la página oficial" },
+  rule_last_checked: { en: "Last checked", es: "Última revisión" },
+  rule_changes_on: {
+    en: "This rule changes on {date}.",
+    es: "Esta regla cambia el {date}.",
+  },
+
+  /* ── Results Page ── */
+  results_eyebrow: { en: "Your report", es: "Tu reporte" },
+  results_demo_badge: {
+    en: "Sample report",
+    es: "Reporte de ejemplo",
+  },
+  results_count_high: { en: "high risk", es: "riesgo alto" },
+  results_count_medium: { en: "medium", es: "medio" },
+  results_count_low: { en: "low", es: "bajo" },
+  results_copied: { en: "Copied", es: "Copiado" },
+  results_copy_english: { en: "Copy in English", es: "Copiar en inglés" },
+  results_print: {
+    en: "Save as PDF",
+    es: "Guardar PDF",
+  },
+  results_report_wrong: { en: "Report a mistake", es: "Reportar error" },
+  results_check_another: { en: "Check another lease", es: "Revisar otro contrato" },
+  results_check_mine: { en: "Check my lease", es: "Revisar mi contrato" },
+  results_section_flags: {
+    en: "Things to check",
+    es: "Cosas por revisar",
+  },
+  results_section_terms: {
+    en: "Your lease at a glance",
+    es: "Tu contrato de un vistazo",
+  },
+  results_section_missing: {
+    en: "Missing from the lease",
+    es: "Lo que falta en el contrato",
+  },
+  results_actions_heading: {
+    en: "Next steps",
+    es: "Siguientes pasos",
+  },
+  results_section_parents: {
+    en: "If you have kids",
+    es: "Si tienes niños",
+  },
+  results_ask_heading: {
+    en: "Ask about your state's rules",
+    es: "Pregunta sobre las reglas de tu estado",
+  },
+  results_empty_title: {
+    en: "No report here.",
+    es: "No hay reporte aquí.",
+  },
+  results_empty_body: {
+    en: "We do not save reports. Check your lease again to see one.",
+    es: "No guardamos reportes. Revisa tu contrato otra vez para ver uno.",
+  },
+  results_clean_title: {
+    en: "We did not flag anything.",
+    es: "No marcamos nada.",
+  },
+  results_clean_body: {
+    en: "We can miss things, so read your full lease carefully.",
+    es: "Podemos pasar cosas por alto, así que lee todo tu contrato con cuidado.",
+  },
+  results_not_lease_title: { en: "This does not look like a lease.", es: "Esto no parece un contrato de renta." },
+  results_not_lease_body: {
+    en: "We only check home rental leases.",
+    es: "Solo revisamos contratos de renta de casas.",
+  },
+  results_not_lease_cta: {
+    en: "Try another file",
+    es: "Probar otro archivo",
+  },
+  results_wrong_state_title: {
+    en: "The state does not match.",
+    es: "El estado no coincide.",
+  },
+  results_wrong_state_body: {
+    en: "Pick the state in your lease and try again.",
+    es: "Elige el estado de tu contrato y prueba otra vez.",
+  },
+  results_wrong_state_cta: {
+    en: "Change state",
+    es: "Cambiar estado",
+  },
+  results_error_body: {
+    en: "We could not finish your check.",
+    es: "No pudimos terminar tu revisión.",
+  },
+  results_unreadable_title: { en: "We could not read this file.", es: "No pudimos leer este archivo." },
+  results_unreadable_body: {
+    en: "Try a clearer PDF, Word, or text file.",
+    es: "Prueba con un PDF, Word o texto más claro.",
+  },
+  results_unsupported_place_title: {
+    en: "We do not cover that place yet.",
+    es: "Todavía no cubrimos ese lugar.",
+  },
+  results_unsupported_place_body: {
+    en: "Pick a US state or territory and try again.",
+    es: "Elige un estado o territorio de EE. UU. y prueba otra vez.",
+  },
+  results_report_heading: { en: "Report a mistake", es: "Reportar un error" },
+  results_report_note_label: {
+    en: "What did we get wrong?",
+    es: "¿Qué está mal?",
+  },
+  results_report_include: {
+    en: "Send my report too. We delete it in 30 days.",
+    es: "Enviar mi reporte también. Lo borramos en 30 días.",
+  },
+  results_report_submit: {
+    en: "Send",
+    es: "Enviar",
+  },
+  results_report_sent: {
+    en: "Thanks. We got it.",
+    es: "Gracias. La recibimos.",
+  },
+
+  /* ── Ask Panel ── */
+  ask_placeholder: {
+    en: "Ask about deposits, entry, repairs, or late fees",
+    es: "Pregunta sobre depósitos, entrada o reparaciones",
+  },
+  ask_label: { en: "Your question", es: "Tu pregunta" },
+  ask_submit: { en: "Ask", es: "Preguntar" },
+  ask_loading: {
+    en: "Looking…",
+    es: "Buscando…",
+  },
+  ask_helper: {
+    en: "Answers use the state rules we have. They can be wrong.",
+    es: "Las respuestas usan las reglas del estado que tenemos. Pueden fallar.",
+  },
+  ask_mock_disabled: {
+    en: "Live answers switch on at launch.",
+    es: "Las respuestas en vivo se activan al lanzar.",
+  },
+  results_unconfirmed_banner: {
+    en: "We have not finished checking {place}'s rules. Use this report to ask questions, not to make decisions.",
+    es: "Todavía no terminamos de revisar las reglas de {place}. Usa este reporte para hacer preguntas, no para tomar decisiones.",
+  },
+  results_msg_edit_label: {
+    en: "Edit your message before copying",
+    es: "Edita tu mensaje antes de copiarlo",
+  },
+
+  /* ── State Pages ── */
+  states_title: {
+    en: "State rules",
+    es: "Reglas por estado",
+  },
+  states_lead: {
+    en: "Renter rules and free legal help for every state.",
+    es: "Reglas para inquilinos y ayuda legal gratis en cada estado.",
+  },
+  states_search_label: { en: "Find your state", es: "Busca tu estado" },
+  states_search_placeholder: { en: "Type a state name", es: "Escribe un estado" },
+  states_national_heading: {
+    en: "Free help anywhere in the US",
+    es: "Ayuda gratis en todo Estados Unidos",
+  },
+  states_national_desc: {
+    en: "Free hotlines and guides for anyone in the US.",
+    es: "Líneas y guías gratis en todo Estados Unidos.",
+  },
+  state_back_all: {
+    en: "All states and territories",
+    es: "Todos los estados y territorios",
+  },
+  state_rules_heading: {
+    en: "Renter rules",
+    es: "Reglas para inquilinos",
+  },
+  state_show_less: {
+    en: "Show less",
+    es: "Ver menos",
+  },
+  state_show_more: { en: "Show {count} more", es: "Ver {count} más" },
+  state_legalaid_heading: { en: "Free legal help", es: "Ayuda legal gratis" },
+  state_programs_heading: { en: "Housing help", es: "Ayuda de vivienda" },
+  state_law_checked_count: {
+    en: "{checked} of {total} rules confirmed",
+    es: "{checked} de {total} reglas confirmadas",
+  },
+  state_rule_checked: {
+    en: "Confirmed",
+    es: "Confirmada",
+  },
+  state_rule_provisional_badge: {
+    en: "Provisional",
+    es: "En revisión final",
+  },
+  state_rule_provisional_note: {
+    en: "Checked against the official law text. Final review pending.",
+    es: "Comparada con el texto oficial de la ley. Falta revisión final.",
+  },
+  state_rule_unchecked: {
+    en: "Not confirmed yet",
+    es: "Sin confirmar",
+  },
+  state_rule_retired: {
+    en: "Retired",
+    es: "Retirada",
+  },
+  state_confirmed_only_count: {
+    en: "{count} rules confirmed",
+    es: "{count} reglas confirmadas",
+  },
+  state_confirmed_only_one: {
+    en: "1 rule confirmed",
+    es: "1 regla confirmada",
+  },
+  state_confirmed_none: {
+    en: "We are still checking the rules for {place}.",
+    es: "Todavía estamos revisando las reglas de {place}.",
+  },
+  state_see_legal_help: {
+    en: "See free legal help",
+    es: "Ver ayuda legal gratis",
+  },
+  state_law_unchecked: {
+    en: "We have not matched these rules to the law yet. Get free legal help before you act.",
+    es: "Todavía no comparamos estas reglas con la ley. Busca ayuda legal gratis antes de actuar.",
+  },
+
+  /* ── Feedback / Error / Busy States ── */
+  state_busy_title: {
+    en: "We are busy.",
+    es: "Estamos ocupados.",
+  },
+  state_busy_body: {
+    en: "Try again in a minute.",
+    es: "Prueba en un minuto.",
+  },
+  state_error_title: { en: "Something went wrong.", es: "Algo salió mal." },
+  err_network: {
+    en: "We could not connect. Check your internet and try again.",
+    es: "No pudimos conectar. Revisa tu internet y prueba otra vez.",
+  },
+  err_server: {
+    en: "Something went wrong. Try again.",
+    es: "Algo salió mal. Prueba otra vez.",
+  },
+  results_msg_cta: { en: "Copy message", es: "Copiar mensaje" },
+  results_msg_landlord_cta: {
+    en: "Copy notes for my lawyer",
+    es: "Copiar notas para mi abogado",
+  },
+  results_msg_landlord_edit_label: {
+    en: "Notes for yourself or your lawyer",
+    es: "Notas para ti o para tu abogado",
+  },
+  results_msg_landlord_intro_checked: {
+    en: "Notes for my lawyer on this {place} lease (rules last checked {date}):",
+    es: "Notas para mi abogado sobre este contrato de {place} (reglas revisadas el {date}):",
+  },
+  results_msg_landlord_intro_unchecked: {
+    en: "Notes for my lawyer on this {place} lease:",
+    es: "Notas para mi abogado sobre este contrato de {place}:",
+  },
+  results_msg_landlord_close: {
+    en: "Check these clauses with a lawyer before relying on them.",
+    es: "Revisa estas cláusulas con un abogado antes de usarlas.",
+  },
+  results_msg_signed_intro_checked: {
+    en: "Hi. I have a few questions about my {place} lease (rules last checked {date}):",
+    es: "Hola. Tengo unas preguntas sobre mi contrato de {place} (reglas revisadas el {date}):",
+  },
+  results_msg_signed_intro_unchecked: {
+    en: "Hi. I have a few questions about the lease:",
+    es: "Hola. Tengo unas preguntas sobre el contrato:",
+  },
+  results_msg_intro: {
+    en: "Hi. I have a few questions about the lease:",
+    es: "Hola. Tengo unas preguntas sobre el contrato:",
+  },
+  results_msg_intro_checked: {
+    en: "Hi. I have a few questions about this {place} lease (rules last checked {date}):",
+    es: "Hola. Tengo unas preguntas sobre este contrato de {place} (reglas revisadas el {date}):",
+  },
+  results_msg_intro_unchecked: {
+    en: "Hi. I have a few questions about the lease:",
+    es: "Hola. Tengo unas preguntas sobre el contrato:",
+  },
+  results_print_checked_meta: {
+    en: "{place} · Last checked {date}",
+    es: "{place} · Última revisión: {date}",
+  },
+  results_print_unchecked_meta: {
+    en: "{place} · Rules not confirmed yet",
+    es: "{place} · Reglas sin confirmar",
+  },
+  results_loading_title: {
+    en: "Loading your report.",
+    es: "Cargando tu reporte.",
+  },
+  results_slow_body: {
+    en: "The connection is slow. Keep waiting or try again.",
+    es: "La conexión está lenta. Sigue esperando o prueba otra vez.",
+  },
+  results_msg_thanks: { en: "Thank you.", es: "Gracias." },
+  flag_get_help_link: { en: "Find free legal help", es: "Buscar ayuda legal gratis" },
+  state_retry: { en: "Try again", es: "Intentar de nuevo" },
+  action_dismiss: { en: "Dismiss", es: "Cerrar" },
+  error_boundary_body: {
+    en: "This page hit a snag. Try again or go back home.",
+    es: "Esta página tuvo un fallo. Prueba otra vez o vuelve al inicio.",
+  },
+  not_found_title: {
+    en: "Page not found.",
+    es: "Página no encontrada.",
+  },
+  not_found_body: {
+    en: "Go back home or start a lease check.",
+    es: "Vuelve al inicio o revisa un contrato.",
+  },
+  not_found_back_home: {
+    en: "Back home",
+    es: "Ir al inicio",
+  },
+  state_not_found_title: {
+    en: "We could not find that place.",
+    es: "No encontramos ese lugar.",
+  },
+  state_not_found_body: {
+    en: "Pick one from the list.",
+    es: "Elige uno de la lista.",
+  },
+
+  /* ── Page Meta Titles & Descriptions ── */
+  meta_home_title: {
+    en: "Check the Lease · Check your lease",
+    es: "Check the Lease · Revisa tu contrato",
+  },
+  meta_home_desc: {
+    en: "We read your lease and show you what looks risky using your state's rules. Free, no account, not stored.",
+    es: "Leemos tu contrato y te mostramos qué puede ser riesgoso con las reglas de tu estado. Gratis y sin cuenta.",
+  },
+  meta_check_title: {
+    en: "Check my lease · Check the Lease",
+    es: "Revisar mi contrato · Check the Lease",
+  },
+  meta_check_desc: {
+    en: "Pick your state, upload your lease, and see what looks risky.",
+    es: "Elige tu estado, sube tu contrato y revisa las partes riesgosas.",
+  },
+  meta_states_title: {
+    en: "State rules and free legal help · Check the Lease",
+    es: "Reglas por estado y ayuda gratis · Check the Lease",
+  },
+  meta_state_title: {
+    en: "{place} renter rules · Check the Lease",
+    es: "Reglas de renta en {place} · Check the Lease",
+  },
+  meta_state_desc: {
+    en: "Renter rules and free legal help in {place}.",
+    es: "Reglas para inquilinos y ayuda legal gratis en {place}.",
+  },
+  meta_state_not_found_title: {
+    en: "Place not found · Check the Lease",
+    es: "Lugar no encontrado · Check the Lease",
+  },
+  meta_results_title: {
+    en: "Your {place} lease report · Check the Lease",
+    es: "Tu reporte de contrato de {place} · Check the Lease",
+  },
+  meta_results_desc: {
+    en: "See what looks risky in your lease, what is missing, and questions to ask.",
+    es: "Ve las partes riesgosas de tu contrato, lo que falta y preguntas para hacer.",
+  },
+  meta_how_it_works_title: {
+    en: "How it works · Check the Lease",
+    es: "Cómo funciona · Check the Lease",
+  },
+  meta_how_it_works_desc: {
+    en: "How Check the Lease reads your lease and shows what looks risky.",
+    es: "Cómo Check the Lease lee tu contrato y muestra qué se ve riesgoso.",
+  },
+  meta_how_its_built_title: {
+    en: "For developers · How Check the Lease is built",
+    es: "Para desarrolladores · Cómo está hecho Check the Lease",
+  },
+  meta_how_its_built_desc: {
+    en: "How Check the Lease is built, checked, and tested.",
+    es: "Cómo está hecho, revisado y probado Check the Lease.",
+  },
+  meta_about_title: {
+    en: "About · Check the Lease",
+    es: "Acerca de · Check the Lease",
+  },
+  meta_about_desc: {
+    en: "Why Check the Lease was made. A free lease check for US renters.",
+    es: "Por qué hicimos Check the Lease. Una revisión de contratos gratis para inquilinos en Estados Unidos.",
+  },
+  meta_build_log_title: {
+    en: "Build log · Check the Lease",
+    es: "Registro · Check the Lease",
+  },
+  meta_build_log_desc: {
+    en: "Dated notes on how Check the Lease 2.0 was built, what broke, and what we fixed.",
+    es: "Notas con fecha sobre cómo hicimos Check the Lease 2.0, qué falló y cómo lo arreglamos.",
+  },
+  meta_privacy_title: {
+    en: "Privacy Policy · Check the Lease",
+    es: "Política de privacidad · Check the Lease",
+  },
+  meta_privacy_desc: {
+    en: "How Check the Lease handles uploaded files and privacy.",
+    es: "Cómo Check the Lease maneja los archivos subidos y la privacidad.",
+  },
+  meta_terms_title: {
+    en: "Terms of Use · Check the Lease",
+    es: "Términos de uso · Check the Lease",
+  },
+  meta_terms_desc: {
+    en: "Terms of use for Check the Lease. Information, not legal advice.",
+    es: "Términos de uso de Check the Lease. Información, no asesoría legal.",
+  },
+  meta_not_found_title: {
+    en: "Page not found · Check the Lease",
+    es: "Página no encontrada · Check the Lease",
+  },
+  meta_not_found_desc: {
+    en: "We could not find that page on Check the Lease.",
+    es: "No pudimos encontrar esa página en Check the Lease.",
+  },
 } as const;
 
-type TranslationKey = keyof typeof T;
-
-type TranslationValue<K extends TranslationKey> = (typeof T)[K];
+export type TranslationKey = keyof typeof T;
 
 export function useT(lang: Lang) {
-  return function t<K extends TranslationKey>(
-    key: K,
-    ...args: TranslationValue<K>[typeof lang] extends ((...a: infer A) => string) ? A : []
-  ): string {
-    const entry = T[key];
-    const val = entry[lang] as unknown;
-    if (typeof val === "function") {
-      return (val as (...a: unknown[]) => string)(...(args as unknown[]));
-    }
-    return val as string;
+  return function t(key: TranslationKey): string {
+    return T[key][lang];
   };
 }

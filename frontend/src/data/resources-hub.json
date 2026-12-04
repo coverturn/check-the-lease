@@ -1,15 +1,15 @@
 {
   "national": [
-    { "name": "LawHelp.org", "url": "https://www.lawhelp.org", "desc": "Find free legal aid in your state - covers housing, eviction, and tenant rights." },
-    { "name": "ABA Free Legal Answers", "url": "https://www.abafreelegalanswers.org", "desc": "Ask a lawyer your legal question online - free, for income-qualified users." },
-    { "name": "HUD Tenant Rights", "url": "https://www.hud.gov/topics/rental_assistance", "desc": "Federal rental assistance programs and fair housing information." },
-    { "name": "211.org", "url": "https://www.211.org", "desc": "Dial 2-1-1 or search online to find housing help, rent assistance, and legal resources near you." },
-    { "name": "Eviction Lab", "url": "https://evictionlab.org", "desc": "Data and resources on eviction across the US, including local legal aid contacts." },
-    { "name": "National Low Income Housing Coalition", "url": "https://nlihc.org", "desc": "Policy, data, and advocacy for affordable housing - with state-by-state resources." },
-    { "name": "NeighborWorks America", "url": "https://www.neighborworks.org", "desc": "Find local housing counselors approved by HUD to help with rental and homeownership questions." },
-    { "name": "AARP Foundation Housing", "url": "https://www.aarp.org/aarp-foundation/our-work/housing", "desc": "Legal aid and housing resources for renters and homeowners 50+." },
-    { "name": "National Disability Rights Network", "url": "https://www.ndrn.org", "desc": "Legal protection and advocacy for renters and homebuyers with disabilities." },
-    { "name": "National Housing Law Project", "url": "https://nhlp.org", "desc": "Advancing housing justice through litigation, policy, and technical assistance." }
+    { "name": "LawHelp.org", "url": "https://www.lawhelp.org", "desc": "Find free legal help in your state for rent and eviction." },
+    { "name": "ABA Free Legal Answers", "url": "https://www.abafreelegalanswers.org", "desc": "Ask a lawyer a question online for free if you qualify." },
+    { "name": "HUD Renter Help", "url": "https://www.hud.gov/topics/rental_assistance", "desc": "US rent aid programs and fair housing rules." },
+    { "name": "211.org", "url": "https://www.211.org", "desc": "Call 2-1-1 or search online for rent aid and legal help near you." },
+    { "name": "Eviction Lab", "url": "https://evictionlab.org", "desc": "Eviction facts across the US and local legal help links." },
+    { "name": "NLIHC", "url": "https://nlihc.org", "desc": "Guides and state links for low-cost housing." },
+    { "name": "NeighborWorks America", "url": "https://www.neighborworks.org", "desc": "Find local HUD housing helpers for rent questions." },
+    { "name": "AARP Housing Help", "url": "https://www.aarp.org/aarp-foundation/our-work/housing", "desc": "Free legal and rent help for people age 50 and up." },
+    { "name": "Disability Rights Network", "url": "https://www.ndrn.org", "desc": "Free legal help for renters with a disability." },
+    { "name": "Housing Law Project", "url": "https://nhlp.org", "desc": "Guides on renter rights and US housing laws." }
   ],
   "states": {
     "AL": {
