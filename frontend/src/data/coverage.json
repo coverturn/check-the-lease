@@ -1,0 +1,342 @@
+{
+  "places_with_confirmed": 0,
+  "confirmed_rules": 0,
+  "places": {
+    "AK": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "AL": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "AR": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "AS": {
+      "confirmed": 0,
+      "not_confirmed": 4,
+      "retired": 0,
+      "last_checked": null
+    },
+    "AZ": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "CA": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 1,
+      "last_checked": null
+    },
+    "CO": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "CT": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "DC": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "DE": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "FL": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "GA": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "GU": {
+      "confirmed": 0,
+      "not_confirmed": 4,
+      "retired": 0,
+      "last_checked": null
+    },
+    "HI": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "IA": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "ID": {
+      "confirmed": 0,
+      "not_confirmed": 8,
+      "retired": 0,
+      "last_checked": null
+    },
+    "IL": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "IN": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "KS": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "KY": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "LA": {
+      "confirmed": 0,
+      "not_confirmed": 8,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MA": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MD": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "ME": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MI": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MN": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MO": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MP": {
+      "confirmed": 0,
+      "not_confirmed": 4,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MS": {
+      "confirmed": 0,
+      "not_confirmed": 8,
+      "retired": 0,
+      "last_checked": null
+    },
+    "MT": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "NC": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "ND": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "NE": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "NH": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "NJ": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "NM": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "NV": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "NY": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "OH": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "OK": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "OR": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "PA": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "PR": {
+      "confirmed": 0,
+      "not_confirmed": 4,
+      "retired": 0,
+      "last_checked": null
+    },
+    "RI": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "SC": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "SD": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "TN": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "TX": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "UT": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "VA": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "VI": {
+      "confirmed": 0,
+      "not_confirmed": 4,
+      "retired": 0,
+      "last_checked": null
+    },
+    "VT": {
+      "confirmed": 0,
+      "not_confirmed": 8,
+      "retired": 0,
+      "last_checked": null
+    },
+    "WA": {
+      "confirmed": 0,
+      "not_confirmed": 11,
+      "retired": 0,
+      "last_checked": null
+    },
+    "WI": {
+      "confirmed": 0,
+      "not_confirmed": 10,
+      "retired": 0,
+      "last_checked": null
+    },
+    "WV": {
+      "confirmed": 0,
+      "not_confirmed": 9,
+      "retired": 0,
+      "last_checked": null
+    },
+    "WY": {
+      "confirmed": 0,
+      "not_confirmed": 8,
+      "retired": 0,
+      "last_checked": null
+    }
+  }
+}

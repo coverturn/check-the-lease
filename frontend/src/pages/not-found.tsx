@@ -1,38 +1,32 @@
-import { useState } from "react";
-import { Link } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
+import { EmptyState, Footer, Nav } from "@/components/ds";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
+import { usePageMeta } from "@/lib/page-meta";
 
 export default function NotFound() {
-  const [hover, setHover] = useState(false);
+  const { lang } = useLanguage();
+  const t = useT(lang);
+
+  usePageMeta(t("meta_not_found_title"), t("meta_not_found_desc"), {
+    lang,
+    pageType: "home",
+  });
 
   return (
-    <div
-      className="ctl-page"
-      style={{ minHeight: "100vh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bone)", color: "var(--color-ink)" }}
-    >
+    <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <SkipLink />
       <Nav />
-      <main
-        id="main"
-        style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "48px 28px", textAlign: "center" }}
-      >
-        <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--color-sage)", marginBottom: 16 }}>404</div>
-        <h1 style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontWeight: 500, fontSize: "clamp(48px, 8vw, 72px)", color: "var(--color-ink-blue)", letterSpacing: "-0.025em", lineHeight: 1.05, marginBottom: 20 }}>
-          Lost?
-        </h1>
-        <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 16, color: "var(--color-ink-muted)", lineHeight: 1.55, maxWidth: 380, marginBottom: 36 }}>
-          We couldn't find that page. Let's get you back.
-        </p>
-        <Link
-          href="/"
-          onMouseEnter={() => setHover(true)}
-          onMouseLeave={() => setHover(false)}
-          style={{ display: "inline-block", borderRadius: 999, padding: "13px 28px", fontFamily: "var(--app-font-sans)", fontWeight: 500, fontSize: 15, backgroundColor: hover ? "var(--color-ink-blue-dark)" : "var(--color-ink-blue)", color: "var(--color-bone)", border: `2px solid ${hover ? "var(--color-ink-blue-dark)" : "var(--color-ink-blue)"}`, transform: hover ? "scale(0.97)" : "scale(1)", transition: "all 0.15s ease", textDecoration: "none", minHeight: 44, lineHeight: "18px" }}
-        >
-          Back home →
-        </Link>
+      <main id="main" className="ctl-container flex flex-1 items-center justify-center py-16">
+        <EmptyState
+          headingLevel={1}
+          title={t("not_found_title")}
+          body={t("not_found_body")}
+          actionLabel={t("not_found_back_home")}
+          actionHref="/"
+          secondaryLabel={t("nav_state_guides")}
+          secondaryHref="/states"
+        />
       </main>
       <Footer />
     </div>

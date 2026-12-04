@@ -1,0 +1,8 @@
+{
+  "omit": [
+    "us-lease.CA.001"
+  ],
+  "citations": {
+    "us-lease.CA.006": "Cal. Civ. Code § 1950.5"
+  }
+}
