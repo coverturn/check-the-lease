@@ -202,7 +202,10 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       expect(html.indexOf("how-heading")).toBeLessThan(html.indexOf("faq-heading"));
       expect(html.indexOf("faq-heading")).toBeLessThan(html.indexOf("closing-heading"));
 
-      // (8) Five Q&As
+      // (7) Five Q&As separated by 1px rules (no outer card or shadow)
+      const faqList = screen.getByTestId("home-faq-list");
+      expect(faqList.className).not.toContain("bg-white");
+      expect(faqList.className).not.toContain("shadow-");
       for (const q of expected.faqQuestions) {
         expect(text).toContain(q);
       }

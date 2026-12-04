@@ -418,7 +418,10 @@ export default function Home() {
             <h2 id="faq-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_faq_heading")}
             </h2>
-            <dl className="m-0 divide-y divide-[var(--border-quiet)] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white px-5 shadow-[var(--shadow-card)] sm:px-7">
+            <dl
+              data-testid="home-faq-list"
+              className="m-0 divide-y divide-[var(--ink)]/25 border-y border-[var(--ink)]"
+            >
               {faqs.map((item) => (
                 <div key={item.q} className="py-5">
                   <dt className="ctl-h3 m-0 text-[var(--ink)]">{item.q}</dt>
