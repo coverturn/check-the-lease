@@ -119,7 +119,10 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
     );
     const main = container.querySelector("main");
     expect(main).not.toBeNull();
-    const domWords = countWords(main?.textContent ?? "");
+    // The state map section is hidden on phones, so it is not part of the phone reading budget.
+    const mainClone = main?.cloneNode(true) as HTMLElement | undefined;
+    mainClone?.querySelector('[data-testid="home-state-map"]')?.remove();
+    const domWords = countWords(mainClone?.textContent ?? "");
     expect(domWords).toBeLessThanOrEqual(450);
   });
 
