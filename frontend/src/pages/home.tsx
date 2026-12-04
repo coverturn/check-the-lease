@@ -310,12 +310,7 @@ export default function Home() {
                   </p>
                 </div>
                 <div>
-                  <Button
-                    href="/check?role=renter"
-                    variant="onDark"
-                    size="lg"
-                    className="bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
-                  >
+                  <Button href="/check?role=renter" variant="onDark" size="lg">
                     {t("home_who_renter_cta")}
                   </Button>
                 </div>
@@ -447,7 +442,7 @@ export default function Home() {
               href="/check"
               variant="onDark"
               size="lg"
-              className="bg-[var(--sun)] px-9 py-4 text-[length:var(--text-lead)] text-[var(--ink)] hover:bg-[var(--paper)]"
+              className="px-9 py-4 text-[length:var(--text-lead)]"
             >
               {t("home_cta")}
             </Button>

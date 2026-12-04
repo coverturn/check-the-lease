@@ -11,10 +11,10 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const SHADOW_MAP: Record<CardShadow, string> = {
-  ink: "shadow-[var(--shadow-card)]",
-  clay: "shadow-[var(--shadow-clay)]",
-  sage: "shadow-[var(--shadow-sage)]",
-  sun: "shadow-[var(--shadow-sun)]",
+  ink: "",
+  clay: "",
+  sage: "",
+  sun: "",
   none: "",
 };
 

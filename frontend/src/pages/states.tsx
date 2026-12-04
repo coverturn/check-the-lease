@@ -196,7 +196,7 @@ export default function StatesPage() {
                         key={state.code}
                         href={`/states/${state.code.toLowerCase()}`}
                         data-coverage-status={status}
-                        className="ctl-card-interactive flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border-2 border-solid border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                        className="flex min-h-[76px] items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline hover:bg-[var(--paper-2)]"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
@@ -264,7 +264,7 @@ export default function StatesPage() {
                   href={org.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="ctl-card-interactive flex flex-col justify-between gap-2 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                  className="flex flex-col justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper)] p-5 text-[var(--ink)] no-underline hover:bg-[var(--paper-2)]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span

@@ -150,16 +150,28 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       expect(landlordCard.className).toContain("border ");
       expect(landlordCard.className).not.toContain("shadow-");
       expect(landlordCard.className).not.toContain("bg-[var(--burgundy)]");
-      expect(
-        screen.getByRole("link", {
-          name: lang === "en" ? "Check as a renter" : "Revisar como inquilino",
-        }),
-      ).toHaveAttribute("href", "/check?role=renter");
-      expect(
-        screen.getByRole("link", {
-          name: lang === "en" ? "Check as a landlord" : "Revisar como dueño",
-        }),
-      ).toHaveAttribute("href", "/check?role=landlord");
+      const renterBtn = screen.getByRole("link", {
+        name: lang === "en" ? "Check as a renter" : "Revisar como inquilino",
+      });
+      expect(renterBtn).toHaveAttribute("href", "/check?role=renter");
+      expect(renterBtn.className).toContain("bg-[var(--paper)]");
+      expect(renterBtn.className).not.toContain("bg-[var(--sun)]");
+
+      const landlordBtn = screen.getByRole("link", {
+        name: lang === "en" ? "Check as a landlord" : "Revisar como dueño",
+      });
+      expect(landlordBtn).toHaveAttribute("href", "/check?role=landlord");
+      expect(landlordBtn.className).toContain("bg-[var(--forest)]");
+
+      // Only buttons and the single hero example card carry hard shadows inside main
+      const shadowedInMain = Array.from(main.querySelectorAll("*")).filter(
+        (el) => typeof el.className === "string" && el.className.includes("shadow-[var(--shadow-"),
+      );
+      for (const el of shadowedInMain) {
+        const isButtonLike = el.tagName === "A" || el.tagName === "BUTTON";
+        const isHeroExample = el.getAttribute("data-testid") === "home-hero-example";
+        expect(isButtonLike || isHeroExample).toBe(true);
+      }
 
       // Band rhythm: 8 full-width sections, no two neighbouring sections share a background
       const bands = Array.from(main.querySelectorAll("section[data-band]")).map((s) =>

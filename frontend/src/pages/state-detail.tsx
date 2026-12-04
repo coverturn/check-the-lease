@@ -304,16 +304,11 @@ export default function StateDetailPage() {
                 {subtitle}
               </p>
 
-              {/* High-contrast cream/yellow CTA on state map colours (avoids dark green on sage) */}
+              {/* High-contrast cream CTA on dark state headers */}
               <Button
                 href={`/check?state=${state.code}`}
-                variant={isDark ? "onDark" : "secondary"}
+                variant={isDark ? "onDark" : "primary"}
                 size="lg"
-                className={
-                  isDark
-                    ? "bg-[var(--sun)] text-[var(--ink)] hover:bg-[var(--paper)]"
-                    : "bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--sun)]"
-                }
               >
                 {checkLabel}
               </Button>
@@ -490,7 +485,7 @@ export default function StateDetailPage() {
                           href={org.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline shadow-[var(--shadow-control)]"
+                          className="block rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper)] p-4 text-[var(--ink)] no-underline hover:bg-[var(--paper-2)]"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <span
