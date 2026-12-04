@@ -8,6 +8,7 @@ dist/
 .env.*
 .venv/
 packs/full/
+packs/audited/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -15,3 +16,6 @@ __pycache__/
 *.egg-info/
 *.log
 .DS_Store
+
+# Law archives stay on the Mac, never in the public repo.
+law-handoff-*.tgz

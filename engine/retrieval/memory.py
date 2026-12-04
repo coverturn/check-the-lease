@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from engine.packs.schema import Pack
-from engine.retrieval.base import RuleRetriever
+from engine.retrieval.base import RuleRetriever, is_confirmed_only
 from engine.retrieval.chunking import chunk_statute
 from engine.retrieval.embeddings import FakeEmbedder
 
@@ -25,9 +25,15 @@ def _dot(a: list[float], b: list[float]) -> float:
 class InMemoryRuleRetriever(RuleRetriever):
     """Filters pack rules in memory by jurisdiction, then by clause type."""
 
-    def __init__(self, pack: Pack) -> None:
+    def __init__(self, pack: Pack, *, confirmed_only: bool | None = None) -> None:
         self._pack = pack
         self._embedder = FakeEmbedder()
+        self._confirmed_only = confirmed_only
+
+    def _only_confirmed(self) -> bool:
+        if self._confirmed_only is not None:
+            return self._confirmed_only
+        return is_confirmed_only()
 
     def _passages_for_refs(
         self,
@@ -71,6 +77,8 @@ class InMemoryRuleRetriever(RuleRetriever):
         from engine.pipeline.models import RetrievedRule
 
         rules = self._pack.active_rules_for(jurisdiction)
+        if self._only_confirmed():
+            rules = [r for r in rules if r.is_confirmed]
         if not rules:
             return []
 
@@ -113,11 +121,15 @@ class InMemoryRuleRetriever(RuleRetriever):
 
         code = self._pack.resolve_jurisdiction(jurisdiction)
         rules = self._pack.active_rules_for(code)
+        if self._only_confirmed():
+            rules = [r for r in rules if r.is_confirmed]
         if not rules or not query.strip():
             return [], []
 
         query_vec = self._embedder.embed([query])[0]
-        rule_texts = [f"{r.text} ({r.citation})" if r.citation else r.text for r in rules]
+        rule_texts = [
+            f"{r.text or ''} ({r.citation})" if r.citation else (r.text or "") for r in rules
+        ]
         rule_vecs = self._embedder.embed(rule_texts)
 
         ranked_rules: list[RetrievedRule] = []

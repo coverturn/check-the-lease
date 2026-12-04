@@ -26,6 +26,7 @@ from engine.pipeline.models import (
     RetrievedRule,
 )
 from engine.retrieval.base import RuleRetriever
+from engine.retrieval.factory import is_confirmed_only
 from engine.tracing.otel import run_in_otel_context
 
 DEFAULT_MAX_CONCURRENCY = 4
@@ -124,6 +125,9 @@ def _analyse_one_clause(
             )
 
     retrieved = retriever.retrieve(clause, plan.jurisdiction)
+    confirmed_only = is_confirmed_only()
+    if confirmed_only:
+        retrieved = [item for item in retrieved if item.rule.is_confirmed]
     allowed_rule_ids = {item.rule.id for item in retrieved}
 
     fence = new_document_fence()
@@ -164,7 +168,13 @@ def _analyse_one_clause(
     for item in parsed.findings:
         rule_id = item.rule_id.strip() if item.rule_id and item.rule_id.strip() else None
         if rule_id is not None and rule_id not in allowed_rule_ids:
+            if confirmed_only:
+                note("unconfirmed_rule_blocked", rule_id, False)
+                continue
             rule_id = None
+        if confirmed_only and rule_id is None:
+            note("unconfirmed_rule_blocked", None, False)
+            continue
 
         # The citation always comes from the chosen rule, never from model text, so a
         # finding cannot pair one rule with another rule's statute (audit finding 14).
@@ -210,6 +220,7 @@ def analyse_clauses(
     retriever: RuleRetriever,
     llm: LLMClient,
     *,
+    document_header: str | None = None,
     max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
     decisions: list[Decision] | None = None,
 ) -> tuple[list[Finding], list[LLMResponse]]:
@@ -223,9 +234,14 @@ def analyse_clauses(
         if plan.jurisdiction
         else (intake.state or "unknown")
     )
-    all_terms_summary = "\n".join(
-        f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses
-    )
+    terms_lines = [f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses]
+    if document_header and document_header.strip():
+        all_terms_summary = (
+            f"Document header (property / landlord details):\n{document_header.strip()}\n\n"
+            f"Extracted terms:\n" + "\n".join(terms_lines)
+        )
+    else:
+        all_terms_summary = "\n".join(terms_lines)
 
     def run_for(clause: Clause) -> tuple[list[Finding], list[LLMResponse]]:
         return _analyse_one_clause(

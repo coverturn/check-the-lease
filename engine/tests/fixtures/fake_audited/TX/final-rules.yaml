@@ -1,0 +1,20 @@
+- id: us-lease.TX.001
+  plain: Deposit must be returned within 30 days.
+  text: The landlord must refund a security deposit within 30 days after surrender.
+  citation: Tex. Prop. Code § 92.103
+  clause_types:
+    - deposit
+  statute_refs:
+    - prop-92.103.md
+  quotes:
+    - file: prop-92.103.md
+      quote: "The landlord shall refund a security   deposit to the tenant on or before the 30th day"
+  note: Audited against synthetic TX fixture statute.
+  review_by: '2026-10-01'
+  review_reason: Pending statutory amendment effective date check.
+- id: us-lease.TX.002
+  text: null
+  citation: Tex. Prop. Code § 92.103
+  statute_refs: []
+  quotes: []
+  note: Retired during audit (synthetic fixture).

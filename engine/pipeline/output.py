@@ -29,6 +29,7 @@ from engine.pipeline.models import (
     ScanStats,
 )
 from engine.pipeline.text_guard import clean_free_text
+from engine.retrieval.factory import is_confirmed_only
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
@@ -47,7 +48,7 @@ _UNCHECKED_RULE_NOTE = {
 
 def _verification_note(status: str | None, language: str) -> str | None:
     """Plain note shown with a finding whose rule has not been checked."""
-    if status in ("unverified", "superseded"):
+    if status in ("unverified", "not_confirmed", "superseded", "retired"):
         return _UNCHECKED_RULE_NOTE.get(language, _UNCHECKED_RULE_NOTE["en"])
     return None
 
@@ -70,7 +71,11 @@ def _guard_findings(
         explanation, removed_explanation = clean_free_text(finding.explanation, known)
         removed_total += removed_title + removed_explanation
         if not explanation:
-            matched = [h.rule.text for h in finding.retrieved_rules if h.rule.id == finding.rule_id]
+            matched = [
+                h.rule.text
+                for h in finding.retrieved_rules
+                if h.rule.id == finding.rule_id and h.rule.text
+            ]
             rule_text = matched[0] if matched else None
             if rule_text is None:
                 continue
@@ -160,6 +165,16 @@ def build_output(
         sorted_findings.append(finding)
 
     # Free text from Analyse is checked in code before it is shown or passed on.
+    confirmed_only = is_confirmed_only()
+    if confirmed_only:
+        confirmed_rule_ids = {
+            r.id for r in pack.active_rules_for(plan.jurisdiction) if r.is_confirmed
+        }
+        sorted_findings = [
+            f
+            for f in sorted_findings
+            if f.rule_id is not None and f.rule_id in confirmed_rule_ids
+        ]
     known = known_citations(plan.jurisdiction, pack)
     sorted_findings, removed_sentences = _guard_findings(sorted_findings, known, intake.language)
 
@@ -252,7 +267,13 @@ def build_output(
                 escalated=finding.escalated,
                 rule_id=finding.rule_id,
                 rule_verification=finding.rule_verification,
+                approval_stage=finding.approval_stage,
                 verification_note=_verification_note(finding.rule_verification, intake.language),
+                quotes=list(finding.quotes),
+                source_url=finding.source_url,
+                plain_es=finding.plain_es,
+                full_es=finding.full_es,
+                gaps=list(finding.gaps),
             )
         )
 

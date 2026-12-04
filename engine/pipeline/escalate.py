@@ -9,6 +9,9 @@ UNCHECKED_RULE_REASON = (
     "We have not yet checked this rule against the law. Consider having this clause "
     "checked by a qualified professional."
 )
+STALE_RULE_REASON = (
+    "Due for a re-check: this rule was last checked against the law more than 120 days ago."
+)
 
 
 def escalate_findings(
@@ -36,8 +39,15 @@ def escalate_findings(
                 "This flag could not be double-checked automatically. Consider having "
                 "this clause checked by a qualified professional."
             )
-        if finding.rule_verification in ("unverified", "superseded"):
+        if finding.rule_verification in ("unverified", "not_confirmed", "superseded", "retired"):
             reasons.append(UNCHECKED_RULE_REASON)
+        elif finding.rule_id is not None:
+            matched_rule = next(
+                (item.rule for item in finding.retrieved_rules if item.rule.id == finding.rule_id),
+                None,
+            )
+            if matched_rule is not None and matched_rule.is_stale():
+                reasons.append(STALE_RULE_REASON)
         if finding.severity == "high":
             reasons.append(
                 "High-severity issue. Consider having a housing attorney or local legal aid "

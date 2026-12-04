@@ -89,8 +89,17 @@ def known_citations_from_rules(rules: Sequence[Rule]) -> set[str]:
 
 
 def known_citations(state: str | None, pack: Pack) -> set[str]:
-    """Every statute citation on file for a jurisdiction, normalised."""
-    return known_citations_from_rules(pack.active_rules_for(state))
+    """Every statute citation on file for a jurisdiction, normalised.
+
+    Under ``CONFIRMED_ONLY=true``, only confirmed active rules contribute citations so
+    citations belonging solely to unconfirmed or retired rules cannot pass output guards.
+    """
+    from engine.retrieval.factory import is_confirmed_only
+
+    rules = pack.active_rules_for(state)
+    if is_confirmed_only():
+        rules = [r for r in rules if r.is_confirmed]
+    return known_citations_from_rules(rules)
 
 
 def _matches_known(normalised: str, known: set[str]) -> bool:

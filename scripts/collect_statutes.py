@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -33,12 +35,14 @@ from scripts.statute_sources import (  # noqa: E402
 
 
 def _render_statute_markdown(statute: FetchedStatute) -> str:
-    """Render a fetched statute as markdown with YAML front matter and verbatim body."""
+    """Render a fetched statute as markdown with YAML front matter, SHA-256 hash, and text."""
+    digest = hashlib.sha256(statute.text.encode("utf-8")).hexdigest()
     front_matter = yaml.safe_dump(
         {
             "citation": statute.citation,
             "source_url": statute.source_url,
             "date_fetched": statute.date_fetched.isoformat(),
+            "sha256": digest,
         },
         allow_unicode=True,
         sort_keys=False,
@@ -54,6 +58,66 @@ def _write_missing_csv(csv_path: Path, missing: list[MissingCitation]) -> None:
         writer.writerow(["rule_id", "citation", "reason"])
         for item in missing:
             writer.writerow([item.rule_id, item.citation, item.reason])
+
+
+def update_coverage_report(
+    pack_path: Path,
+    *,
+    jurisdiction: str,
+    citations_total: int,
+    found_count: int,
+    not_found_count: int,
+    source_label: str,
+) -> Path:
+    """Record per-jurisdiction statute coverage in coverage.json and statutes/COVERAGE.md."""
+    statutes_root = pack_path / "statutes"
+    statutes_root.mkdir(parents=True, exist_ok=True)
+    state_path = statutes_root / "coverage.json"
+    entries: dict[str, dict[str, Any]] = {}
+    if state_path.is_file():
+        try:
+            loaded = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                entries = loaded
+        except Exception:
+            entries = {}
+
+    entries[jurisdiction] = {
+        "jurisdiction": jurisdiction,
+        "citations": citations_total,
+        "found": found_count,
+        "not_found": not_found_count,
+        "source": source_label,
+    }
+    state_path.write_text(json.dumps(entries, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    lines = [
+        "# Statute Text Coverage",
+        "",
+        "| Jurisdiction | Citations | Found | Not found | Source |",
+        "|---|---:|---:|---:|---|",
+    ]
+    total_cit = 0
+    total_found = 0
+    total_missing = 0
+    for code in sorted(entries):
+        row = entries[code]
+        cit = int(row.get("citations", 0))
+        fnd = int(row.get("found", 0))
+        nf = int(row.get("not_found", 0))
+        src = str(row.get("source", ""))
+        total_cit += cit
+        total_found += fnd
+        total_missing += nf
+        lines.append(f"| {code} | {cit} | {fnd} | {nf} | {src} |")
+
+    lines.append(
+        f"| **Total ({len(entries)})** | **{total_cit}** | **{total_found}** | "
+        f"**{total_missing}** | |"
+    )
+    coverage_md = statutes_root / "COVERAGE.md"
+    coverage_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return coverage_md
 
 
 def collect_statutes(
@@ -72,6 +136,7 @@ def collect_statutes(
     """
     code = jurisdiction.strip().upper()
     active_source = source if source is not None else get_source(code)
+    active_source.set_cache_dir(pack_path / ".statute_cache")
 
     rules_file = pack_path / "rules" / f"{code}.yaml"
     if not rules_file.is_file():
@@ -152,8 +217,22 @@ def collect_statutes(
     )
     _write_missing_csv(review_csv, missing)
 
+    cited_rules = [r for r in rules_data if r.get("citation")]
+    found_rules = sum(1 for r in cited_rules if r.get("statute_refs"))
+    not_found_rules = len(cited_rules) - found_rules
+    source_label = getattr(active_source, "source_name", "") or type(active_source).__name__
+    update_coverage_report(
+        pack_path,
+        jurisdiction=code,
+        citations_total=len(cited_rules),
+        found_count=found_rules,
+        not_found_count=not_found_rules,
+        source_label=source_label,
+    )
+
     print(
         f"Collected {len(fetched_by_ref)} statutes for {code} into {statutes_dir}; "
+        f"{found_rules}/{len(cited_rules)} cited rules matched; "
         f"{len(missing)} missing/unmapped entries recorded in {review_csv}"
     )
     return len(fetched_by_ref), len(missing)

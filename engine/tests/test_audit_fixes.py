@@ -26,7 +26,6 @@ from engine.pipeline import (
     score_findings,
     self_check_findings,
 )
-from engine.pipeline.citations import known_citations
 from engine.pipeline.errors import IngestError
 from engine.pipeline.ingest import (
     MAX_DOCUMENT_CHARS,
@@ -246,14 +245,21 @@ class TestFinding14CitationComesFromTheChosenRule:
 
         assert findings[0].citation == rule.citation
 
-    def test_citation_without_a_rule_is_dropped(self) -> None:
+    def test_citation_without_a_rule_is_dropped(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("CONFIRMED_ONLY", "false")
         findings = self._run(None, "Cal. Civ. Code § 1950.5")
 
         assert findings[0].rule_id is None
         assert findings[0].citation is None
 
 
-CA_KNOWN = known_citations("CA", SAMPLE_PACK)
+def _all_ca_known() -> set[str]:
+    from engine.pipeline.citations import known_citations_from_rules
+
+    return known_citations_from_rules(SAMPLE_PACK.active_rules_for("CA"))
+
+
+CA_KNOWN = _all_ca_known()
 
 
 class TestFinding4FreeTextIsCheckedInCode:
