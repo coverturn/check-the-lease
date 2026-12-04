@@ -53,8 +53,8 @@ describe("FlagCard", () => {
     expect(screen.getByTestId("finding-what-to-do")).toHaveTextContent("Ask for the deposit to be one month of rent.");
     expect(screen.getAllByRole("link", { name: /find free legal help/i })).toHaveLength(1);
 
-    // Citation disclosure toggles rule text and never duplicates §
-    const chip = screen.getByRole("button", { name: /Cal\. Civ\. Code § 1950\.5/i });
+    // Citation disclosure merges into one link ("Read the law: Cal. Civ. Code § 1950.5") and never duplicates §
+    const chip = screen.getByRole("button", { name: /^Read the law: Cal\. Civ\. Code § 1950\.5$/i });
     expect((chip.textContent?.match(/§/g) ?? []).length).toBe(1);
     expect(chip).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(chip);

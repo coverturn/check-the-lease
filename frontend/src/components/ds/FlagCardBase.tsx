@@ -54,10 +54,20 @@ function renderHighlightedQuote(quote: string, highlight?: string) {
   const before = quote.slice(0, idx);
   const match = quote.slice(idx, idx + highlight.length);
   const after = quote.slice(idx + highlight.length);
+  const endsBeforePunctuation = /^[.,;:!?)”’"']/.test(after);
+  const startsAfterPunctuation = /[([“‘"']$/.test(before);
   return (
     <>
       {before}
-      <mark className="ctl-highlight-sweep px-1 py-0.5 text-[var(--ink)]">{match}</mark>
+      <mark
+        className={cn(
+          "ctl-highlight-sweep py-0.5 text-[var(--ink)]",
+          startsAfterPunctuation ? "pl-0" : "pl-0.5",
+          endsBeforePunctuation ? "pr-0" : "pr-0.5",
+        )}
+      >
+        {match}
+      </mark>
       {after}
     </>
   );

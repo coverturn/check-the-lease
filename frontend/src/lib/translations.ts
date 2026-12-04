@@ -367,6 +367,8 @@ export const T = {
   },
   citation_view_rule: { en: "See the law", es: "Ver la ley" },
   citation_hide_rule: { en: "Hide the law", es: "Ocultar la ley" },
+  citation_read_law_prefix: { en: "Read the law:", es: "Lee la ley:" },
+  citation_hide_law_prefix: { en: "Hide the law:", es: "Ocultar la ley:" },
   rule_full_heading: { en: "Full rule", es: "Regla completa" },
   rule_quotes_heading: { en: "The law's own words", es: "Palabras exactas de la ley" },
   rule_official_link: { en: "Read the official page", es: "Leer la página oficial" },

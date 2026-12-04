@@ -39,6 +39,7 @@ export function CitationChip({
     ruleText || (quotes && quotes.length > 0) || sourceUrl,
   );
   const needsSectionPrefix = !citation.includes("§");
+  const formattedCitation = needsSectionPrefix ? `§ ${citation}` : citation;
   const fallbackStateHref = stateCode ? `/states/${stateCode.toLowerCase()}` : null;
 
   if (!hasDetails) {
@@ -47,26 +48,24 @@ export function CitationChip({
         <a
           href={fallbackStateHref}
           className={cn(
-            "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold underline underline-offset-4",
+            "inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold underline underline-offset-4",
             onDark ? "text-[var(--on-dark)]" : "text-[var(--action)]",
             className,
           )}
         >
-          {needsSectionPrefix && <span aria-hidden="true">§</span>}
-          <span>{citation}</span>
+          {t("citation_read_law_prefix")} {formattedCitation}
         </a>
       );
     }
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 font-mono text-[length:var(--text-small)] font-medium",
+          "inline-flex items-center font-mono text-[length:var(--text-small)] font-medium",
           onDark ? "text-[var(--on-dark-2)]" : "text-[var(--ink-2)]",
           className,
         )}
       >
-        {needsSectionPrefix && <span aria-hidden="true">§</span>}
-        <span>{citation}</span>
+        {formattedCitation}
       </span>
     );
   }
@@ -79,15 +78,11 @@ export function CitationChip({
         aria-expanded={open}
         aria-controls={detailsId}
         className={cn(
-          "min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold underline underline-offset-4 cursor-pointer",
+          "min-h-[44px] inline-flex items-center text-left bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold underline underline-offset-4 cursor-pointer",
           onDark ? "text-[var(--on-dark)] hover:text-[var(--sun)]" : "text-[var(--action)] hover:text-[var(--ink)]",
         )}
       >
-        {needsSectionPrefix && <span aria-hidden="true">§</span>}
-        <span>{citation}</span>
-        <span className="font-normal text-[var(--ink-2)]">
-          ({open ? t("citation_hide_rule") : t("citation_view_rule")})
-        </span>
+        {open ? t("citation_hide_law_prefix") : t("citation_read_law_prefix")} {formattedCitation}
       </button>
 
       {open && (

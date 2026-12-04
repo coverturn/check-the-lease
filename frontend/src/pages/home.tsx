@@ -175,33 +175,35 @@ export default function Home() {
 
               <p lang="en" className="m-0 font-serif text-[length:var(--text-body)] italic text-[var(--ink)]">
                 “Tenant pays{" "}
-                <mark className="ctl-hero-demo-highlight px-1 py-0.5 text-[var(--ink)]">
+                <mark className="ctl-hero-demo-highlight px-0.5 py-0.5 text-[var(--ink)]">
                   $9,600 (three months&apos; rent)
                 </mark>{" "}
                 as a deposit.”
               </p>
 
-              <div className="ctl-hero-demo-finding -mx-2 mt-4 border-t border-[var(--border-quiet)] px-2 pt-4 pb-1">
-                <FlagCardBase
-                  cardStyle="hero"
-                  severity="high"
-                  headingLevel="h2"
-                  title={heroHeadline}
-                  quote="Tenant pays $9,600 (three months' rent) as a deposit."
-                  quoteLang={isEs ? "en" : undefined}
-                  matchedPhrase="$9,600 (three months' rent)"
-                  location={isEs ? "Sección 3" : "Section 3"}
-                  shortRuleText={heroLawLine}
-                  citationSlot={
-                    <a
-                      href="/states/ca"
-                      className="inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
-                    >
-                      Cal. Civ. Code § 1950.5
-                    </a>
-                  }
-                  stateCode="CA"
-                />
+              <div className="mt-4 border-t border-[var(--border-quiet)] pt-3">
+                <div className="ctl-hero-demo-finding -mx-2 px-2 py-2">
+                  <FlagCardBase
+                    cardStyle="hero"
+                    severity="high"
+                    headingLevel="h2"
+                    title={heroHeadline}
+                    quote="Tenant pays $9,600 (three months' rent) as a deposit."
+                    quoteLang={isEs ? "en" : undefined}
+                    matchedPhrase="$9,600 (three months' rent)"
+                    location={isEs ? "Sección 3" : "Section 3"}
+                    shortRuleText={heroLawLine}
+                    citationSlot={
+                      <a
+                        href="/states/ca"
+                        className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                      >
+                        {t("citation_read_law_prefix")} Cal. Civ. Code § 1950.5
+                      </a>
+                    }
+                    stateCode="CA"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -233,9 +235,9 @@ export default function Home() {
                 citationSlot={
                   <a
                     href="/states/ca"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                    className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
                   >
-                    Cal. Civ. Code § 789.3
+                    {t("citation_read_law_prefix")} Cal. Civ. Code § 789.3
                   </a>
                 }
                 whatYouCanDo={lockAction}
