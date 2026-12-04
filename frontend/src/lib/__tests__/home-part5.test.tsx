@@ -114,12 +114,13 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       expect(heroExample.textContent).toContain(lang === "en" ? "Your lease says" : "Tu contrato dice");
       expect(heroExample.textContent).toContain(lang === "en" ? "The law says" : "La ley dice");
 
-      // (2) What you get: distinct lock-change sample finding on white hard-shadow card with Sample tag
+      // (2) What you get: distinct lock-change sample finding using the same calm no-box editorial layout
       expect(screen.getByRole("heading", { level: 2, name: expected.whatYouGet })).toBeInTheDocument();
       const sampleFinding = screen.getByTestId("home-sample-finding");
       const sampleArticle = sampleFinding.querySelector("article") as HTMLElement;
-      expect(sampleArticle.className).toContain("bg-white");
-      expect(sampleArticle.className).toContain("shadow-[var(--shadow-card)]");
+      expect(sampleArticle.className).toContain("bg-transparent");
+      expect(sampleArticle.className).not.toContain("bg-white");
+      expect(sampleArticle.className).not.toContain("shadow-");
       expect(sampleFinding.textContent).toContain(lang === "en" ? "Sample" : "Ejemplo");
       expect(sampleFinding.textContent).toContain("Cal. Civ. Code § 789.3");
       expect(sampleFinding.textContent).not.toContain("$9,600");

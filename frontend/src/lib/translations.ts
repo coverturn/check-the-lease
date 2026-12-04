@@ -335,7 +335,7 @@ export const T = {
   },
   flag_quote_heading: { en: "Your lease says", es: "Tu contrato dice" },
   flag_law_heading: { en: "The law says", es: "La ley dice" },
-  flag_cost_heading: { en: "What it could cost", es: "Lo que podría costarte" },
+  flag_cost_heading: { en: "Could cost:", es: "Podría costar:" },
   flag_what_to_do_heading: { en: "What to do", es: "Qué hacer" },
   flag_default_renter_action: {
     en: "Ask for this line to be changed or removed.",

@@ -209,21 +209,23 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (2) WHAT YOU GET (CREAM): White hard-shadow finding card with small Sample tag */}
+        {/* (2) WHAT YOU GET (CREAM): Calm no-box editorial sample finding matching the report page */}
         <section
           aria-labelledby="what-you-get-heading"
           data-surface="light"
           data-band="paper"
           className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
         >
-          <div className="ctl-container max-w-3xl">
+          <div className="mx-auto w-full max-w-[760px] px-4 sm:px-6">
             <h2 id="what-you-get-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_what_you_get_heading")}
             </h2>
 
-            <div data-testid="home-sample-finding">
+            <div
+              data-testid="home-sample-finding"
+              className="border-y border-[var(--ink)] py-7"
+            >
               <FlagCardBase
-                elevated
                 severity="high"
                 exampleLabel={t("home_sample_tag")}
                 title={lockHeadline}

@@ -37,25 +37,29 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     window.history.pushState({}, "", "/results/demo");
     const view = renderWithLang("en", <ResultsPage id="demo" />);
 
-    // (a) Verdict: full-width burgundy band when high risk exists, white display verdict + counts line, zero side menu / tablists
+    // (a) Verdict: always brand forest green band, cream text, no maroon anywhere on this page
     const verdictBand = screen.getByTestId("results-verdict-band");
-    expect(verdictBand.getAttribute("data-verdict-tone")).toBe("burgundy");
-    expect(verdictBand.className).toContain("bg-[var(--burgundy)]");
+    expect(verdictBand.getAttribute("data-verdict-tone")).toBe("forest");
+    expect(verdictBand.className).toContain("bg-[var(--forest)]");
+    expect(screen.getByTestId("report-print-meta")).toHaveTextContent("California · Sample report");
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.textContent?.trim()).toMatch(/^We found 3 things to check, including 2 high risk\.$/);
     expect(h1.className).toContain("ctl-display");
     expect(h1.className).toContain("text-[var(--on-dark)]");
-    expect(screen.getByTestId("results-counts-line")).toHaveTextContent(
-      "2 high risk · 1 medium",
+    expect(screen.getByTestId("results-counts-line").textContent?.replace(/\s+/g, " ").trim()).toContain(
+      "2 high risk",
     );
+    expect(screen.getByTestId("results-counts-line").textContent).toContain("1 medium");
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
 
     const disclaimerHits = screen.getAllByText(/information, not legal advice\./i);
     expect(disclaimerHits).toHaveLength(2); // Once at verdict, once in footer
 
-    // Not-confirmed warning once per page at body size with Find free legal help link inside
+    // Not-confirmed warning once per page as plain cream text inside the forest band (no box) with Find free legal help link
     const unconfirmedBanners = screen.getAllByTestId("report-unconfirmed-banner");
     expect(unconfirmedBanners).toHaveLength(1);
+    expect(unconfirmedBanners[0].className).not.toContain("bg-[var(--paper)]");
+    expect(unconfirmedBanners[0].className).not.toContain("border-2");
     expect(unconfirmedBanners[0]).toHaveTextContent(
       "We have not finished checking California's rules. Use this report to ask questions, not to make decisions.",
     );
@@ -65,9 +69,10 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     ).toHaveAttribute("href", "/states/ca#legalaid-heading");
     expect(screen.queryByTestId("flag-verification-line")).not.toBeInTheDocument();
 
-    // Order in DOM: verdict -> terms -> flags -> missing -> actions (Ask block hidden behind liveAsk flag)
+    // Order in DOM: verdict -> terms -> flags -> missing -> actions; no maroon anywhere in main
     const main = screen.getByRole("main");
     const mainHtml = main.innerHTML;
+    expect(mainHtml).not.toContain("--burgundy");
     const posVerdict = mainHtml.indexOf("results-heading");
     const posTerms = mainHtml.indexOf("section-terms");
     const posFlags = mainHtml.indexOf("section-flags");
@@ -80,40 +85,44 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     expect(FEATURE_FLAGS.liveAsk).toBe(false);
     expect(main.querySelector("#section-ask")).toBeNull();
 
-    // (b) Your lease at a glance: white card with hard shadow, all terms visible
+    // (b) Your lease at a glance: ruled list between two 1px ink rules, NO card, NO shadow
     expect(screen.getByRole("heading", { level: 2, name: /your lease at a glance/i })).toBeInTheDocument();
-    const glanceCard = screen.getByTestId("results-glance-card");
-    expect(glanceCard.className).toContain("bg-white");
-    expect(glanceCard.className).toContain("shadow-[var(--shadow-card)]");
+    const glanceList = screen.getByTestId("results-glance-list");
+    expect(glanceList.className).toContain("border-y");
+    expect(glanceList.className).not.toContain("bg-white");
+    expect(glanceList.className).not.toContain("shadow-");
     expect(main.textContent).toContain("$3,200/mo");
     expect(main.textContent).toContain("$9,600");
     expect(main.textContent).toContain("12 months");
     expect(main.textContent).toContain("No notice");
 
-    // (c) Findings: all 3 visible in white cards with semantic coloured edges + pale yellow/blue panels
+    // (c) Findings: plain editorial layout (no cards, no shadows, no tints, no side stripes, AA risk text + dot)
     const articles = Array.from(main.querySelectorAll("#section-flags article"));
     expect(articles).toHaveLength(3);
-    expect(articles[0].className).toContain("bg-white");
-    expect(articles[0].className).toContain("border-l-[var(--burgundy)]");
-    expect(within(articles[0] as HTMLElement).getByTestId("finding-lease-panel").className).toContain(
+    expect(articles[0].className).toContain("bg-transparent");
+    expect(articles[0].className).not.toContain("bg-white");
+    expect(articles[0].className).not.toContain("border-l-[6px]");
+    expect(within(articles[0] as HTMLElement).getByTestId("finding-status-label").className).toContain(
+      "text-[var(--risk-high)]",
+    );
+    expect(within(articles[0] as HTMLElement).getByTestId("finding-lease-panel").className).not.toContain(
       "bg-[var(--tint-sun)]",
     );
-    expect(within(articles[0] as HTMLElement).getByTestId("finding-law-panel").className).toContain(
+    expect(within(articles[0] as HTMLElement).getByTestId("finding-law-panel").className).not.toContain(
       "bg-[var(--tint-law)]",
     );
     expect(within(articles[2] as HTMLElement).getByTestId("finding-status-label").className).toContain(
-      "bg-[var(--clay)]",
-    );
-    expect(within(articles[2] as HTMLElement).getByTestId("finding-status-label").className).not.toContain(
-      "bg-[var(--sun)]",
+      "text-[var(--risk-medium)]",
     );
     expect(main.textContent).not.toMatch(/MATCH:\s*NOT SURE/i);
     expect(screen.queryByRole("button", { name: /show why/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /show more/i })).not.toBeInTheDocument();
 
-    // Finding 1 has both location and cost; finding 2 has location but NO cost (renders nothing)
+    // Finding 1 has both location and "Could cost:"; finding 2 has location but NO cost
     expect(within(articles[0] as HTMLElement).getByTestId("finding-location")).toHaveTextContent("Section 3");
-    expect(within(articles[0] as HTMLElement).getByTestId("finding-cost")).toHaveTextContent("$6,400");
+    expect(within(articles[0] as HTMLElement).getByTestId("finding-cost")).toHaveTextContent(
+      "Could cost: $6,400 over the usual one-month rent limit.",
+    );
     expect(within(articles[1] as HTMLElement).getByTestId("finding-location")).toHaveTextContent("Section 5");
     expect(within(articles[1] as HTMLElement).queryByTestId("finding-cost")).not.toBeInTheDocument();
 
@@ -125,9 +134,15 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
       expect(helpLinks.length).toBeLessThanOrEqual(1);
     }
 
-    // (e) Action block sits on a full-width navy band with message to copy, Save as PDF, Check another lease, Free. No account. File not kept., and NOTHING for flagged-off email slot
+    // (e) Next steps: ruled section on cream page, ONLY hard shadow in main is the forest Copy message button
     const actions = main.querySelector("#section-actions") as HTMLElement;
-    expect(actions.className).toContain("bg-[var(--navy)]");
+    expect(actions.className).toContain("border-t");
+    expect(actions.className).not.toContain("bg-[var(--navy)]");
+    const hardShadowEls = Array.from(main.querySelectorAll("*")).filter(
+      (el) => typeof el.className === "string" && el.className.includes("shadow-[var(--shadow-"),
+    );
+    expect(hardShadowEls).toHaveLength(1);
+    expect(hardShadowEls[0].textContent).toMatch(/copy message/i);
     const renterDraft = (document.getElementById("landlord-message-draft") as HTMLTextAreaElement).value;
     expect(renterDraft.startsWith("Hi. I have a few questions about the lease:")).toBe(true);
     expect(renterDraft).not.toContain("(rules not confirmed yet)");

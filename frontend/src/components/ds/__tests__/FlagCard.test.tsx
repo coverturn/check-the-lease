@@ -79,7 +79,7 @@ describe("FlagCard", () => {
     expect(screen.getByText("12 hours").tagName).toBe("MARK");
     expect(screen.queryByTestId("finding-location")).not.toBeInTheDocument();
     expect(screen.queryByTestId("finding-cost")).not.toBeInTheDocument();
-    expect(screen.queryByText(/what it could cost/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/could cost:/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /find free legal help/i })).not.toBeInTheDocument();
   });
 

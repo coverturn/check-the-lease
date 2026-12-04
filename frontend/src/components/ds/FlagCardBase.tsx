@@ -23,7 +23,9 @@ export interface FlagCardBaseProps {
   citationSlot?: React.ReactNode;
   showLegalHelpLink?: boolean;
   exampleLabel?: string;
+  /** @deprecated Kept optional for backwards-compatible callers; findings are always plain editorial layout. */
   cardStyle?: "card" | "hero";
+  /** @deprecated Kept optional for backwards-compatible callers; findings carry no card shadow. */
   elevated?: boolean;
   headingLevel?: "h2" | "h3";
   className?: string;
@@ -35,16 +37,16 @@ const SEVERITY_LABEL_KEY: Record<Severity, "sev_high" | "sev_medium" | "sev_low"
   low: "sev_low",
 };
 
-const SEVERITY_EDGE_CLASS: Record<Severity, string> = {
-  high: "border-l-[var(--burgundy)]",
-  medium: "border-l-[var(--clay)]",
-  low: "border-l-[var(--slate)]",
+const SEVERITY_TEXT_CLASS: Record<Severity, string> = {
+  high: "text-[var(--risk-high)]",
+  medium: "text-[var(--risk-medium)]",
+  low: "text-[var(--risk-low)]",
 };
 
-const SEVERITY_TAG_CLASS: Record<Severity, string> = {
-  high: "border-[var(--burgundy)] bg-[var(--burgundy)] text-[var(--paper)]",
-  medium: "border-[var(--clay)] bg-[var(--clay)] text-[var(--ink)]",
-  low: "border-[var(--slate)] bg-[var(--slate)] text-[var(--paper)]",
+const SEVERITY_DOT_CLASS: Record<Severity, string> = {
+  high: "bg-[var(--risk-high)]",
+  medium: "bg-[var(--risk-medium)]",
+  low: "bg-[var(--risk-low)]",
 };
 
 function renderHighlightedQuote(quote: string, highlight?: string) {
@@ -92,8 +94,6 @@ export function FlagCardBase({
   citationSlot,
   showLegalHelpLink = false,
   exampleLabel,
-  cardStyle = "card",
-  elevated = false,
   headingLevel = "h3",
   className,
 }: FlagCardBaseProps) {
@@ -103,50 +103,46 @@ export function FlagCardBase({
   return (
     <article
       data-severity={severity}
-      className={cn(
-        "ctl-print-break-avoid",
-        cardStyle === "card"
-          ? cn(
-              "rounded-[var(--radius-md)] border-2 border-[var(--ink)] border-l-[6px] bg-white p-5 text-[var(--ink)] sm:p-6",
-              SEVERITY_EDGE_CLASS[severity],
-              elevated && "shadow-[var(--shadow-card)]",
-            )
-          : "bg-transparent p-0 text-[var(--ink)]",
-        className,
-      )}
+      className={cn("ctl-print-break-avoid bg-transparent text-[var(--ink)]", className)}
     >
-      {/* Top status row: one filled severity tag per finding + optional small Sample tag */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* 1. Small line with coloured dot + risk word (and optional plain Sample label) */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-sans text-[length:var(--text-small)] leading-snug">
         <span
           data-testid="finding-status-label"
-          className={cn(
-            "inline-flex items-center rounded-[var(--radius-sm)] border px-2.5 py-0.5 font-sans text-[length:var(--text-small)] font-semibold leading-snug",
-            SEVERITY_TAG_CLASS[severity],
-          )}
+          className={cn("inline-flex items-center gap-2 font-semibold", SEVERITY_TEXT_CLASS[severity])}
         >
+          <span
+            aria-hidden="true"
+            className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full", SEVERITY_DOT_CLASS[severity])}
+          />
           {t(SEVERITY_LABEL_KEY[severity])}
         </span>
         {exampleLabel && (
           <span
             data-testid="finding-sample-tag"
-            className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)]"
+            className="font-sans text-[length:var(--text-small)] text-[var(--ink-2)]"
           >
-            {exampleLabel}
+            · {exampleLabel}
           </span>
         )}
       </div>
 
-      {/* Part 1: Plain headline + small match label once under the headline */}
-      {headingLevel === "h2" ? (
-        <h2 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h2>
-      ) : (
-        <h3 className="ctl-h3 m-0 text-[var(--ink)]">{title}</h3>
-      )}
-
+      {/* 2. Match line in grey */}
       {matchWords && (
-        <p data-testid="finding-match-note" className="ctl-small m-0 mt-1.5 text-[var(--ink-2)]">
+        <p data-testid="finding-match-note" className="ctl-small m-0 mt-1 text-[var(--ink-2)]">
           {matchWords}
         </p>
+      )}
+
+      {/* 3. Headline in display serif (22px phone, 24px desktop) */}
+      {headingLevel === "h2" ? (
+        <h2 className="m-0 mt-2.5 font-display text-[22px] font-medium leading-[1.25] tracking-[-0.02em] text-[var(--ink)] sm:text-[24px]">
+          {title}
+        </h2>
+      ) : (
+        <h3 className="m-0 mt-2.5 font-display text-[22px] font-medium leading-[1.25] tracking-[-0.02em] text-[var(--ink)] sm:text-[24px]">
+          {title}
+        </h3>
       )}
 
       {verificationLine && (
@@ -167,26 +163,23 @@ export function FlagCardBase({
         </p>
       )}
 
-      {/* Part 2: "Your lease says" (pale yellow) next to "The law says" (pale blue) */}
+      {/* 4. "Your lease says" and "The law says" side by side on desktop, stacked on phone, all plain on page background */}
       <div
         className={cn(
-          "mt-4 grid grid-cols-1 gap-3.5",
-          quote && "md:grid-cols-2 md:gap-4",
+          "mt-6 grid grid-cols-1 gap-6",
+          quote && "md:grid-cols-2 md:gap-10",
         )}
       >
         {quote && (
-          <div
-            data-testid="finding-lease-panel"
-            className="min-w-0 rounded-[var(--radius-sm)] border border-[var(--ink)]/15 bg-[var(--tint-sun)] p-4"
-          >
-            <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
-              <span className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+          <div data-testid="finding-lease-panel" className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="font-sans text-[13px] font-bold leading-snug text-[var(--ink)]">
                 {t("flag_quote_heading")}
               </span>
               {location && (
                 <span
                   data-testid="finding-location"
-                  className="font-sans text-[length:var(--text-small)] text-[var(--ink-2)]"
+                  className="font-sans text-[13px] font-normal text-[var(--ink-2)]"
                 >
                   · {location}
                 </span>
@@ -194,18 +187,15 @@ export function FlagCardBase({
             </div>
             <blockquote
               lang={quoteLang}
-              className="m-0 border-l-2 border-[var(--ink)] pl-3 font-serif text-[length:var(--text-body)] italic leading-relaxed text-[var(--ink)]"
+              className="m-0 border-l-2 border-[var(--ink)] pl-3.5 font-serif text-[length:var(--text-body)] italic leading-relaxed text-[var(--ink)]"
             >
               “{renderHighlightedQuote(quote, matchedPhrase)}”
             </blockquote>
           </div>
         )}
 
-        <div
-          data-testid="finding-law-panel"
-          className="min-w-0 rounded-[var(--radius-sm)] border border-[var(--border-law)] bg-[var(--tint-law)] p-4"
-        >
-          <div className="mb-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+        <div data-testid="finding-law-panel" className="min-w-0">
+          <div className="mb-2 font-sans text-[13px] font-bold leading-snug text-[var(--ink)]">
             {t("flag_law_heading")}
           </div>
           {shortRuleText && (
@@ -213,30 +203,22 @@ export function FlagCardBase({
               {shortRuleText}
             </p>
           )}
-          {citationSlot && <div className="mt-2">{citationSlot}</div>}
+          {citationSlot && <div className="mt-1.5">{citationSlot}</div>}
         </div>
       </div>
 
-      {/* Part 3: "What it could cost" (rendered ONLY when present) */}
+      {/* 5. "Could cost:" as one bold-label line, ONLY when present */}
       {cost && (
-        <div
-          data-testid="finding-cost"
-          className="mt-4 rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] px-4 py-3"
-        >
-          <div className="mb-1 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
-            {t("flag_cost_heading")}
-          </div>
-          <p className="ctl-body m-0 text-[var(--ink)]">{cost}</p>
-        </div>
+        <p data-testid="finding-cost" className="ctl-body m-0 mt-5 text-[var(--ink)]">
+          <strong className="font-semibold text-[var(--ink)]">{t("flag_cost_heading")}</strong>{" "}
+          {cost}
+        </p>
       )}
 
-      {/* Part 4: "What to do" set apart clearly as the action (+ at most one "Find free legal help" link) */}
+      {/* 6. "What to do" label, question, and "Find free legal help" link: all plain text on page background */}
       {(whatYouCanDo || (showLegalHelpLink && stateCode)) && (
-        <div
-          data-testid="finding-what-to-do"
-          className="mt-4 rounded-[var(--radius-sm)] border border-[var(--forest)]/25 border-l-4 border-l-[var(--forest)] bg-[var(--tint-sage)] px-4 py-3.5"
-        >
-          <div className="mb-1 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+        <div data-testid="finding-what-to-do" className="mt-5">
+          <div className="mb-1 font-sans text-[13px] font-bold leading-snug text-[var(--ink)]">
             {t("flag_what_to_do_heading")}
           </div>
           {whatYouCanDo && <p className="ctl-body m-0 text-[var(--ink)]">{whatYouCanDo}</p>}
