@@ -249,6 +249,7 @@ describe("two-level rule UI on state page and report card (fake sample data)", (
           title="Sample finding title."
           quote="Deposit is kept for 90 days."
           matchedPhrase="90 days"
+          rule={rule}
           ruleId={rule.id}
           citation={rule.citation}
           stateCode="TX"

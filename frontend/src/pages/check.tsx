@@ -20,7 +20,7 @@ import {
 } from "@/lib/api";
 import { bucketFileSize, classifyFileType, track } from "@/lib/analytics";
 
-type CheckStep = 1 | 2 | 3 | "progress";
+type CheckStep = 1 | 2 | 3 | 4 | "progress";
 
 function readInitialStateInfo(): { code: string; unsupported: boolean } {
   try {
@@ -52,6 +52,7 @@ function readInitialStepOverride(): CheckStep | null {
     if (step === "1") return 1;
     if (step === "2") return 2;
     if (step === "3") return 3;
+    if (step === "4") return 4;
     if (step === "progress") return "progress";
   } catch {
     /* ignore */
@@ -94,10 +95,6 @@ export default function CheckPage() {
 
   const [perspective, setPerspective] = useState<Perspective>("renter");
   const [stage, setStage] = useState<SigningStage>("before");
-  const [isParent, setIsParent] = useState(false);
-  const [receivesHousingAid, setReceivesHousingAid] = useState(false);
-  const [isStudent, setIsStudent] = useState(false);
-  const [reviewingForSomeoneElse, setReviewingForSomeoneElse] = useState(false);
 
   const [progressPhase, setProgressPhase] = useState(0);
   const [isSlow, setIsSlow] = useState(slowOverride);
@@ -151,7 +148,7 @@ export default function CheckPage() {
     setIsSlow(false);
     setScanError(null);
     setIsBusy(false);
-    setStep(file ? 3 : stateCode ? 2 : 1);
+    setStep(stateCode ? 4 : 1);
   };
 
   // When previewing ?step=progress without an active upload, tick through the 4 plain-word steps cleanly
@@ -197,19 +194,29 @@ export default function CheckPage() {
     setStep(2);
   };
 
-  const goNextFromStep2 = () => {
+  const handlePickStage = (nextStage: SigningStage) => {
+    setStage(nextStage);
+    setStep(3);
+  };
+
+  const handlePickRole = (nextPerspective: Perspective) => {
+    setPerspective(nextPerspective);
+    setStep(4);
+  };
+
+  const submitUploadStep = () => {
     if (!file) {
       setFileError(t("check_s2_err_missing"));
       track("upload_failed", { reason_code: "missing_file", language: lang });
       return;
     }
     setFileError(null);
-    setStep(3);
+    void startScan(false);
   };
 
   const startScan = async (useDefaults: boolean) => {
     if (!file || !stateCode) {
-      setStep(!stateCode ? 1 : 2);
+      setStep(!stateCode ? 1 : 4);
       return;
     }
 
@@ -217,10 +224,10 @@ export default function CheckPage() {
       state: stateCode,
       stage: useDefaults ? "before" : stage,
       perspective: useDefaults ? "renter" : perspective,
-      isParent: useDefaults ? false : isParent,
-      receivesHousingAid: useDefaults ? false : receivesHousingAid,
-      isStudent: useDefaults ? false : isStudent,
-      reviewingForSomeoneElse: useDefaults ? false : reviewingForSomeoneElse,
+      isParent: false,
+      receivesHousingAid: false,
+      isStudent: false,
+      reviewingForSomeoneElse: false,
       language: lang,
     };
 
@@ -269,11 +276,11 @@ export default function CheckPage() {
         escalated: result.escalated,
         duration_ms: Math.round(performance.now() - startedAt),
       });
-      navigate(`/results/${result.id}`);
+      navigate(`/results/${result.id}?stage=${intake.stage}&role=${intake.perspective}`);
     } catch (err) {
       if (controller.signal.aborted || (err instanceof ApiError && err.code === "aborted")) {
         track("upload_failed", { reason_code: "cancelled", state: stateCode, language: lang });
-        setStep(3);
+        setStep(4);
         return;
       }
       if (err instanceof ApiError && err.code === "busy") {
@@ -288,7 +295,7 @@ export default function CheckPage() {
         });
         setScanError(isNetwork ? t("err_network") : t("err_server"));
       }
-      setStep(3);
+      setStep(4);
     } finally {
       if (scanAbortRef.current === controller) {
         scanAbortRef.current = null;
@@ -306,15 +313,18 @@ export default function CheckPage() {
   const selectedStateObj = stateCode ? getStateByCode(stateCode) : null;
   const stateName = getStateDisplayName(stateCode || "CA", lang);
   const stateTheme = stateCode ? getStateColorTheme(stateCode) : null;
-  const numericStep = typeof step === "number" ? step : 3;
-  const progressWidth = step === 1 ? "33.3%" : step === 2 ? "66.6%" : "100%";
+  const numericStep = typeof step === "number" ? step : 4;
+  const progressWidth =
+    step === 1 ? "25%" : step === 2 ? "50%" : step === 3 ? "75%" : "100%";
   const stepName =
     numericStep === 1
       ? t("check_step_name_1")
       : numericStep === 2
-        ? t("check_step_name_2")
-        : t("check_step_name_3");
-  const progressText = `${t("check_step_word")} ${numericStep} ${t("check_step_of")}: ${stepName}`;
+        ? t("check_q_signed_heading")
+        : numericStep === 3
+          ? t("check_q_role_heading")
+          : t("check_step_name_2");
+  const progressText = `${t("check_step_word")} ${numericStep} ${t("check_step_of_4")}: ${stepName}`;
 
   const progressLabels = [
     t("check_progress_1"),
@@ -360,7 +370,7 @@ export default function CheckPage() {
             aria-label={progressText}
             aria-valuenow={numericStep}
             aria-valuemin={1}
-            aria-valuemax={3}
+            aria-valuemax={4}
             aria-valuetext={progressText}
             className="h-2 w-full bg-[var(--on-dark-surface)]"
           >
@@ -514,8 +524,86 @@ export default function CheckPage() {
           </section>
         )}
 
-        {/* ═══════════════ STEP 2: UPLOAD YOUR LEASE (<= 30 words, bold Sun Yellow block) ═══════════════ */}
+        {/* ═══════════════ STEP 2: HAVE YOU SIGNED IT? (ONE-TAP, <= 30 words) ═══════════════ */}
         {step === 2 && (
+          <section
+            aria-labelledby="check-step-heading"
+            className="flex flex-1 items-center bg-[var(--paper)] py-10 sm:py-14"
+          >
+            <div className="ctl-container max-w-xl">
+              <h1 id="check-step-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
+                {t("check_q_signed_heading")}
+              </h1>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {(
+                  [
+                    ["before", t("check_q_signed_no")],
+                    ["already", t("check_q_signed_yes")],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    data-testid={`check-stage-${val}`}
+                    onClick={() => handlePickStage(val)}
+                    className="ctl-pressable min-h-[72px] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-6 py-5 text-left font-display text-[length:var(--text-h3)] font-medium text-[var(--ink)] hover:bg-[var(--sun)] cursor-pointer"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-8">
+                <Button variant="link" onClick={() => setStep(1)}>
+                  {t("check_back")}
+                </Button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════════ STEP 3: WHO ARE YOU? (ONE-TAP, <= 30 words) ═══════════════ */}
+        {step === 3 && (
+          <section
+            aria-labelledby="check-step-heading"
+            className="flex flex-1 items-center bg-[var(--paper)] py-10 sm:py-14"
+          >
+            <div className="ctl-container max-w-xl">
+              <h1 id="check-step-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
+                {t("check_q_role_heading")}
+              </h1>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {(
+                  [
+                    ["renter", t("check_q_role_renter")],
+                    ["landlord", t("check_q_role_landlord")],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    data-testid={`check-role-${val}`}
+                    onClick={() => handlePickRole(val)}
+                    className="ctl-pressable min-h-[72px] rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-6 py-5 text-left font-display text-[length:var(--text-h3)] font-medium text-[var(--ink)] hover:bg-[var(--sun)] cursor-pointer"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-8">
+                <Button variant="link" onClick={() => setStep(2)}>
+                  {t("check_back")}
+                </Button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════════ STEP 4: UPLOAD YOUR LEASE (<= 30 words, bold Sun Yellow block) ═══════════════ */}
+        {step === 4 && (
           <section
             data-surface="light"
             aria-labelledby="check-step-heading"
@@ -525,6 +613,22 @@ export default function CheckPage() {
               <h1 id="check-step-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
                 {t("check_s2_heading")}
               </h1>
+
+              {isBusy && (
+                <div className="mb-4">
+                  <BusyState onRetry={() => setIsBusy(false)} />
+                </div>
+              )}
+
+              {scanError && (
+                <div className="mb-4">
+                  <ErrorState
+                    message={scanError}
+                    onRetry={() => void startScan(false)}
+                    onDismiss={() => setScanError(null)}
+                  />
+                </div>
+              )}
 
               {selectedStateObj && !selectedStateObj.lawCheck && (
                 <p
@@ -544,7 +648,7 @@ export default function CheckPage() {
                 hideLabel
               />
 
-              <p className="ctl-small m-0 mt-3 text-[var(--ink)]">{t("check_s2_keep")}</p>
+              <p className="ctl-small m-0 mt-3 text-[var(--ink)]">{t("home_quiet")}</p>
               <p className="ctl-small m-0 mt-1 text-[var(--ink)]">
                 {t("check_s2_paper_tip")}
               </p>
@@ -562,140 +666,16 @@ export default function CheckPage() {
               )}
 
               <div className="mt-6 flex items-center justify-between gap-3">
-                <Button variant="secondary" size="lg" onClick={() => setStep(1)}>
+                <Button variant="secondary" size="lg" onClick={() => setStep(3)}>
                   {t("check_back")}
                 </Button>
                 <Button
                   variant="primary"
                   size="lg"
-                  onClick={goNextFromStep2}
+                  onClick={submitUploadStep}
                 >
-                  {t("check_next")}
+                  {t("check_submit")}
                 </Button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ═══════════════ STEP 3: OPTIONAL DETAILS (<= 30 words) ═══════════════ */}
-        {step === 3 && (
-          <section
-            aria-labelledby="check-step-heading"
-            className="flex flex-1 items-center bg-[var(--paper)] py-8 sm:py-12"
-          >
-            <div className="ctl-container max-w-xl">
-              <h1 id="check-step-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
-                {t("check_s3_heading")}
-              </h1>
-
-              {isBusy && (
-                <div className="mb-4">
-                  <BusyState onRetry={() => setIsBusy(false)} />
-                </div>
-              )}
-
-              {scanError && (
-                <div className="mb-4">
-                  <ErrorState
-                    message={scanError}
-                    onRetry={() => void startScan(false)}
-                    onDismiss={() => setScanError(null)}
-                  />
-                </div>
-              )}
-
-              <div className="flex flex-col gap-5">
-                <div>
-                  <div id="role-group-label" className="ctl-label mb-2 text-[var(--ink-2)]">
-                    {t("check_s3_role_label")}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="role-group-label">
-                    {(
-                      [
-                        ["renter", t("check_persp_renter")],
-                        ["landlord", t("check_persp_landlord")],
-                      ] as const
-                    ).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        aria-pressed={perspective === val}
-                        onClick={() => setPerspective(val)}
-                        className={
-                          perspective === val
-                            ? "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--paper)] shadow-[var(--shadow-control)] cursor-pointer"
-                            : "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] cursor-pointer"
-                        }
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div id="stage-group-label" className="ctl-label mb-2 text-[var(--ink-2)]">
-                    {t("check_s3_stage_label")}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3" role="group" aria-labelledby="stage-group-label">
-                    {(
-                      [
-                        ["before", t("check_stage_before")],
-                        ["already", t("check_stage_already")],
-                      ] as const
-                    ).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        aria-pressed={stage === val}
-                        onClick={() => setStage(val)}
-                        className={
-                          stage === val
-                            ? "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--navy)] px-4 font-sans text-[length:var(--text-body)] font-semibold text-[var(--paper)] shadow-[var(--shadow-control)] cursor-pointer"
-                            : "min-h-[48px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] cursor-pointer"
-                        }
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  {[
-                    { id: "chk-parent", checked: isParent, set: setIsParent, label: t("check_opt_parent") },
-                    { id: "chk-aid", checked: receivesHousingAid, set: setReceivesHousingAid, label: t("check_opt_aid") },
-                    { id: "chk-student", checked: isStudent, set: setIsStudent, label: t("check_opt_student") },
-                    { id: "chk-other", checked: reviewingForSomeoneElse, set: setReviewingForSomeoneElse, label: t("check_opt_other") },
-                  ].map((item) => (
-                    <label
-                      key={item.id}
-                      htmlFor={item.id}
-                      className="flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2 font-sans text-[length:var(--text-small)] font-medium text-[var(--ink)]"
-                    >
-                      <input
-                        id={item.id}
-                        type="checkbox"
-                        checked={item.checked}
-                        onChange={(e) => item.set(e.target.checked)}
-                        className="h-5 w-5 shrink-0 accent-[var(--action)] cursor-pointer"
-                      />
-                      <span>{item.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-                <Button variant="link" onClick={() => setStep(2)}>
-                  {t("check_back")}
-                </Button>
-
-                <div className="flex items-center gap-3">
-                  <Button variant="primary" size="lg" onClick={() => void startScan(false)}>
-                    {t("check_submit")}
-                  </Button>
-                </div>
               </div>
             </div>
           </section>

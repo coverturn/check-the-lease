@@ -41,7 +41,7 @@ describe("Report designed empty and failure states (mock mode)", () => {
     },
   );
 
-  it("caps each section on the sample report before Show more, keeping only the first finding open", () => {
+  it("shows all lease-at-a-glance terms, all findings worst-first, and all missing items with no Show more or Show why toggles", () => {
     window.history.pushState({}, "", "/results/demo");
     const { container, unmount } = render(
       <LanguageProvider>
@@ -49,31 +49,27 @@ describe("Report designed empty and failure states (mock mode)", () => {
       </LanguageProvider>,
     );
 
-    // Flags: 3 shown initially (first open, rest closed), Show more reveals the 4th
+    // Zero Show more or Show why buttons, zero side-menu tablists
+    expect(screen.queryByRole("button", { name: /show more/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /show why/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+
+    // All 4 findings visible immediately (sorted worst-first: high, high, medium, low)
     const flagsSection = container.querySelector("#section-flags")!;
-    expect(flagsSection.querySelectorAll("article")).toHaveLength(3);
-    expect(within(flagsSection as HTMLElement).getAllByRole("button", { name: /hide why/i })).toHaveLength(1);
-    expect(within(flagsSection as HTMLElement).getAllByRole("button", { name: /show why/i })).toHaveLength(2);
-    fireEvent.click(within(flagsSection as HTMLElement).getByRole("button", { name: /show more/i }));
-    expect(flagsSection.querySelectorAll("article")).toHaveLength(4);
+    const articles = flagsSection.querySelectorAll("article");
+    expect(articles).toHaveLength(4);
+    expect(articles[0].textContent).toContain("High risk");
+    expect(articles[1].textContent).toContain("High risk");
+    expect(articles[2].textContent).toContain("Medium risk");
+    expect(articles[3].textContent).toContain("Low risk");
 
-    // Key terms: 4 shown initially, Show more reveals all 6
+    // All 6 lease-at-a-glance terms visible immediately
     const termsSection = container.querySelector("#section-terms")!;
-    expect(termsSection.querySelectorAll(".ctl-h3")).toHaveLength(4);
-    fireEvent.click(within(termsSection as HTMLElement).getByRole("button", { name: /show more/i }));
-    expect(termsSection.querySelectorAll(".ctl-h3")).toHaveLength(6);
+    expect(termsSection.querySelectorAll("dd")).toHaveLength(6);
 
-    // Missing: 2 shown initially, Show more reveals all 4
+    // All 4 missing items visible immediately
     const missingSection = container.querySelector("#section-missing")!;
-    expect(missingSection.querySelectorAll("h3")).toHaveLength(2);
-    fireEvent.click(within(missingSection as HTMLElement).getByRole("button", { name: /show more/i }));
-    expect(missingSection.querySelectorAll("h3")).toHaveLength(4);
-
-    // Questions: 3 shown initially, Show more reveals all 5
-    const qSection = container.querySelector("#section-questions")!;
-    expect(qSection.querySelectorAll("li")).toHaveLength(3);
-    fireEvent.click(within(qSection as HTMLElement).getByRole("button", { name: /show more/i }));
-    expect(qSection.querySelectorAll("li")).toHaveLength(5);
+    expect(missingSection.querySelectorAll("li")).toHaveLength(4);
 
     unmount();
   });

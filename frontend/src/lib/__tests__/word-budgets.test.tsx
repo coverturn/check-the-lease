@@ -38,7 +38,6 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
   it("keeps Home Screen 1 at or under 25 words from string file and rendered DOM", () => {
     const screen1Keys: TranslationKey[] = [
       "home_h1_line1",
-      "home_h1_line2",
       "home_lead",
       "home_cta",
       "home_quiet",
@@ -61,7 +60,6 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
   it("keeps whole Home page at or under 150 words (excluding nav and footer)", () => {
     const homeKeys: TranslationKey[] = [
       "home_h1_line1",
-      "home_h1_line2",
       "home_lead",
       "home_cta",
       "home_quiet",
@@ -101,61 +99,58 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
       ]);
     expect(step1Words).toBeLessThanOrEqual(30);
 
-    // Step 2: progress indicator ("2 of 3") + heading + FileDrop prompt & hint + Back & Next
-    const step2Words =
+    // Step 2: Have you signed it? (one-tap)
+    const step2SignedWords =
       1 +
       keysWordCount([
-        "check_step_of",
+        "check_step_of_4",
+        "check_q_signed_heading",
+        "check_q_signed_no",
+        "check_q_signed_yes",
+        "check_back",
+      ]);
+    expect(step2SignedWords).toBeLessThanOrEqual(30);
+
+    // Step 3: Who are you? (one-tap)
+    const step3RoleWords =
+      1 +
+      keysWordCount([
+        "check_step_of_4",
+        "check_q_role_heading",
+        "check_q_role_renter",
+        "check_q_role_landlord",
+        "check_back",
+      ]);
+    expect(step3RoleWords).toBeLessThanOrEqual(30);
+
+    // Step 4: Upload your lease
+    const step4UploadWords =
+      1 +
+      keysWordCount([
+        "check_step_of_4",
         "check_s2_heading",
         "filedrop_prompt",
         "check_s2_hint",
-        "check_s2_keep",
-        "check_back",
-        "check_next",
-      ]);
-    expect(step2Words).toBeLessThanOrEqual(30);
-
-    // Step 3: progress indicator ("3 of 3") + heading + 2 role pills + 2 stage pills + 4 checkboxes + Back + Skip + Submit
-    const step3Words =
-      1 +
-      keysWordCount([
-        "check_step_of",
-        "check_s3_heading",
-        "check_persp_renter",
-        "check_persp_landlord",
-        "check_stage_before",
-        "check_stage_already",
-        "check_opt_parent",
-        "check_opt_aid",
-        "check_opt_student",
-        "check_opt_other",
+        "home_quiet",
         "check_back",
         "check_submit",
       ]);
-    expect(step3Words).toBeLessThanOrEqual(30);
+    expect(step4UploadWords).toBeLessThanOrEqual(30);
 
-    // Also verify rendered DOM for Step 2 and Step 3 stays <= 30 words (using an audited state fixture)
+    // Also verify rendered DOM for Steps 2, 3, and 4 stays <= 30 words (using an audited state fixture)
     _setCoverageForTest(fakeCoverageFixture as never);
     _setAuditedRuleFilesForTest({ WY: fakeWyFixture as never });
 
-    window.history.pushState({}, "", "/check?step=2&state=WY");
-    const step2Render = render(
-      <LanguageProvider>
-        <CheckPage />
-      </LanguageProvider>,
-    );
-    const step2Main = step2Render.container.querySelector("main");
-    expect(countWords(step2Main?.textContent ?? "")).toBeLessThanOrEqual(30);
-    step2Render.unmount();
-
-    window.history.pushState({}, "", "/check?step=3&state=WY");
-    const step3Render = render(
-      <LanguageProvider>
-        <CheckPage />
-      </LanguageProvider>,
-    );
-    const step3Main = step3Render.container.querySelector("main");
-    expect(countWords(step3Main?.textContent ?? "")).toBeLessThanOrEqual(30);
-    step3Render.unmount();
+    for (const s of [2, 3, 4] as const) {
+      window.history.pushState({}, "", `/check?step=${s}&state=WY`);
+      const stepRender = render(
+        <LanguageProvider>
+          <CheckPage />
+        </LanguageProvider>,
+      );
+      const stepMain = stepRender.container.querySelector("main");
+      expect(countWords(stepMain?.textContent ?? "")).toBeLessThanOrEqual(30);
+      stepRender.unmount();
+    }
   });
 });

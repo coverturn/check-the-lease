@@ -135,7 +135,7 @@ describe("all 56 states and territories: map, state pages, and /check flow", () 
           <CheckPage />
         </LanguageProvider>,
       );
-      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/upload your lease/i);
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/have you signed it/i);
       expect(container.textContent).toContain(st.name);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       unmount();

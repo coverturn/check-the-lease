@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import axe from "axe-core";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-import { _setAuditedRuleFilesForTest } from "@/lib/states";
+import { _setAuditedRuleFilesForTest, getStateByCode } from "@/lib/states";
 import { FlagCard } from "@/components/ds";
 import HomePage from "@/pages/home";
 import CheckPage from "@/pages/check";
@@ -48,6 +48,7 @@ describe("accessibility: bilingual axe-core, keyboard report tabs, and two-level
       { name: "Check 1", url: "/check?step=1", ui: <CheckPage /> },
       { name: "Check 2", url: "/check?step=2&state=CA", ui: <CheckPage /> },
       { name: "Check 3", url: "/check?step=3&state=CA", ui: <CheckPage /> },
+      { name: "Check 4", url: "/check?step=4&state=CA", ui: <CheckPage /> },
       { name: "Check Progress", url: "/check?step=progress&state=CA", ui: <CheckPage /> },
       { name: "States", url: "/states", ui: <StatesPage /> },
       { name: "State CA", url: "/states/ca", ui: <StateDetailPage /> },
@@ -73,47 +74,29 @@ describe("accessibility: bilingual axe-core, keyboard report tabs, and two-level
     }
   }, 60000);
 
-  it("supports keyboard arrow, Home, End, and Enter navigation on report tabs with ARIA state", () => {
+  it("supports keyboard-accessible one-tap flow on /check and clear heading landmarks on /results", () => {
+    window.history.pushState({}, "", "/check?state=CA");
+    const checkView = renderWithLang("en", <CheckPage />);
+    const signedBtn = screen.getByRole("button", { name: /^already signed$/i });
+    signedBtn.focus();
+    expect(document.activeElement).toBe(signedBtn);
+    fireEvent.click(signedBtn);
+
+    const roleBtn = screen.getByRole("button", { name: /^i am the landlord$/i });
+    roleBtn.focus();
+    expect(document.activeElement).toBe(roleBtn);
+    fireEvent.click(roleBtn);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/upload your lease/i);
+    checkView.unmount();
+
     window.history.pushState({}, "", "/results/demo");
     const { unmount } = renderWithLang("en", <ResultsPage id="demo" />);
-
-    const tablists = screen.getAllByRole("tablist");
-    expect(tablists.length).toBeGreaterThanOrEqual(2);
-
-    // Mobile horizontal tablist
-    const horizontalTabs = Array.from(tablists[0].querySelectorAll<HTMLElement>('[role="tab"]'));
-    expect(horizontalTabs.length).toBe(5);
-    expect(horizontalTabs[0]).toHaveAttribute("aria-selected", "true");
-    expect(horizontalTabs[0]).toHaveAttribute("tabindex", "0");
-    expect(horizontalTabs[1]).toHaveAttribute("tabindex", "-1");
-
-    // ArrowRight moves selection and focus to tab 2 (Key facts)
-    horizontalTabs[0].focus();
-    fireEvent.keyDown(horizontalTabs[0], { key: "ArrowRight" });
-    expect(horizontalTabs[1]).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement).toBe(horizontalTabs[1]);
-
-    // End jumps to last tab (Ask)
-    fireEvent.keyDown(horizontalTabs[1], { key: "End" });
-    expect(horizontalTabs[4]).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement).toBe(horizontalTabs[4]);
-
-    // Home returns to first tab
-    fireEvent.keyDown(horizontalTabs[4], { key: "Home" });
-    expect(horizontalTabs[0]).toHaveAttribute("aria-selected", "true");
-
-    // ArrowRight then Enter moves focus to target section heading
-    fireEvent.keyDown(horizontalTabs[0], { key: "ArrowRight" });
-    fireEvent.keyDown(horizontalTabs[1], { key: "Enter" });
-    expect(document.activeElement).toBe(document.getElementById("terms-heading"));
-
-    // Desktop vertical tablist supports ArrowDown/ArrowUp
-    const verticalTabs = Array.from(tablists[1].querySelectorAll<HTMLElement>('[role="tab"]'));
-    verticalTabs[1].focus();
-    fireEvent.keyDown(verticalTabs[1], { key: "ArrowDown" });
-    expect(verticalTabs[2]).toHaveAttribute("aria-selected", "true");
-    expect(document.activeElement).toBe(verticalTabs[2]);
-
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /your lease at a glance/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /things to check/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /missing from the lease/i })).toBeInTheDocument();
     unmount();
   });
 
@@ -155,7 +138,8 @@ describe("accessibility: bilingual axe-core, keyboard report tabs, and two-level
     expect(officialLink).toHaveAttribute("href", "https://example.gov/wy-fake");
     stateView.unmount();
 
-    // 2. Report FlagCard two-level rule disclosure
+    // 2. Report FlagCard two-level rule disclosure (always visible, no Show why toggle)
+    const wyRule = getStateByCode("WY")!.rights[0];
     const flagView = renderWithLang(
       "en",
       <FlagCard
@@ -163,17 +147,10 @@ describe("accessibility: bilingual axe-core, keyboard report tabs, and two-level
         title="Fake deposit headline."
         quote="Fake lease quote."
         stateCode="WY"
-        ruleId="fake.WY.001"
+        rule={wyRule}
       />,
     );
-    const showWhyBtn = screen.getByRole("button", { name: /show why/i });
-    expect(showWhyBtn).toHaveAttribute("aria-expanded", "false");
-    const detailsId = showWhyBtn.getAttribute("aria-controls");
-    expect(detailsId).toBeTruthy();
-
-    fireEvent.click(showWhyBtn);
-    expect(showWhyBtn).toHaveAttribute("aria-expanded", "true");
-    expect(document.getElementById(detailsId!)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /show why/i })).not.toBeInTheDocument();
 
     const citBtn = screen.getByRole("button", { name: /Fake Stat\. § 10-1/i });
     expect(citBtn).toHaveAttribute("aria-expanded", "false");

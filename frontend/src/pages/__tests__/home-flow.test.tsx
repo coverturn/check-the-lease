@@ -29,7 +29,7 @@ describe("Home to Check to Results flow", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/Washington D\.?C\.?/i);
   });
 
-  it("runs a mock scan through /check steps 1 to 3 and lands on the report", async () => {
+  it("runs a mock scan through /check steps 1 to 4 and lands on the report", async () => {
     render(<App />);
 
     // Home hero CTA opens /check
@@ -45,12 +45,20 @@ describe("Home to Check to Results flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /California/i }));
     fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
 
-    // Step 2: opens cleanly with ZERO error before Next is tapped
+    // Step 2: Have you signed it? (one tap)
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/have you signed it/i);
+    fireEvent.click(screen.getByRole("button", { name: /^not yet$/i }));
+
+    // Step 3: Who are you? (one tap)
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who are you/i);
+    fireEvent.click(screen.getByRole("button", { name: /^i am renting$/i }));
+
+    // Step 4: upload opens cleanly with ZERO error before Check my lease is tapped
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/upload your lease/i);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    // Tapping Next without a file shows the error
-    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
+    // Tapping Check my lease without a file shows the error
+    fireEvent.click(screen.getByRole("button", { name: /^check my lease$/i }));
     expect(screen.getByRole("alert")).toHaveTextContent(/add your lease first/i);
 
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
@@ -58,13 +66,9 @@ describe("Home to Check to Results flow", () => {
     const leaseFile = new File(["%PDF-1.4 lease"], "lease.pdf", { type: "application/pdf" });
     fireEvent.change(fileInput!, { target: { files: [leaseFile] } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
-
-    // Step 3: optional details -> submit
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/a bit about you/i);
     fireEvent.click(screen.getByRole("button", { name: /^check my lease$/i }));
 
-    // Progress screen ticks through and navigates to /results/:id
+    // Progress screen ticks through and navigates to /results/:id?stage=before&role=renter
     await waitFor(
       () => {
         expect(window.location.pathname).toMatch(/^\/results\/scan-/);
@@ -79,6 +83,6 @@ describe("Home to Check to Results flow", () => {
   it("skips Step 1 when arriving from a state portal (?state=CA)", async () => {
     window.history.pushState({}, "", "/check?state=CA");
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/upload your lease/i);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/have you signed it/i);
   });
 });

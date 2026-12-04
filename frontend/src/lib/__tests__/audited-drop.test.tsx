@@ -298,7 +298,7 @@ describe("audited data drop folder, schema validator, approval_stage, review_by,
           id: "tx-1",
           severity: "high",
           confidence: "low",
-          escalated: false,
+          escalated: true,
           rule_ids: ["us-lease.TX.001"],
           verification_status: "unverified",
           title: "Fake TX unaudited finding.",
@@ -312,21 +312,21 @@ describe("audited data drop folder, schema validator, approval_stage, review_by,
     saveScanToSession(txIntake, txResult);
     window.history.pushState({}, "", "/results/test-tx");
     const txEnView = renderWithLang("en", <ResultsPage />);
-    const txLineEn = screen.getByTestId("flag-verification-line");
-    expect(txLineEn).toHaveTextContent(
-      "Not confirmed yet. We have not compared this rule with the law's text.",
+    // Not-confirmed warning appears once at page level (not per card) + free legal help link once inside card
+    expect(screen.getByTestId("report-unconfirmed-banner")).toHaveTextContent(
+      /not confirmed yet/i,
     );
-    const txHelpEn = within(txLineEn).getByRole("link", { name: /find free legal help/i });
+    expect(screen.queryByTestId("flag-verification-line")).not.toBeInTheDocument();
+    const txHelpEn = screen.getByRole("link", { name: /find free legal help/i });
     expect(txHelpEn).toHaveAttribute("href", "/states/tx#legalaid-heading");
     await expectZeroAxe(txEnView.container, "Unaudited report TX (EN)");
     txEnView.unmount();
 
     const txEsView = renderWithLang("es", <ResultsPage />);
-    const txLineEs = screen.getByTestId("flag-verification-line");
-    expect(txLineEs).toHaveTextContent(
-      "Sin confirmar. No hemos comparado esta regla con el texto de la ley.",
+    expect(screen.getByTestId("report-unconfirmed-banner")).toHaveTextContent(
+      /no están confirmadas|sin confirmar/i,
     );
-    const txHelpEs = within(txLineEs).getByRole("link", { name: /buscar ayuda legal gratis/i });
+    const txHelpEs = screen.getByRole("link", { name: /buscar ayuda legal gratis/i });
     expect(txHelpEs).toHaveAttribute("href", "/states/tx#legalaid-heading");
     await expectZeroAxe(txEsView.container, "Unaudited report TX (ES)");
     txEsView.unmount();

@@ -174,15 +174,14 @@ describe("analytics privacy & consent, resilience (ErrorBoundary, slow report, I
       expect(captured.some((e) => e.event === "report_shown")).toBe(true);
     });
 
-    // Switch tab -> fires tab_opened
-    const missingTabs = screen.getAllByRole("tab", { name: /^missing$/i });
-    fireEvent.click(missingTabs[0]);
+    // tab_opened analytics sanitizer check (report tabs removed in flat layout, event still allow-listed)
+    track("tab_opened", { tab: "missing", state: "CA", language: "en", note: MARKER });
     expect(captured.some((e) => e.event === "tab_opened" && e.props.tab === "missing")).toBe(true);
 
     // Edit landlord message to contain marker, then copy -> fires copy_message_used without leaking marker
     const textarea = document.getElementById("landlord-message-draft") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: `Hi landlord, please check ${MARKER}.` } });
-    fireEvent.click(screen.getByRole("button", { name: /copy a message to my landlord/i }));
+    fireEvent.click(screen.getByRole("button", { name: /copy message/i }));
     await waitFor(() => {
       expect(captured.some((e) => e.event === "copy_message_used")).toBe(true);
     });

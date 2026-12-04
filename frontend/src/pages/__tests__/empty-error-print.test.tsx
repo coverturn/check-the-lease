@@ -32,7 +32,7 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
       [
         "en",
         {
-          next: /^Next$/i,
+          submit: /^Check my lease$/i,
           noFile: "Add your lease first.",
           wrongType: "We can't read that file type. Use PDF, Word or text.",
           tooLarge: "That file is too big. The limit is 25 MB.",
@@ -41,19 +41,19 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
       [
         "es",
         {
-          next: /^Siguiente$/i,
+          submit: /^Revisar mi contrato$/i,
           noFile: "Sube tu contrato primero.",
           wrongType: "No podemos leer ese tipo de archivo. Usa PDF, Word o texto.",
           tooLarge: "Ese archivo es muy grande. El límite es 25 MB.",
         },
       ],
     ] as const) {
-      window.history.pushState({}, "", "/check?step=2&state=CA");
+      window.history.pushState({}, "", "/check?step=4&state=CA");
       const view = renderWithLang(lang, <CheckPage />);
 
-      // 1. No file -> error only after tapping Next
+      // 1. No file -> error only after tapping Check my lease
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: expected.next }));
+      fireEvent.click(screen.getByRole("button", { name: expected.submit }));
       expect(screen.getByRole("alert")).toHaveTextContent(expected.noFile);
 
       // 2. Wrong file type (.jpg)
@@ -99,10 +99,9 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
         new api.ApiError("Network failed", 0, "network"),
       );
 
-      window.history.pushState({}, "", "/check?step=2&state=CA");
+      window.history.pushState({}, "", "/check?step=4&state=CA");
       const view = renderWithLang(lang, <CheckPage />);
       fireEvent.click(screen.getByRole("button", { name: expected.sample }));
-      fireEvent.click(screen.getByRole("button", { name: expected.next }));
       fireEvent.click(screen.getByRole("button", { name: expected.submit }));
 
       await waitFor(() => {
@@ -124,7 +123,7 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
           submit: /^Check my lease$/i,
           slowText: "Taking longer than usual. You can wait or cancel.",
           cancel: /^Cancel$/i,
-          backHeading: "A bit about you.",
+          backHeading: "Upload your lease.",
         },
       ],
       [
@@ -135,7 +134,7 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
           submit: /^Revisar mi contrato$/i,
           slowText: "Tarda más de lo normal. Puedes esperar o cancelar.",
           cancel: /^Cancelar$/i,
-          backHeading: "Un poco sobre ti.",
+          backHeading: "Sube tu contrato.",
         },
       ],
     ] as const) {
@@ -150,10 +149,9 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
           }),
       );
 
-      window.history.pushState({}, "", "/check?step=2&state=CA&slow=1");
+      window.history.pushState({}, "", "/check?step=4&state=CA&slow=1");
       const view = renderWithLang(lang, <CheckPage />);
       fireEvent.click(screen.getByRole("button", { name: expected.sample }));
-      fireEvent.click(screen.getByRole("button", { name: expected.next }));
       fireEvent.click(screen.getByRole("button", { name: expected.submit }));
 
       await waitFor(() => {
@@ -229,25 +227,18 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
     }
   });
 
-  it("expands all report findings and questions on beforeprint and defines A4/US-Letter-safe print CSS", () => {
+  it("shows all report findings directly for screen and print and defines A4/US-Letter-safe print CSS", () => {
     window.history.pushState({}, "", "/results/demo");
     const view = renderWithLang("en", <ResultsPage id="demo" />);
 
-    // Before print, only 3 of 4 flags are rendered and only card 1 has its quote open
-    expect(view.container.querySelectorAll("#section-flags article").length).toBe(3);
-
-    act(() => {
-      window.dispatchEvent(new Event("beforeprint"));
-    });
-
-    // During print, all 4 findings expand and show their quotes/rules
+    // All 4 findings and their quotes are already visible without toggles
     expect(view.container.querySelectorAll("#section-flags article").length).toBe(4);
     expect(view.container.textContent).toContain("Late rent adds a fee set by Landlord alone.");
 
     act(() => {
-      window.dispatchEvent(new Event("afterprint"));
+      window.dispatchEvent(new Event("beforeprint"));
     });
-    expect(view.container.querySelectorAll("#section-flags article").length).toBe(3);
+    expect(view.container.querySelectorAll("#section-flags article").length).toBe(4);
     view.unmount();
 
     // Verify print stylesheet rules support both A4 & US Letter, hide nav/buttons, and show links as text
