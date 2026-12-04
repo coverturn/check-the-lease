@@ -7,7 +7,6 @@ import {
   subscribeConsent,
   type ConsentStatus,
 } from "@/lib/analytics";
-import { Button } from "./Button";
 
 export const CONSENT_REOPEN_EVENT = "ctl-reopen-consent";
 
@@ -44,32 +43,35 @@ export function ConsentBanner() {
     <aside
       role="region"
       aria-label={t("consent_title")}
-      className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-[var(--ink)] bg-[var(--paper)] shadow-[var(--shadow-card)] ctl-no-print"
+      data-testid="consent-banner"
+      className="fixed inset-x-0 bottom-0 z-50 max-h-[80px] border-t-2 border-[var(--ink)] bg-[var(--paper)] shadow-none sm:inset-x-auto sm:right-4 sm:bottom-4 sm:max-h-none sm:w-80 sm:rounded-[var(--radius-md)] sm:border-2 sm:border-[var(--ink)] ctl-no-print"
     >
-      <div className="ctl-container flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="max-w-2xl">
+      <div className="flex flex-row items-center justify-between gap-2 px-3 py-2 sm:flex-col sm:items-stretch sm:gap-3 sm:p-4">
+        <p className="m-0 min-w-0 font-sans text-[13px] font-medium leading-tight text-[var(--ink)] sm:hidden">
+          {t("consent_mobile_body")}
+        </p>
+
+        <div className="hidden sm:block">
           <div className="ctl-label mb-1 text-[var(--ink)]">{t("consent_title")}</div>
           <p className="ctl-small m-0 text-[var(--ink-2)]">{t("consent_body")}</p>
         </div>
 
-        {/* Equal visual weight for Accept and Reject */}
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <Button
-            variant="secondary"
-            size="md"
+        {/* Equal visual weight for Accept and Reject, flat without hard shadow */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
             onClick={() => choose("rejected")}
-            className="flex-1 sm:flex-initial"
+            className="min-h-[44px] whitespace-nowrap rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer sm:flex-1"
           >
             {t("consent_reject")}
-          </Button>
-          <Button
-            variant="secondary"
-            size="md"
+          </button>
+          <button
+            type="button"
             onClick={() => choose("accepted")}
-            className="flex-1 sm:flex-initial"
+            className="min-h-[44px] whitespace-nowrap rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer sm:flex-1"
           >
             {t("consent_accept")}
-          </Button>
+          </button>
         </div>
       </div>
     </aside>

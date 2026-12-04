@@ -57,6 +57,10 @@ export const T = {
     en: "Can we count how people use this site? We do not include your lease text.",
     es: "¿Podemos contar cómo se usa este sitio? No incluimos el texto de tu contrato.",
   },
+  consent_mobile_body: {
+    en: "Count site visits? No lease text.",
+    es: "¿Contar visitas? Sin tu contrato.",
+  },
   consent_accept: { en: "Allow", es: "Permitir" },
   consent_reject: { en: "No thanks", es: "No, gracias" },
 

@@ -26,6 +26,11 @@ describe("ConsentBanner and consent logic", () => {
 
     wrap(<ConsentBanner />);
 
+    const banner = screen.getByTestId("consent-banner");
+    expect(banner.className).toContain("max-h-[80px]");
+    expect(banner.className).toContain("shadow-none");
+    expect(banner.className).not.toContain("shadow-[var(--shadow-card)]");
+
     const acceptBtn = screen.getByRole("button", { name: /allow/i });
     const rejectBtn = screen.getByRole("button", { name: /no thanks/i });
     expect(acceptBtn).toBeInTheDocument();
