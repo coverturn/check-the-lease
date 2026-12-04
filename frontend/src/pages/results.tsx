@@ -1,333 +1,608 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRoute } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
-import { HomeFinal } from "@/components/illustrations/HomeFinal";
+import { AskPanel, Button, FlagCard, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
-import { useChatContext } from "@/contexts/ChatContext";
+import { usePageMeta } from "@/lib/page-meta";
+import {
+  fetchReportById,
+  getApiMode,
+  loadScanFromSession,
+  submitFeedback,
+  type Perspective,
+  type PotentialIssue,
+  type ScanIntake,
+  type ScanResult,
+  type Severity,
+  type SigningStage,
+} from "@/lib/api";
+import { buildMockScanResult } from "@/lib/mock-scan";
+import {
+  findRuleByCitation,
+  findRuleById,
+  getStateByCode,
+  getStateDisplayName,
+} from "@/lib/states";
+import { getPlaceCoverage } from "@/lib/coverage";
+import { formatRuleDate } from "@/lib/rule-display";
+import { track } from "@/lib/analytics";
+import { FEATURE_FLAGS } from "@/lib/feature-flags";
 
-type IntakeState = {
-  state: string | null;
-  stage: "before" | "already";
-  perspective: "renter" | "landlord" | "both";
-  isParent: boolean;
-  receivesHousingAid: boolean;
-  isStudent: boolean;
-  reviewingForSomeoneElse: boolean;
+const DEFAULT_DEMO_INTAKE: ScanIntake = {
+  state: "CA",
+  stage: "before",
+  perspective: "renter",
+  isParent: false,
+  receivesHousingAid: false,
+  isStudent: false,
+  reviewingForSomeoneElse: false,
+  language: "en",
 };
 
-type KeyTerm = { label: string; value: string; original_quote?: string };
-type PotentialIssue = { severity: "low" | "medium" | "high"; title: string; explanation: string; citation?: string; original_quote?: string };
-type MissingProtection = { title: string; explanation: string; helps: "renter" | "landlord" | "both" };
-type ParentConsideration = { title: string; explanation: string };
-type AnalysisResult = {
-  key_terms: KeyTerm[];
-  potential_issues: PotentialIssue[];
-  missing_protections: { renter: MissingProtection[]; landlord: MissingProtection[] };
-  parent_considerations?: ParentConsideration[];
-  questions: string[];
-  stats: { potential_issues: number; missing_protections: number; questions: number };
-};
+type FailureView =
+  | "clean"
+  | "not-a-lease"
+  | "wrong-state"
+  | "unsupported-place"
+  | "error"
+  | "unreadable"
+  | "slow";
 
-const DEFAULT_INTAKE: IntakeState = { state: "CA", stage: "before", perspective: "renter", isParent: false, receivesHousingAid: false, isStudent: false, reviewingForSomeoneElse: false };
+function readFailureParam(): FailureView | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get("view");
+    if (
+      v === "clean" ||
+      v === "not-a-lease" ||
+      v === "wrong-state" ||
+      v === "unsupported-place" ||
+      v === "error" ||
+      v === "unreadable" ||
+      v === "slow"
+    ) {
+      return v;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
 
-const PLACEHOLDER_ANALYSIS: AnalysisResult = {
-  key_terms: [
-    { label: "RENT", value: "$3,200/month" }, { label: "SECURITY DEPOSIT", value: "$9,600" },
-    { label: "LATE FEE", value: "Unspecified" }, { label: "LEASE TERM", value: "12 months" },
-    { label: "RENEWAL", value: "Auto-renews · 90 days notice" }, { label: "ENTRY NOTICE", value: "None specified" },
-    { label: "PETS", value: "$500/pet non-refundable" }, { label: "UTILITIES", value: "Tenant responsible" },
-  ],
-  potential_issues: [
-    { severity: "high", title: "Security deposit exceeds the legal cap.", explanation: "California limits residential security deposits to two months' rent for unfurnished units. This lease asks for three months' rent. That's $3,200 over the legal maximum.", citation: "Cal. Civ. Code § 1950.5" },
-    { severity: "high", title: "Self-help eviction language present.", explanation: "California requires a formal unlawful detainer process before excluding a tenant. Re-entry without a court order is illegal and could expose the landlord to significant liability.", citation: "Cal. Civ. Code § 789.3" },
-    { severity: "medium", title: "Entry rights are broader than state law requires.", explanation: "California generally requires 24 hours' written notice for non-emergency entry. This clause says 'reasonable notice,' which is vague and may be used to enter without proper notice.", citation: "Cal. Civ. Code § 1954" },
-    { severity: "medium", title: "Late fee amount is unspecified.", explanation: "California requires late fees to be a reasonable estimate of actual damages. 'As determined by Landlord' is likely unenforceable and open to abuse.", citation: "Cal. Civ. Code § 1671" },
-  ],
-  missing_protections: {
-    renter: [
-      { title: "21-day deposit return timeline.", explanation: "California requires the deposit to be returned with an itemised statement within 21 days. This lease does not mention a timeline.", helps: "renter" },
-      { title: "Habitability statement.", explanation: "California implies a warranty of habitability. Putting it in writing reduces ambiguity and strengthens your position if issues arise.", helps: "both" },
-      { title: "Clear repair response process.", explanation: "No timeline for how quickly the landlord will respond to repair requests. This matters when something breaks.", helps: "both" },
-    ],
-    landlord: [
-      { title: "Written maintenance-request channel.", explanation: "Specifying email, app, or phone for repair requests reduces missed messages and creates a paper trail.", helps: "landlord" },
-      { title: "Late-fee structure with specific amounts.", explanation: "A clear flat fee or percentage protects landlord rights and is more likely to be enforceable.", helps: "landlord" },
-      { title: "Move-out condition expectations.", explanation: "Documenting expected condition at move-out reduces deposit-return disputes.", helps: "both" },
-    ],
-  },
-  questions: [
-    "Can you clarify how much notice is given before entry, and through what channel?",
-    "Can the security deposit be reduced to two months' rent in line with California law?",
-    "Can the late fee be specified as a fixed amount rather than 'as determined'?",
-    "Can a clear repair-request channel and response timeline be added to the lease?",
-    "Can the auto-renewal notice period be reduced from 90 days to 30 days?",
-    "Can the one-sided attorney-fee clause be made reciprocal?",
-    "Is there a written maintenance-response timeline you typically follow?",
-  ],
-  stats: { potential_issues: 4, missing_protections: 6, questions: 7 },
-};
+function readIntakeOverridesFromUrl(): {
+  stage?: SigningStage;
+  perspective?: Perspective;
+} {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawStage = params.get("stage");
+    const rawRole = params.get("role");
+    const stage: SigningStage | undefined =
+      rawStage === "already" || rawStage === "before" ? rawStage : undefined;
+    const perspective: Perspective | undefined =
+      rawRole === "landlord" || rawRole === "renter" ? rawRole : undefined;
+    return { stage, perspective };
+  } catch {
+    return {};
+  }
+}
 
-const STATE_NAMES: Record<string, string> = {
-  CA: "California", TX: "Texas", FL: "Florida", NY: "New York", IL: "Illinois",
-  PA: "Pennsylvania", OH: "Ohio", GA: "Georgia", NC: "North Carolina", MI: "Michigan",
-};
+const SEV_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
-const SEV_COLORS = {
-  high: { color: "#7A2C3D", bg: "rgba(122,44,61,0.06)", border: "#7A2C3D", dot: "#7A2C3D", shadow: "5px 5px 0 0 #171717" },
-  medium: { color: "#C97A4A", bg: "rgba(201,122,74,0.07)", border: "#C97A4A", dot: "#C97A4A", shadow: "5px 5px 0 0 #171717" },
-  low: { color: "#5A8B7A", bg: "rgba(90,139,122,0.07)", border: "#5A8B7A", dot: "#5A8B7A", shadow: "5px 5px 0 0 #171717" },
-};
-
-function ComplianceScorePanel({ analysis, lang }: { analysis: AnalysisResult; lang: "en" | "es" }) {
-  const highIssues = analysis.potential_issues.filter(i => i.severity === "high");
-  const medIssues  = analysis.potential_issues.filter(i => i.severity === "medium");
-  const lowIssues  = analysis.potential_issues.filter(i => i.severity === "low");
-  const landlordGaps = analysis.missing_protections.landlord;
-  
-  const deductHigh = highIssues.length * 15;
-  const deductMed  = medIssues.length * 8;
-  const deductLow  = lowIssues.length * 3;
-  const deductGaps = landlordGaps.length * 5;
-  const score = Math.max(0, 100 - deductHigh - deductMed - deductLow - deductGaps);
-  
-  const grade: "A" | "B" | "C" | "D" | "F" =
-    score >= 90 ? "A" :
-    score >= 75 ? "B" :
-    score >= 60 ? "C" :
-    score >= 45 ? "D" : "F";
-
-  const palette: Record<"A"|"B"|"C"|"D"|"F", { gradeColor: string; gradeBg: string; gradeShadow: string; summary: string }> = {
-    A: { gradeColor: "#5A8B7A", gradeBg: "#F0F6F4", gradeShadow: "6px 6px 0 0 #5A8B7A", summary: "Legally solid. Minor tightening recommended but no critical exposure." },
-    B: { gradeColor: "#1E3A5F", gradeBg: "#EEF3FA", gradeShadow: "6px 6px 0 0 #1E3A5F", summary: "Good foundation. A few gaps worth addressing before issuing." },
-    C: { gradeColor: "#C97A4A", gradeBg: "#FDF6F0", gradeShadow: "6px 6px 0 0 #C97A4A", summary: "Needs attention. Some clauses may not hold up if enforced." },
-    D: { gradeColor: "#C97A4A", gradeBg: "#FDF6F0", gradeShadow: "6px 6px 0 0 #C97A4A", summary: "Significant issues. Address flagged clauses before issuing this lease." },
-    F: { gradeColor: "#7A2C3D", gradeBg: "#FDF0F2", gradeShadow: "6px 6px 0 0 #7A2C3D", summary: "High legal risk. This lease has clauses courts routinely void. Review before signing." },
-  };
-
-  const { gradeColor, gradeBg, gradeShadow, summary } = palette[grade];
-  const deductions: { label: string; pts: number; color: string }[] = [];
-  if (highIssues.length) deductions.push({ label: `${highIssues.length} high-risk clause${highIssues.length > 1 ? "s" : ""}`, pts: deductHigh, color: "#7A2C3D" });
-  if (medIssues.length)  deductions.push({ label: `${medIssues.length} medium-risk clause${medIssues.length > 1 ? "s" : ""}`, pts: deductMed, color: "#C97A4A" });
-  if (lowIssues.length)  deductions.push({ label: `${lowIssues.length} low-risk clause${lowIssues.length > 1 ? "s" : ""}`, pts: deductLow, color: "#5A8B7A" });
-  if (landlordGaps.length) deductions.push({ label: `${landlordGaps.length} missing protection${landlordGaps.length > 1 ? "s" : ""}`, pts: deductGaps, color: "#1E3A5F" });
-
+function ReportStateVisual({ kind }: { kind: FailureView | "empty" }) {
+  if (kind === "clean") {
+    return (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--forest)]"
+      >
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+          <circle
+            cx="24"
+            cy="24"
+            r="18"
+            fill="var(--sun)"
+            stroke="var(--ink)"
+            strokeWidth="2.8"
+          />
+          <path
+            d="M15 24.5 L21.5 31 L34 17.5"
+            stroke="var(--ink)"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
+    );
+  }
+  if (kind === "wrong-state") {
+    return (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--navy)]"
+      >
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+          <path
+            d="M24 8 C16.8 8 11 13.8 11 21 C11 30.5 24 41 24 41 C24 41 37 30.5 37 21 C37 13.8 31.2 8 24 8 Z"
+            fill="var(--sun)"
+            stroke="var(--ink)"
+            strokeWidth="2.8"
+          />
+          <circle
+            cx="24"
+            cy="21"
+            r="5"
+            fill="var(--paper)"
+            stroke="var(--ink)"
+            strokeWidth="2.5"
+          />
+        </svg>
+      </div>
+    );
+  }
+  if (kind === "error") {
+    return (
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--burgundy)]"
+      >
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+          <path
+            d="M24 8 L41 38 H7 Z"
+            fill="var(--sun)"
+            stroke="var(--ink)"
+            strokeWidth="2.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M24 19 V28"
+            stroke="var(--ink)"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+          />
+          <circle cx="24" cy="33.5" r="2.2" fill="var(--ink)" />
+        </svg>
+      </div>
+    );
+  }
   return (
-    <div style={{ border: "2.5px solid #171717", borderRadius: 20, overflow: "hidden", boxShadow: "6px 6px 0 0 #171717", marginBottom: "clamp(28px,4vw,44px)" }}>
-      <div style={{ backgroundColor: "#171717", padding: "10px 24px", display: "flex", alignItems: "center", gap: 10 }}>
-        <div style={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: gradeColor }} />
-        <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.18em", color: "rgba(251,248,241,0.6)" }}>
-          {lang === "es" ? "Puntuación de cumplimiento legal" : "Landlord compliance score"}
-        </span>
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", backgroundColor: "var(--color-bone)" }} className="compliance-score-grid">
-        <div style={{ backgroundColor: gradeBg, borderRight: "2.5px solid #171717", padding: "clamp(28px,4vw,44px) clamp(24px,3vw,36px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 140 }}>
-          <div style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(72px,10vw,96px)", lineHeight: 1, letterSpacing: "-0.05em", color: gradeColor }}>{grade}</div>
-          <div style={{ fontFamily: "var(--app-font-mono)", fontSize: 13, fontWeight: 700, color: gradeColor }}>{score}/100</div>
-        </div>
-        <div style={{ padding: "clamp(24px,3.5vw,36px)" }}>
-          <p style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(16px,2vw,20px)", letterSpacing: "-0.02em", color: "var(--color-ink)", margin: "0 0 16px", lineHeight: 1.35 }}>
-            {summary}
-          </p>
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--color-ink-muted)" }}>
-                {lang === "es" ? "Puntuación" : "Score"}
-              </span>
-              <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 12, fontWeight: 700, color: gradeColor }}>{score}%</span>
-            </div>
-            <div style={{ height: 10, backgroundColor: "rgba(23,23,23,0.08)", borderRadius: 999, border: "1.5px solid rgba(23,23,23,0.12)", overflow: "hidden" }}>
-              <div style={{ height: "100%", width: `${score}%`, backgroundColor: gradeColor, borderRadius: 999, transition: "width 0.8s cubic-bezier(0.16,1,0.3,1)" }} />
-            </div>
-          </div>
-          {deductions.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {deductions.map(({ label, pts, color }) => (
-                <div key={label} style={{ display: "inline-flex", alignItems: "center", gap: 4, backgroundColor: "rgba(23,23,23,0.04)", border: "1px solid rgba(23,23,23,0.1)", borderRadius: 6, padding: "4px 10px" }}>
-                  <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 10, fontWeight: 700, color }}>{`−${pts}`}</span>
-                  <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, color: "var(--color-ink-muted)" }}>{label}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+    <div
+      aria-hidden="true"
+      className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)]"
+    >
+      <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+        <path
+          d="M13 8 H29 L36 15 V40 H13 Z"
+          fill="var(--paper)"
+          stroke="var(--ink)"
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M29 8 V15 H36"
+          stroke="var(--ink)"
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M21 23 C21 20.8 27 20.8 27 23.5 C27 25.5 24 25.8 24 28"
+          stroke="var(--ink)"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+        />
+        <circle cx="24" cy="33" r="1.8" fill="var(--ink)" />
+      </svg>
     </div>
   );
 }
 
-function getSev(sev: "high" | "medium" | "low", t: ReturnType<typeof useT>) {
-  const c = SEV_COLORS[sev];
-  const labels = {
-    high: { label: t("results_sev_high_label"), sublabel: t("results_sev_high_sub") },
-    medium: { label: t("results_sev_med_label"), sublabel: t("results_sev_med_sub") },
-    low: { label: t("results_sev_low_label"), sublabel: t("results_sev_low_sub") },
-  };
-  return { ...c, ...labels[sev] };
-}
+export default function Results(
+  props: { id?: string; params?: { id?: string } } = {},
+) {
+  const [, params] = useRoute("/results/:id");
+  const routeId = props.id ?? props.params?.id ?? params?.id ?? "demo";
+  const isDemo = routeId === "demo";
+  const failureView = readFailureParam();
+  const urlOverrides = readIntakeOverridesFromUrl();
 
-function SevDot({ color, size = 18 }: { color: string; size?: number }) {
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: "50%",
-      backgroundColor: color,
-      border: "2px solid #171717",
-      flexShrink: 0,
-    }} />
-  );
-}
-
-function Checkbox({ checked, onChange }: { checked: boolean; onChange: () => void }) {
-  return (
-    <button
-      role="checkbox"
-      aria-checked={checked}
-      onClick={onChange}
-      style={{
-        width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-        border: `2px solid ${checked ? "#1E3A5F" : "#171717"}`,
-        backgroundColor: checked ? "#1E3A5F" : "transparent",
-        cursor: "pointer",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        transition: "border-color 0.15s ease, background-color 0.15s ease, transform 0.15s cubic-bezier(0.16,1,0.3,1)",
-      }}
-    >
-      {checked && (
-        <svg width="13" height="10" viewBox="0 0 13 10" fill="none">
-          <path d="M1.5 5L5 8.5L11.5 1.5" stroke="#FBF8F1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      )}
-    </button>
-  );
-}
-
-export default function Results() {
   const { lang } = useLanguage();
   const t = useT(lang);
-  const { setChatCtx } = useChatContext();
-  const [intake, setIntake] = useState<IntakeState>(DEFAULT_INTAKE);
-  const [analysis, setAnalysis] = useState<AnalysisResult>(PLACEHOLDER_ANALYSIS);
-  const [leaseText, setLeaseText] = useState<string>("");
-  const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
-  const [expandedCitations, setExpandedCitations] = useState<Record<string, boolean>>({});
-  const [previewExpanded, setPreviewExpanded] = useState(false);
-  const [activeSection, setActiveSection] = useState("section-action");
-  // The /results/demo route always shows the built-in sample analysis,
-  // even on a fresh visit with no sessionStorage (e.g. a shared link).
-  const isDemo = typeof window !== "undefined" && window.location.pathname.endsWith("/demo");
-  const [noData, setNoData] = useState<boolean>(() => {
-    if (isDemo) return false;
-    try { return !sessionStorage.getItem("ctl-analysis"); } catch { return false; }
+  const tEn = useT("en");
+
+  const [{ intake, result, needsLiveFetchId }, setLoaded] = useState<{
+    intake: ScanIntake | null;
+    result: ScanResult | null;
+    needsLiveFetchId?: string;
+  }>(() => {
+    if (isDemo) {
+      const demoIntake: ScanIntake = {
+        ...DEFAULT_DEMO_INTAKE,
+        stage: urlOverrides.stage ?? DEFAULT_DEMO_INTAKE.stage,
+        perspective:
+          urlOverrides.perspective ?? DEFAULT_DEMO_INTAKE.perspective,
+        language: lang,
+      };
+      const base = buildMockScanResult(demoIntake, "demo");
+      if (failureView === "clean") {
+        return {
+          intake: demoIntake,
+          result: {
+            ...base,
+            potential_issues: [],
+            escalated: false,
+            stats: { ...base.stats, potential_issues: 0 },
+          },
+        };
+      }
+      return { intake: demoIntake, result: base };
+    }
+    return loadScanFromSession(routeId);
   });
 
-  useEffect(() => {
-    const sectionIds = ["section-action", "section-terms", "section-issues", "section-protections"];
-    const observers: IntersectionObserver[] = [];
-    sectionIds.forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([entry]) => { if (entry.isIntersecting) setActiveSection(id); },
-        { rootMargin: "-20% 0px -65% 0px" },
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-    return () => observers.forEach((o) => o.disconnect());
-  }, []);
+  const [reportLoading, setReportLoading] = useState(
+    () => failureView === "slow" || Boolean(needsLiveFetchId),
+  );
+  const [reportSlow, setReportSlow] = useState(() => failureView === "slow");
+  const [fetchRetryKey, setFetchRetryKey] = useState(0);
 
   useEffect(() => {
-    try {
-      const rawIntake = sessionStorage.getItem("ctl-intake");
-      const parsedIntake: IntakeState = rawIntake ? { ...DEFAULT_INTAKE, ...JSON.parse(rawIntake) } : DEFAULT_INTAKE;
-      setIntake(parsedIntake);
-      const rawAnalysis = sessionStorage.getItem("ctl-analysis");
-      setNoData(!rawAnalysis && !isDemo);
-      const parsedAnalysis: AnalysisResult = rawAnalysis ? JSON.parse(rawAnalysis) : PLACEHOLDER_ANALYSIS;
-      if (rawAnalysis) setAnalysis(parsedAnalysis);
-      const rawLeaseText = sessionStorage.getItem("ctl-lease-text");
-      if (rawLeaseText) {
-        setLeaseText(rawLeaseText);
-      } else if (parsedIntake.state === "CA") {
-        // Fallback: show sample lease text for demo
-        setLeaseText("RESIDENTIAL LEASE AGREEMENT Hollywood Heights Apartments Apex Property Management LLC 1247 Vine Street, Los Angeles, California 90028 LEASE AGREEMENT entered into this 1st day of March, 2026. LANDLORD: Apex Property Management LLC, a California limited liability company (\"Landlord\") TENANT: [Tenant Name] (\"Tenant\") PREMISES: Unit 4B, 1247 Vine Street, Los Angeles, California 90028 (\"Premises\") 1. TERM This Lease shall commence on March 1, 2026 and continue for a period of twelve (12) months, terminating on February 28, 2027. 2. RENT Tenant agrees to pay Landlord the sum of THREE THOUSAND TWO HUNDRED DOLLARS ($3,200.00) per month as rent for the Premises. 3. SECURITY DEPOSIT Upon execution of this Lease, Tenant shall deposit with Landlord the sum of NINE THOUSAND SIX HUNDRED DOLLARS ($9,600.00) as a security deposit.");
-      }
-      setChatCtx({
-        state: parsedIntake.state,
-        intake: parsedIntake.state ? {
-          state: parsedIntake.state,
-          stage: parsedIntake.stage,
-          perspective: parsedIntake.perspective,
-          isParent: parsedIntake.isParent,
-          receivesHousingAid: parsedIntake.receivesHousingAid,
-          isStudent: parsedIntake.isStudent,
-          reviewingForSomeoneElse: parsedIntake.reviewingForSomeoneElse,
-        } : null,
-        analysisResult: rawAnalysis ? parsedAnalysis : isDemo ? PLACEHOLDER_ANALYSIS : null,
+    if (failureView === "slow") {
+      setReportLoading(true);
+      setReportSlow(true);
+      return;
+    }
+    if (!needsLiveFetchId) {
+      setReportLoading(false);
+      setReportSlow(false);
+      return;
+    }
+    const controller = new AbortController();
+    setReportLoading(true);
+    setReportSlow(false);
+    const slowTimer = window.setTimeout(() => setReportSlow(true), 4000);
+
+    fetchReportById(needsLiveFetchId, controller.signal)
+      .then((fetched) => {
+        window.clearTimeout(slowTimer);
+        setReportLoading(false);
+        setReportSlow(false);
+        if (fetched) {
+          setLoaded({
+            intake: {
+              ...DEFAULT_DEMO_INTAKE,
+              state: fetched.state,
+              stage: urlOverrides.stage ?? "before",
+              perspective: urlOverrides.perspective ?? "renter",
+              language: lang,
+            },
+            result: fetched,
+          });
+        } else {
+          setLoaded({ intake: null, result: null });
+        }
+      })
+      .catch(() => {
+        window.clearTimeout(slowTimer);
+        setReportLoading(false);
+        setReportSlow(false);
+        setLoaded({ intake: null, result: null });
       });
-    } catch { /* keep defaults */ }
-  }, [setChatCtx, isDemo]);
 
-  const stateAbbr = intake.state || "CA";
-  const stateLabel = STATE_NAMES[stateAbbr] || stateAbbr;
-  const highCount = analysis.potential_issues.filter(i => i.severity === "high").length;
-  const medCount = analysis.potential_issues.filter(i => i.severity === "medium").length;
-  const verdictColor = highCount > 0 ? "#7A2C3D" : medCount > 0 ? "#C97A4A" : "#5A8B7A";
-  const verdictBg = highCount > 0 ? "#FDF0F2" : medCount > 0 ? "#FDF6F0" : "#F0F6F4";
-  const verdictLabel = highCount > 0 ? t("results_verdict_bad") : medCount > 0 ? t("results_verdict_mid") : t("results_verdict_good");
-  const verdictBadge = highCount > 0 ? t("results_verdict_badge_bad") : medCount > 0 ? t("results_verdict_badge_mid") : t("results_verdict_badge_good");
-  const verdictSub = highCount > 0 ? t("results_verdict_sub_bad", highCount) : medCount > 0 ? t("results_verdict_sub_mid") : t("results_verdict_sub_good");
+    return () => {
+      window.clearTimeout(slowTimer);
+      controller.abort();
+    };
+  }, [
+    needsLiveFetchId,
+    failureView,
+    fetchRetryKey,
+    lang,
+    urlOverrides.stage,
+    urlOverrides.perspective,
+  ]);
 
-  const AFTER_QUESTIONS_EN = [
-    "Keep written copies of any maintenance requests and replies.",
-    "Document the condition of the property with photos at move-in.",
-    "Save copies of every rent payment receipt or bank confirmation.",
-    "If the deposit is not returned within 21 days of move-out, an itemised statement may be due.",
-    "Note any landlord entry events: date, time, and notice given (or not).",
-    "Keep written communication on rent increases.",
-    "If a clause is being enforced against you, consider speaking with a local tenant lawyer or legal aid.",
-  ];
-  const AFTER_QUESTIONS_ES = [
-    "Guarda copias escritas de todas las solicitudes de mantenimiento y las respuestas.",
-    "Documenta el estado de la propiedad con fotos al mudarte.",
-    "Guarda copias de cada recibo de pago de renta o confirmación bancaria.",
-    "Si el depósito no se devuelve en 21 días después de mudarte, es posible que se deba un estado de cuenta detallado.",
-    "Anota cualquier entrada del arrendador: fecha, hora y aviso dado (o no).",
-    "Mantén comunicación escrita sobre los aumentos de renta.",
-    "Si se está aplicando una cláusula en tu contra, considera hablar con un abogado de inquilinos local o asistencia legal.",
-  ];
+  // Rebuild demo sample when language switches
+  useEffect(() => {
+    if (!isDemo) return;
+    const demoIntake: ScanIntake = {
+      ...DEFAULT_DEMO_INTAKE,
+      stage: urlOverrides.stage ?? DEFAULT_DEMO_INTAKE.stage,
+      perspective: urlOverrides.perspective ?? DEFAULT_DEMO_INTAKE.perspective,
+      language: lang,
+    };
+    const base = buildMockScanResult(demoIntake, "demo");
+    if (failureView === "clean") {
+      setLoaded({
+        intake: demoIntake,
+        result: {
+          ...base,
+          potential_issues: [],
+          escalated: false,
+          stats: { ...base.stats, potential_issues: 0 },
+        },
+      });
+    } else {
+      setLoaded({ intake: demoIntake, result: base });
+    }
+  }, [isDemo, lang, failureView, urlOverrides.stage, urlOverrides.perspective]);
 
-  const questions = intake.stage === "before" ? analysis.questions : lang === "es" ? AFTER_QUESTIONS_ES : AFTER_QUESTIONS_EN;
-  const allProts = intake.perspective === "landlord"
-    ? analysis.missing_protections.landlord
-    : [...analysis.missing_protections.renter, ...analysis.missing_protections.landlord.filter(p => p.helps === "both" && !analysis.missing_protections.renter.some(r => r.title === p.title))];
+  const [messageCopied, setMessageCopied] = useState(false);
+  const [messageDraft, setMessageDraft] = useState("");
+  const [rating, setRating] = useState<"up" | "down" | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportNote, setReportNote] = useState("");
+  const [includeScan, setIncludeScan] = useState(false);
+  const [reportSent, setReportSent] = useState(false);
+  const [reportSending, setReportSending] = useState(false);
 
-  const checkedCount = Object.values(checkedItems).filter(Boolean).length;
-  const highIssues = analysis.potential_issues.filter(i => i.severity === "high");
-  const medIssues = analysis.potential_issues.filter(i => i.severity === "medium");
-  const lowIssues = analysis.potential_issues.filter(i => i.severity === "low");
+  const stateCode = result?.state ?? intake?.state ?? "CA";
+  const stage: SigningStage = urlOverrides.stage ?? intake?.stage ?? "before";
+  const perspective: Perspective =
+    urlOverrides.perspective ?? intake?.perspective ?? "renter";
+  const isLandlord = perspective === "landlord";
+  const isSigned = stage === "already";
 
-  if (noData) {
+  const stateName = getStateDisplayName(stateCode, lang) || stateCode;
+  const stateObj = useMemo(() => getStateByCode(stateCode), [stateCode]);
+  const placeHasAuditedData = Boolean(stateObj?.hasAuditedFile);
+  const placeCoverage = useMemo(() => getPlaceCoverage(stateCode), [stateCode]);
+  const placeCheckedDateRaw = stateObj?.hasAuditedFile
+    ? (stateObj.lastChecked ?? placeCoverage.last_checked)
+    : placeCoverage.last_checked;
+  const placeCheckedDateFormatted = useMemo(() => {
+    const raw = placeCheckedDateRaw;
+    if (raw) return formatRuleDate(raw, lang) ?? raw;
+    return stateObj?.lawCheck ? stateObj.lawCheck.date[lang] : null;
+  }, [stateObj, placeCoverage, lang]);
+
+  const printCheckedMeta = placeCheckedDateFormatted
+    ? t("results_print_checked_meta")
+        .replace("{place}", stateName)
+        .replace("{date}", placeCheckedDateFormatted)
+    : t("results_print_unchecked_meta").replace("{place}", stateName);
+
+  usePageMeta(
+    t("meta_results_title").replace("{place}", stateName),
+    t("meta_results_desc"),
+    {
+      path: isDemo ? "/results/demo" : `/results/${routeId}`,
+      lang,
+      pageType: "report",
+      breadcrumbs: [
+        { name: "Check the Lease", path: "/" },
+        {
+          name: t("results_eyebrow"),
+          path: isDemo ? "/results/demo" : `/results/${routeId}`,
+        },
+      ],
+    },
+  );
+
+  const sortedIssues = useMemo(() => {
+    if (!result) return [];
+    return [...result.potential_issues].sort(
+      (a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity],
+    );
+  }, [result]);
+
+  const counts = useMemo(() => {
+    const high = sortedIssues.filter((i) => i.severity === "high").length;
+    const medium = sortedIssues.filter((i) => i.severity === "medium").length;
+    const low = sortedIssues.filter((i) => i.severity === "low").length;
+    return {
+      flags: sortedIssues.length,
+      high,
+      medium,
+      low,
+      missing: result?.stats.missing_protections ?? 0,
+      questions: result?.questions.length ?? 0,
+    };
+  }, [sortedIssues, result]);
+
+  useEffect(() => {
+    if (!result) return;
+    const eventProps = {
+      state: result.state,
+      language: lang,
+      perspective,
+      stage,
+      issue_count: counts.flags,
+      high_count: counts.high,
+      medium_count: counts.medium,
+      low_count: counts.low,
+      missing_count: counts.missing,
+      question_count: counts.questions,
+      escalated: result.escalated,
+      mode: result.mode,
+    };
+    track("report_shown", eventProps);
+    track("results_viewed", eventProps);
+  }, [
+    result,
+    lang,
+    perspective,
+    stage,
+    counts.flags,
+    counts.high,
+    counts.medium,
+    counts.low,
+    counts.missing,
+    counts.questions,
+  ]);
+
+  const allProts = useMemo(() => {
+    if (!result) return [];
+    const renterProts = result.missing_protections.renter ?? [];
+    const landlordProts = result.missing_protections.landlord ?? [];
+    return isLandlord
+      ? landlordProts
+      : [
+          ...renterProts,
+          ...landlordProts.filter(
+            (p) =>
+              p.helps === "both" &&
+              !renterProts.some((r) => r.title === p.title),
+          ),
+        ];
+  }, [result, isLandlord]);
+
+  const questions = result?.questions ?? [];
+
+  // Tailor "What to do" strictly by (perspective, stage):
+  // - Landlord: check with a lawyer, never draft replacement clauses
+  // - Signed + renter: signing does not change the law, get free legal help, never say void/unenforceable
+  // - Not signed + renter: ask for the clause to be changed
+  const getFindingWhatToDo = (issue: PotentialIssue): string => {
+    if (isLandlord) {
+      return t("flag_landlord_action");
+    }
+    if (isSigned) {
+      return t("flag_signed_renter_action");
+    }
+    return issue.what_you_can_do || t("flag_default_renter_action");
+  };
+
+  // Tailor editable copy message strictly by (perspective, stage) with place name + checked date from data.
+  // Built from a translator + issues so the Spanish page can also offer an English copy.
+  const buildCopyMessage = (
+    tr: (key: string) => string,
+    issues: PotentialIssue[],
+    qs: string[],
+    place: string,
+    checkedDate: string | null,
+  ): string => {
+    if (isLandlord) {
+      const intro = checkedDate
+        ? tr("results_msg_landlord_intro_checked").replace("{place}", place).replace("{date}", checkedDate)
+        : tr("results_msg_landlord_intro_unchecked").replace("{place}", place);
+      const bullets = issues.map((item) => {
+        const loc = item.location ? `[${item.location}] ` : "";
+        const cit = item.citation ? ` (${item.citation})` : "";
+        return `- ${loc}${item.title}${cit}`;
+      });
+      return [intro, "", ...bullets, "", tr("results_msg_landlord_close")].join("\n");
+    }
+    const intro = isSigned
+      ? checkedDate
+        ? tr("results_msg_signed_intro_checked").replace("{place}", place).replace("{date}", checkedDate)
+        : tr("results_msg_signed_intro_unchecked").replace("{place}", place)
+      : checkedDate
+        ? tr("results_msg_intro_checked").replace("{place}", place).replace("{date}", checkedDate)
+        : tr("results_msg_intro_unchecked").replace("{place}", place);
+    const bullets = qs.map((q) => `- ${q}`);
+    return [intro, "", ...bullets, "", tr("results_msg_thanks")].join("\n");
+  };
+
+  const defaultCopyMessage = useMemo(
+    () => buildCopyMessage(t as (key: string) => string, sortedIssues, questions, stateName, placeCheckedDateFormatted),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLandlord, isSigned, sortedIssues, questions, lang, stateName, placeCheckedDateFormatted, t],
+  );
+
+  // English copy for the Spanish page. Only offered when an English version of the
+  // report exists (the sample report); live reports are read in one language.
+  const englishCopyMessage = useMemo(() => {
+    if (lang !== "es" || !isDemo || !intake || failureView) return null;
+    const enResult = buildMockScanResult({ ...intake, language: "en" }, "demo");
+    const enIssues = [...enResult.potential_issues].sort(
+      (a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity],
+    );
+    const enDate = placeCheckedDateRaw ? (formatRuleDate(placeCheckedDateRaw, "en") ?? placeCheckedDateRaw) : null;
+    return buildCopyMessage(tEn as (key: string) => string, enIssues, enResult.questions ?? [], getStateDisplayName(stateCode, "en") || stateCode, enDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, isDemo, intake, failureView, isLandlord, isSigned, stateCode]);
+
+  useEffect(() => {
+    setMessageDraft(defaultCopyMessage);
+  }, [defaultCopyMessage]);
+
+  // Designed empty & failure states (?view=clean | not-a-lease | wrong-state | error | unreadable)
+  if (failureView && failureView !== "slow") {
+    const stateConfig = {
+      clean: {
+        bg: "bg-[var(--forest)] text-[var(--on-dark)]",
+        surface: "dark" as const,
+        title: t("results_clean_title"),
+        body: t("results_clean_body"),
+        cta: t("results_check_another"),
+        href: "/check",
+        isAlert: false,
+      },
+      "not-a-lease": {
+        bg: "bg-[var(--sun)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("results_not_lease_title"),
+        body: t("results_not_lease_body"),
+        cta: t("results_not_lease_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+      "wrong-state": {
+        bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+        surface: "dark" as const,
+        title: t("results_wrong_state_title"),
+        body: t("results_wrong_state_body"),
+        cta: t("results_wrong_state_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+      "unsupported-place": {
+        bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+        surface: "dark" as const,
+        title: t("results_unsupported_place_title"),
+        body: t("results_unsupported_place_body"),
+        cta: t("results_wrong_state_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+      error: {
+        bg: "bg-[var(--burgundy)] text-[var(--on-dark)]",
+        surface: "dark" as const,
+        title: t("state_error_title"),
+        body: t("results_error_body"),
+        cta: t("state_retry"),
+        href: "/check",
+        isAlert: true,
+      },
+      unreadable: {
+        bg: "bg-[var(--clay)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("results_unreadable_title"),
+        body: t("results_unreadable_body"),
+        cta: t("results_not_lease_cta"),
+        href: "/check",
+        isAlert: true,
+      },
+    }[failureView];
+
     return (
-      <div className="ctl-page" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bone)", color: "var(--color-ink)" }}>
+      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
         <SkipLink />
         <Nav />
-        <main id="main" style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "clamp(48px,8vw,96px) 24px" }} role="main">
-          <div style={{ maxWidth: 460, textAlign: "center" }}>
-            <div aria-hidden="true" style={{ marginBottom: 28, display: "flex", justifyContent: "center" }}><HomeFinal size={120} /></div>
-            <h1 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(28px,4vw,40px)", letterSpacing: "-0.03em", lineHeight: 1.05, margin: "0 0 14px" }}>
-              {lang === "es" ? "No hay análisis todavía." : "No analysis yet."}
-            </h1>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(14px,1.6vw,16px)", color: "var(--color-ink-muted)", lineHeight: 1.6, margin: "0 0 28px" }}>
-              {lang === "es"
-                ? "Sube un contrato y te mostraremos lo que dice — en segundos, y nunca lo guardamos."
-                : "Upload a lease and we'll show you what's in it — in seconds, and we never store it."}
-            </p>
-            <a href="/upload" style={{ display: "inline-flex", alignItems: "center", gap: 10, fontFamily: "var(--app-font-sans)", fontWeight: 700, fontSize: 14, textTransform: "uppercase", letterSpacing: "0.08em", color: "#FBF8F1", backgroundColor: "#1E3A5F", border: "2.5px solid #171717", borderRadius: 999, padding: "16px 32px", textDecoration: "none", boxShadow: "4px 4px 0 0 #171717" }}>
-              {lang === "es" ? "Leer mi contrato →" : "Read my lease →"}
-            </a>
+        <main
+          id="main"
+          data-surface={stateConfig.surface}
+          className={`flex flex-1 items-center justify-center py-16 ${stateConfig.bg}`}
+          role="main"
+        >
+          <div className="ctl-container ctl-measure">
+            <div
+              data-surface="light"
+              role={stateConfig.isAlert ? "alert" : "status"}
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10"
+            >
+              <ReportStateVisual kind={failureView} />
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
+                {stateConfig.title}
+              </h1>
+              <p className="ctl-lead m-0 mb-7 max-w-md text-[var(--ink-2)]">
+                {stateConfig.body}
+              </p>
+              <Button href={stateConfig.href} variant="primary" size="lg">
+                {stateConfig.cta}
+              </Button>
+            </div>
           </div>
         </main>
         <Footer />
@@ -335,443 +610,661 @@ export default function Results() {
     );
   }
 
-  return (
-    <div className="ctl-page" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bone)", color: "var(--color-ink)" }}>
-      <SkipLink />
-      <Nav showAnalyseAnother={true} />
-
-      <main id="main" style={{ flex: 1, width: "100%" }} role="main" aria-live="polite" aria-atomic="false">
-
-        <div style={{ background: "#1E3A5F", position: "relative", overflow: "hidden" }}>
-          <div style={{ maxWidth: 960, margin: "0 auto", padding: "clamp(40px,6vw,64px) clamp(24px,4vw,48px) clamp(32px,5vw,48px)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20, flexWrap: "wrap" }}>
-              <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "rgba(251,248,241,0.5)" }}>
-                {stateLabel} · {intake.stage === "before" ? t("results_pre_label") : t("results_post_label")} · {intake.perspective === "both" ? t("results_both_label") : intake.perspective === "renter" ? t("results_renter_label") : t("results_landlord_label")}
-              </span>
-            </div>
-
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 12, backgroundColor: verdictBg, border: `2.5px solid ${verdictColor}`, borderRadius: 16, padding: "14px 20px", marginBottom: 20, boxShadow: `4px 4px 0 0 ${verdictColor}` }}>
-              <SevDot color={verdictColor} size={16} />
-              <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: verdictColor }}>
-                {verdictBadge}
-              </span>
-            </div>
-
-            <h1 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(34px, 5.5vw, 64px)", letterSpacing: "-0.03em", lineHeight: 1.0, color: "#FBF8F1", margin: "0 0 14px" }}>
-              {verdictLabel}
-            </h1>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(14px,1.6vw,17px)", color: "rgba(251,248,241,0.65)", lineHeight: 1.6, margin: "0 0 clamp(28px,4vw,44px)", maxWidth: 560 }}>
-              {verdictSub}
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr 1fr", gap: 10, maxWidth: 720 }} className="results-stats-grid">
-              {[
-                { n: analysis.stats.potential_issues, label: t("results_stat_issues"), color: analysis.stats.potential_issues > 0 ? "#7A2C3D" : "#5A8B7A" },
-                { n: analysis.stats.missing_protections, label: t("results_stat_missing"), color: "#C97A4A" },
-                { n: analysis.stats.questions, label: intake.stage === "before" ? t("results_stat_q_before") : t("results_stat_q_after"), color: "#1E3A5F" },
-              ].map((statTile, i) => {
-                const hero = i === 0;
-                return (
-                  <div key={i} style={{ background: hero ? statTile.color : "var(--color-bone)", border: "2.5px solid #171717", borderRadius: 16, padding: "clamp(16px,2.5vw,24px)", boxShadow: `4px 4px 0 0 ${hero ? "#171717" : statTile.color}` }}>
-                    <div style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: hero ? "clamp(52px,9vw,82px)" : "clamp(36px,6vw,54px)", color: hero ? "#FBF8F1" : statTile.color, letterSpacing: "-0.04em", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{statTile.n}</div>
-                    <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, color: hero ? "rgba(251,248,241,0.78)" : "var(--color-ink-muted)", marginTop: 6, lineHeight: 1.45, whiteSpace: "pre-line" }}>{statTile.label}</div>
-                  </div>
-                );
-              })}
+  if (reportLoading || failureView === "slow") {
+    return (
+      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
+        <SkipLink />
+        <Nav />
+        <main
+          id="main"
+          className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16"
+          role="main"
+        >
+          <div className="ctl-container ctl-measure">
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="report-slow-state"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10"
+            >
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
+                {t("results_loading_title")}
+              </h1>
+              <p className="ctl-lead m-0 mb-7 max-w-md text-[var(--ink-2)]">
+                {reportSlow || failureView === "slow"
+                  ? t("results_slow_body")
+                  : t("check_progress_wait")}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => setFetchRetryKey((n) => n + 1)}
+                >
+                  {t("state_retry")}
+                </Button>
+                <Button href="/check" variant="secondary" size="md">
+                  {t("nav_check_lease")}
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
-        {leaseText && (
-          <div style={{ maxWidth: 960, margin: "0 auto", padding: "clamp(32px,5vw,48px) clamp(24px,4vw,48px)", borderBottom: "2.5px solid #171717" }}>
-            <button
-              onClick={() => setPreviewExpanded(!previewExpanded)}
-              style={{
-                width: "100%",
-                padding: "18px 22px",
-                backgroundColor: "#F0F6F4",
-                border: "2.5px solid #5A8B7A",
-                borderRadius: 14,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: previewExpanded ? 14 : 0,
-                transition: "box-shadow 0.2s ease, transform 0.16s cubic-bezier(0.16,1,0.3,1)",
-                boxShadow: previewExpanded ? "4px 4px 0 0 #5A8B7A" : "2px 2px 0 0 #5A8B7A",
-              }}
-              aria-expanded={previewExpanded}
+  if (!result) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
+        <SkipLink />
+        <Nav />
+        <main
+          id="main"
+          className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16"
+          role="main"
+        >
+          <div className="ctl-container ctl-measure">
+            <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10">
+              <ReportStateVisual kind="empty" />
+              <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
+                {t("results_empty_title")}
+              </h1>
+              <p className="ctl-lead m-0 mb-7 max-w-md text-[var(--ink-2)]">
+                {t("results_empty_body")}
+              </p>
+              <Button href="/check" variant="primary" size="lg">
+                {t("nav_check_lease")}
+              </Button>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  // (a) Verdict: ONE clear sentence + semantic colour band + one counts line
+  const verdictSentence =
+    counts.flags === 0
+      ? t("results_clean_title")
+      : counts.high > 0
+        ? lang === "es"
+          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar, incluidas ${counts.high} de riesgo alto.`
+          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check, including ${counts.high} high risk.`
+        : lang === "es"
+          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar en tu contrato.`
+          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check in your lease.`;
+
+  const countItems = [
+    counts.high > 0
+      ? {
+          key: "high",
+          label: `${counts.high} ${t("results_count_high")}`,
+          dotClass: "bg-[var(--risk-high)]",
+        }
+      : null,
+    counts.medium > 0
+      ? {
+          key: "medium",
+          label: `${counts.medium} ${t("results_count_medium")}`,
+          dotClass: "bg-[var(--risk-medium)]",
+        }
+      : null,
+    counts.low > 0
+      ? {
+          key: "low",
+          label: `${counts.low} ${t("results_count_low")}`,
+          dotClass: "bg-[var(--risk-low)]",
+        }
+      : null,
+  ].filter((item): item is { key: string; label: string; dotClass: string } =>
+    Boolean(item),
+  );
+
+  const headerMetaLine =
+    isDemo && !placeHasAuditedData
+      ? `${stateName} · ${t("results_demo_badge")}`
+      : printCheckedMeta;
+
+  const hasUnconfirmed = sortedIssues.some((issue) => {
+    const status =
+      issue.verification_status ??
+      (issue.rule_ids[0]
+        ? result.rule_verifications?.[issue.rule_ids[0]]
+        : undefined);
+    return status === "unverified" || !placeHasAuditedData;
+  });
+
+  const [englishCopied, setEnglishCopied] = useState(false);
+  const handleCopyEnglish = async () => {
+    if (!englishCopyMessage) return;
+    try {
+      await navigator.clipboard.writeText(englishCopyMessage);
+      setEnglishCopied(true);
+      setTimeout(() => setEnglishCopied(false), 2500);
+    } catch {
+      /* ignore */
+    }
+    track("exported_or_copied", { state: stateCode, language: lang, action: "copy_message_english" });
+  };
+
+  const handleCopyMessage = async () => {
+    const text = messageDraft.trim() || defaultCopyMessage;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ text });
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+      setMessageCopied(true);
+      setTimeout(() => setMessageCopied(false), 2500);
+    } catch {
+      /* ignore */
+    }
+    track("copy_message_used", {
+      state: stateCode,
+      language: lang,
+      perspective,
+      stage,
+    });
+    track("exported_or_copied", {
+      state: stateCode,
+      language: lang,
+      action: "copy_message",
+    });
+  };
+
+  const handlePrint = () => {
+    track("exported_or_copied", {
+      state: stateCode,
+      language: lang,
+      action: "print",
+    });
+    window.print();
+  };
+
+  const handleRating = async (next: "up" | "down") => {
+    setRating(next);
+    track("feedback_given", { state: stateCode, language: lang, rating: next });
+    try {
+      await submitFeedback({ scanId: result.id, kind: "rating", rating: next });
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleWrongResultSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReportSending(true);
+    try {
+      await submitFeedback({
+        scanId: result.id,
+        kind: "wrong_result",
+        comment: reportNote.trim() || undefined,
+        includeScan,
+      });
+      track("wrong_result_reported", {
+        state: stateCode,
+        language: lang,
+        include_scan: includeScan,
+      });
+      setReportSent(true);
+      setReportNote("");
+    } finally {
+      setReportSending(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
+      <SkipLink />
+      <Nav />
+
+      <main id="main" className="flex-1" role="main">
+        {/* (1) HEADER BAND: always brand forest green, cream text, no maroon, no warning box */}
+        <section
+          aria-labelledby="results-heading"
+          data-surface="dark"
+          data-testid="results-verdict-band"
+          data-verdict-tone="forest"
+          className="border-b border-[var(--ink)] bg-[var(--forest)] py-8 text-[var(--on-dark)] sm:py-14"
+        >
+          <div className="ctl-container ctl-measure">
+            <p
+              data-testid="report-print-meta"
+              className="ctl-small m-0 mb-2.5 font-medium text-[var(--on-dark-2)] sm:mb-3"
             >
-              <span style={{ fontFamily: "var(--app-font-sans)", fontWeight: 600, fontSize: 15, color: "#5A8B7A", textAlign: "left" }}>
-                {lang === "es" ? "Vista previa del contrato" : "Lease preview"}
-              </span>
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" style={{ transform: previewExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s ease" }}>
-                <path d="M5 8L10 13L15 8" stroke="#5A8B7A" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </button>
+              {headerMetaLine}
+            </p>
+            <h1
+              id="results-heading"
+              className="ctl-display m-0 text-[34px] leading-[1.06] text-[var(--on-dark)] sm:text-[length:var(--text-display)] sm:leading-[var(--leading-display)]"
+            >
+              {verdictSentence}
+            </h1>
+            {countItems.length > 0 && (
+              <p
+                data-testid="results-counts-line"
+                className="ctl-lead m-0 mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-[var(--on-dark)]"
+              >
+                {countItems.map((item, idx) => (
+                  <span
+                    key={item.key}
+                    className="inline-flex items-center gap-2"
+                  >
+                    {idx > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="text-[var(--on-dark-muted)]"
+                      >
+                        ·
+                      </span>
+                    )}
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-[var(--paper)]/55 ${item.dotClass}`}
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                ))}
+              </p>
+            )}
+            <p
+              data-testid="results-may-miss"
+              className="ctl-body m-0 mt-4 text-[var(--on-dark)]"
+            >
+              {t("results_may_miss")}
+            </p>
+            <p className="ctl-small m-0 mt-2 text-[var(--on-dark-2)]">
+              {t("notice_title")}
+            </p>
 
-            {previewExpanded && (
-              <div style={{ backgroundColor: "var(--color-bone)", border: "2.5px solid #5A8B7A", borderRadius: 14, padding: "22px 26px", boxShadow: "4px 4px 0 0 #5A8B7A" }}>
-                <div style={{ fontFamily: "var(--app-font-mono)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "#5A8B7A", marginBottom: 14 }}>
-                  {lang === "es" ? "Primeras líneas del documento" : "First excerpt from your lease"}
-                </div>
-                <div style={{
-                  fontFamily: "var(--app-font-sans)",
-                  fontSize: 13,
-                  color: "var(--color-ink)",
-                  lineHeight: 1.7,
-                  backgroundColor: "rgba(90,139,122,0.05)",
-                  padding: "16px 18px",
-                  borderRadius: 10,
-                  border: "1px solid rgba(90,139,122,0.15)",
-                  maxHeight: 280,
-                  overflowY: "auto",
-                  whiteSpace: "pre-wrap",
-                  wordWrap: "break-word",
-                  letterSpacing: "0.3px"
-                }}>
-                  {leaseText}
-                </div>
-                <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, color: "var(--color-ink-muted)", marginTop: 12, fontStyle: "italic" }}>
-                  {lang === "es" ? "El análisis anterior se basó en este contenido. Usa esta vista previa para verificar cómo fueron interpretadas las cláusulas clave." : "The analysis above is based on this content. Use this preview to see how key clauses were interpreted."}
-                </div>
+            {/* Plain cream warning text directly in the forest band, NO box */}
+            {hasUnconfirmed && (
+              <div
+                role="note"
+                data-testid="report-unconfirmed-banner"
+                className="mt-5 border-t border-[var(--on-dark-border)] pt-4 text-[var(--on-dark)]"
+              >
+                <p className="ctl-body m-0 text-[var(--on-dark)]">
+                  {t("results_unconfirmed_banner").replace(
+                    "{place}",
+                    stateName,
+                  )}
+                </p>
+                <p className="m-0 mt-1">
+                  <a
+                    href={`/states/${stateCode.toLowerCase()}#legalaid-heading`}
+                    className="ctl-body inline-flex min-h-[44px] items-center font-semibold text-[var(--on-dark)] underline underline-offset-4 hover:text-[var(--sun)]"
+                  >
+                    {t("flag_get_help_link")}
+                  </a>
+                </p>
               </div>
             )}
           </div>
-        )}
+        </section>
 
-        {/* ── Sticky section nav ── */}
-        <div style={{ position: "sticky", top: 62, zIndex: 30, backgroundColor: "rgba(251,248,241,0.97)", borderBottom: "1.5px solid rgba(23,23,23,0.08)", backdropFilter: "blur(8px)" }}>
-          <div style={{ maxWidth: 960, margin: "0 auto", padding: "0 clamp(24px,4vw,48px)", display: "flex", overflowX: "auto" }}>
-            {[
-              { id: "section-action", label: lang === "es" ? "Plan" : "Action plan" },
-              { id: "section-terms", label: lang === "es" ? "Términos" : "Key terms" },
-              { id: "section-issues", label: lang === "es" ? "Riesgos" : "Issues" },
-              { id: "section-protections", label: lang === "es" ? "Vacíos" : "Gaps" },
-            ].map(({ id, label }) => {
-              const isActive = activeSection === id;
-              return (
-                <a
-                  key={id}
-                  href={`#${id}`}
-                  style={{
-                    fontFamily: "var(--app-font-sans)",
-                    fontSize: 12,
-                    fontWeight: isActive ? 600 : 400,
-                    color: isActive ? "var(--color-ink)" : "var(--color-ink-muted)",
-                    textDecoration: "none",
-                    padding: "12px 16px",
-                    borderBottom: `2px solid ${isActive ? "var(--color-ink)" : "transparent"}`,
-                    transition: "color 0.12s, border-color 0.12s",
-                    whiteSpace: "nowrap",
-                    display: "block",
-                  }}
+        {/* (2) READING WIDTH: 712px report body on the logo edge */}
+        <div className="ctl-container ctl-measure py-12 sm:py-16">
+          <div className="flex flex-col gap-14 sm:gap-16">
+            {/* (3) AT A GLANCE: no card, no shadow; 3-col desktop / 2-col phone between two 1px ink rules */}
+            {result.key_terms.length > 0 && (
+              <section id="section-terms" aria-labelledby="terms-heading">
+                <h2
+                  id="terms-heading"
+                  className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
                 >
-                  {label}
-                </a>
-              );
-            })}
-          </div>
-        </div>
-
-        <div style={{ maxWidth: 960, margin: "0 auto", padding: "0 clamp(24px,4vw,48px) clamp(48px,6vw,80px)" }}>
-
-          <div id="section-action" style={{ scrollMarginTop: 110 }} />
-          <section aria-labelledby="action-heading" style={{ marginBottom: "clamp(48px,7vw,80px)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#1E3A5F", border: "2px solid #171717", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <span style={{ fontFamily: "var(--app-font-mono)", fontWeight: 700, fontSize: 13, color: "#FBF8F1" }}>1</span>
-              </div>
-              <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--color-ink-muted)" }}>{lang === "es" ? "Empieza aquí" : "START HERE"}</span>
-            </div>
-            <h2 id="action-heading" style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(26px,3.5vw,36px)", color: "var(--color-ink)", letterSpacing: "-0.025em", margin: "0 0 6px" }}>
-              {lang === "es" ? "Tu plan de acción" : "Your action plan"}
-            </h2>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 14, color: "var(--color-ink-muted)", marginBottom: 24, lineHeight: 1.5 }}>
-              {intake.stage === "before"
-                ? (lang === "es" ? "Completa estos pasos antes de firmar." : "Complete these steps before you sign.")
-                : (lang === "es" ? "Implementa estas prácticas mientras vives aquí." : "Implement these practices while you live here.")}
-            </p>
-
-            <div style={{ marginBottom: 20, display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ flex: 1, height: 10, backgroundColor: "rgba(30,58,95,0.1)", borderRadius: 999, border: "1.5px solid rgba(30,58,95,0.2)", overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${(checkedCount / questions.length) * 100}%`, backgroundColor: "#1E3A5F", borderRadius: 999, transition: "width 0.4s cubic-bezier(0.16,1,0.3,1)" }} />
-              </div>
-              <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 11, fontWeight: 700, color: "#1E3A5F", flexShrink: 0, minWidth: 48, textAlign: "right" }}>
-                {checkedCount}/{questions.length}
-              </span>
-            </div>
-
-            <div style={{ border: "2.5px solid #171717", borderRadius: 18, overflow: "hidden", boxShadow: "6px 6px 0 0 #171717" }}>
-              {questions.map((q, i) => {
-                const done = checkedItems[i];
-                return (
-                  <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 18, padding: "22px 26px", backgroundColor: done ? "rgba(30,58,95,0.04)" : "var(--color-bone)", borderBottom: i === questions.length - 1 ? "none" : "1.5px solid rgba(23,23,23,0.08)", transition: "background-color 0.2s ease" }}>
-                    <Checkbox checked={!!done} onChange={() => setCheckedItems(prev => ({ ...prev, [i]: !prev[i] }))} />
-                    <div style={{ flex: 1, paddingTop: 2 }}>
-                      <span style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(14px,1.7vw,16px)", color: done ? "var(--color-ink-muted)" : "var(--color-ink)", lineHeight: 1.6, textDecoration: done ? "line-through" : "none", opacity: done ? 0.55 : 1, transition: "color 0.2s ease, opacity 0.2s ease" }}>
-                        {q}
-                      </span>
+                  {t("results_section_terms")}
+                </h2>
+                <dl
+                  data-testid="results-glance-list"
+                  className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--ink)] py-5 sm:grid-cols-3"
+                >
+                  {result.key_terms.map((term, idx) => (
+                    <div key={`${term.label}-${idx}`} className="min-w-0">
+                      <dt className="font-sans text-[13px] font-bold text-[var(--ink-2)]">
+                        {term.label.charAt(0) +
+                          term.label.slice(1).toLowerCase()}
+                      </dt>
+                      <dd className="ctl-h3 m-0 mt-1 text-[var(--ink)]">
+                        {term.value}
+                      </dd>
                     </div>
-                    <div style={{ width: 28, height: 28, borderRadius: "50%", backgroundColor: "rgba(23,23,23,0.05)", border: "1.5px solid rgba(23,23,23,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}>
-                      <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 10, fontWeight: 700, color: "var(--color-ink-muted)" }}>{i + 1}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                  ))}
+                </dl>
+              </section>
+            )}
 
-          {(intake.perspective === "landlord" || intake.perspective === "both") && (
-            <>
-              <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: "clamp(32px,5vw,48px)", marginTop: "clamp(48px,7vw,80px)" }}>
-                <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
-                <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.2em", color: "rgba(23,23,23,0.25)", flexShrink: 0 }}>
-                  {lang === "es" ? "para propietarios" : "for landlords"}
-                </span>
-                <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
-              </div>
-              <ComplianceScorePanel analysis={analysis} lang={lang} />
-            </>
-          )}
+            {/* (4) FINDINGS: no cards, no shadows, no tints; 48px space and 1px rule between findings */}
+            <section id="section-flags" aria-labelledby="flags-heading">
+              <h2
+                id="flags-heading"
+                className="ctl-h2 m-0 mb-6 text-[var(--ink)]"
+              >
+                {t("results_section_flags")} ({counts.flags})
+              </h2>
 
-          <div id="section-terms" style={{ scrollMarginTop: 110 }} />
-          <section aria-labelledby="terms-heading" style={{ marginBottom: "clamp(48px,7vw,80px)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#1E3A5F", border: "2px solid #171717", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <span style={{ fontFamily: "var(--app-font-mono)", fontWeight: 700, fontSize: 13, color: "#FBF8F1" }}>2</span>
-              </div>
-              <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--color-ink-muted)" }}>{t("results_section01_eyebrow")}</span>
-            </div>
-            <h2 id="terms-heading" style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(26px,3.5vw,36px)", color: "var(--color-ink)", letterSpacing: "-0.025em", margin: "0 0 6px" }}>
-              {t("results_section01_heading")}
-            </h2>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 14, color: "var(--color-ink-muted)", marginBottom: 24, lineHeight: 1.5 }}>
-              {lang === "es" ? "Los números más importantes del contrato. Usa estos para comparar con la ley de tu estado." : "The key numbers from your lease. Use these to compare against state law and typical terms."}
-            </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 10 }} className="action-cards-grid">
-              {analysis.key_terms.map((term, i) => (
-                <div key={i} style={{ backgroundColor: "var(--color-bone)", border: "2.5px solid #171717", borderRadius: 14, padding: "20px 22px", boxShadow: "4px 4px 0 0 #171717", position: "relative", overflow: "hidden" }}>
-                  <div style={{ position: "absolute", bottom: -6, right: 12, fontFamily: "var(--app-font-serif)", fontWeight: 900, fontSize: 80, color: "rgba(23,23,23,0.03)", lineHeight: 1, userSelect: "none", pointerEvents: "none" }}>{i + 1}</div>
-                  <div style={{ fontFamily: "var(--app-font-mono)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--color-sage)", marginBottom: 10 }}>{term.label}</div>
-                  <div style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(18px,2.5vw,22px)", color: "var(--color-ink)", letterSpacing: "-0.02em", lineHeight: 1.25 }}>{term.value}</div>
+              {sortedIssues.length === 0 ? (
+                <div className="border-y border-[var(--ink)] py-6">
+                  <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">
+                    {t("results_clean_title")}
+                  </h3>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">
+                    {t("results_clean_body")}
+                  </p>
                 </div>
-              ))}
-            </div>
-          </section>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: "clamp(32px,5vw,48px)" }}>
-            <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
-            <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.2em", color: "rgba(23,23,23,0.25)", flexShrink: 0 }}>
-              {lang === "es" ? "riesgos encontrados" : "risks by severity"}
-            </span>
-            <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
-          </div>
-
-          <div id="section-issues" style={{ scrollMarginTop: 110 }} />
-          <section aria-labelledby="issues-heading" style={{ marginBottom: "clamp(48px,7vw,80px)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#7A2C3D", border: "2px solid #171717", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <span style={{ fontFamily: "var(--app-font-mono)", fontWeight: 700, fontSize: 13, color: "#FBF8F1" }}>3</span>
-              </div>
-              <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--color-ink-muted)" }}>{t("results_section02_eyebrow")}</span>
-            </div>
-            <h2 id="issues-heading" style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(26px,3.5vw,36px)", color: "var(--color-ink)", letterSpacing: "-0.025em", margin: "0 0 6px" }}>
-              {t("results_section02_heading")}
-            </h2>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 14, color: "var(--color-ink-muted)", marginBottom: 28, lineHeight: 1.5 }}>
-              {lang === "es" ? "Problemas agrupados por urgencia. Prioriza los riesgos altos primero." : "Problems grouped by urgency. Address high-risk issues first."}
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {[
-                { severity: "high" as const, issues: highIssues },
-                { severity: "medium" as const, issues: medIssues },
-                { severity: "low" as const, issues: lowIssues },
-              ].map(({ severity, issues }) => issues.length > 0 && (
-                <div key={severity}>
-                  <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: SEV_COLORS[severity].color, marginBottom: 10 }}>
-                    {severity === "high" && (lang === "es" ? "Riesgos altos. Act ahora" : "HIGH RISK. Address immediately")}
-                    {severity === "medium" && (lang === "es" ? "Riesgos medianos. Aclarar" : "MEDIUM RISK. Clarify in writing")}
-                    {severity === "low" && (lang === "es" ? "Riesgos bajos. Ten en mente" : "LOW RISK. Keep in mind")}
-                  </div>
-                  {issues.map((issue, i) => {
-                    const s = getSev(severity, t);
-                    const citationShown = expandedCitations[`${severity}-${i}`];
+              ) : (
+                <div className="divide-y divide-[var(--ink)]/25">
+                  {sortedIssues.map((issue) => {
+                    const matchedRule =
+                      findRuleById(issue.rule_ids[0]) ??
+                      (issue.citation
+                        ? findRuleByCitation(stateCode, issue.citation)
+                        : null);
+                    const effectiveVerification = !placeHasAuditedData
+                      ? "unverified"
+                      : (issue.verification_status ??
+                        (issue.rule_ids[0]
+                          ? result.rule_verifications?.[issue.rule_ids[0]]
+                          : undefined));
                     return (
-                      <article key={i} style={{ backgroundColor: "var(--color-bone)", border: "2.5px solid #171717", borderTop: `7px solid ${s.border}`, borderRadius: 18, overflow: "hidden", boxShadow: s.shadow, marginBottom: 12 }}>
-                        <div style={{ padding: "22px 26px 0" }}>
-                          <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(19px,2.8vw,24px)", color: "var(--color-ink)", letterSpacing: "-0.02em", lineHeight: 1.25, margin: "0 0 16px" }}>
-                            {issue.title}
-                          </h3>
-                        </div>
-                        <div style={{ margin: "0 26px 0", backgroundColor: s.bg, borderRadius: 12, padding: "14px 18px", border: `1.5px solid ${s.border}`, borderLeft: `4px solid ${s.border}` }}>
-                          <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(13px,1.5vw,15px)", color: "var(--color-ink)", lineHeight: 1.65, margin: 0 }}>{issue.explanation}</p>
-                        </div>
-                        <div style={{ margin: "10px 26px 0", display: "flex", alignItems: "flex-start", gap: 8, padding: "10px 14px", backgroundColor: s.bg, borderRadius: 8, border: `1px solid ${s.border}`, borderLeftWidth: 3 }}>
-                          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
-                            <path d="M1.5 7L5 10.5L11.5 2.5" stroke={s.color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                          <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 12, fontWeight: 600, color: s.color, lineHeight: 1.55 }}>
-                            {severity === "high"
-                              ? (lang === "es" ? "Pide que el arrendador corrija esto antes de firmar." : "Ask the landlord to fix this before you sign.")
-                              : severity === "medium"
-                              ? (lang === "es" ? "Pide aclaración por escrito antes de firmar." : "Ask the landlord to clarify this in writing.")
-                              : (lang === "es" ? "Tenlo en mente. Podría importar más adelante." : "Keep this in mind. It may matter later.")}
-                          </span>
-                        </div>
-                        <div style={{ padding: "14px 26px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-                          {issue.citation && (
-                            <button
-                              onClick={() => setExpandedCitations(prev => ({ ...prev, [`${severity}-${i}`]: !prev[`${severity}-${i}`] }))}
-                              style={{ display: "inline-flex", alignItems: "center", gap: 7, backgroundColor: "rgba(23,23,23,0.05)", border: "1.5px solid rgba(23,23,23,0.15)", borderRadius: 8, padding: "7px 13px", cursor: "pointer", fontFamily: "var(--app-font-mono)", fontSize: 11, color: "var(--color-ink)", transition: "border-color 0.15s, background-color 0.15s" }}
-                              aria-expanded={citationShown}
-                              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = s.border; (e.currentTarget as HTMLElement).style.backgroundColor = s.bg; }}
-                              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(23,23,23,0.15)"; (e.currentTarget as HTMLElement).style.backgroundColor = "rgba(23,23,23,0.05)"; }}
-                            >
-                              <span aria-hidden="true" style={{ fontSize: 12, color: s.color }}>§</span>
-                              {citationShown ? issue.citation : (lang === "es" ? "Ver la ley" : "See the law")}
-                              <span aria-hidden="true" style={{ fontSize: 9, opacity: 0.45 }}>{citationShown ? "▲" : "▼"}</span>
-                            </button>
+                      <div
+                        key={issue.id}
+                        className="py-12 first:pt-2 last:pb-0"
+                      >
+                        <FlagCard
+                          severity={issue.severity}
+                          title={issue.title}
+                          explanation={issue.explanation}
+                          whatYouCanDo={getFindingWhatToDo(issue)}
+                          quote={issue.original_quote}
+                          quoteLang={lang === "es" ? "en" : undefined}
+                          matchedPhrase={issue.matched_phrase}
+                          location={issue.location}
+                          cost={issue.cost}
+                          citation={issue.citation}
+                          rule={matchedRule}
+                          stateCode={stateCode}
+                          confidence={issue.confidence}
+                          verificationStatus={effectiveVerification}
+                          showPerCardUnverifiedNote={false}
+                          showLegalHelpLink={Boolean(
+                            stateCode &&
+                            !isLandlord &&
+                            (issue.escalated || isSigned),
                           )}
-                          <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, color: "var(--color-ink-muted)", fontStyle: "italic" }}>
-                            {lang === "es" ? "Solo información - no asesoría legal." : "Not legal advice - information only."}
-                          </span>
-                        </div>
-                      </article>
+                        />
+                      </div>
                     );
                   })}
                 </div>
-              ))}
-            </div>
-          </section>
+              )}
+            </section>
 
-          {allProts.length > 0 && (
-            <>
-              <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: "clamp(32px,5vw,48px)", marginTop: "clamp(48px,7vw,80px)" }}>
-                <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
-                <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.2em", color: "rgba(23,23,23,0.25)", flexShrink: 0 }}>
-                  {lang === "es" ? "lo que falta" : "gaps to address"}
-                </span>
-                <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
-              </div>
-
-              <div id="section-protections" style={{ scrollMarginTop: 110 }} />
-              <section aria-labelledby="protections-heading" style={{ marginBottom: "clamp(48px,7vw,80px)" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#C97A4A", border: "2px solid #171717", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <span style={{ fontFamily: "var(--app-font-mono)", fontWeight: 700, fontSize: 13, color: "#FBF8F1" }}>4</span>
-                  </div>
-                  <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--color-ink-muted)" }}>{t("results_section03_eyebrow")}</span>
-                </div>
-                <h2 id="protections-heading" style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(26px,3.5vw,36px)", color: "var(--color-ink)", letterSpacing: "-0.025em", margin: "0 0 6px" }}>
-                  {t("results_section03_heading")}
+            {/* (5) MISSING FROM THE LEASE: plain list with thin 1px rules (no bottom border to avoid double rule above Next steps) */}
+            {allProts.length > 0 && (
+              <section id="section-missing" aria-labelledby="missing-heading">
+                <h2
+                  id="missing-heading"
+                  className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
+                >
+                  {t("results_section_missing")} ({allProts.length})
                 </h2>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 14, color: "var(--color-ink-muted)", marginBottom: 28, lineHeight: 1.5 }}>
-                  {t("results_section03_sub")}
-                </p>
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  {allProts.map((item, i) => (
-                    <article key={i} style={{ backgroundColor: "var(--color-bone)", border: "2.5px solid #171717", borderTop: "6px solid #C97A4A", borderRadius: 16, padding: "20px 24px", boxShadow: "5px 5px 0 0 #171717", display: "flex", alignItems: "flex-start", gap: 16 }}>
-                      <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#C97A4A", border: "2px solid #171717", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}>
-                        <span style={{ fontFamily: "var(--app-font-mono)", fontWeight: 700, fontSize: 12, color: "#FBF8F1" }}>{i + 1}</span>
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(16px,2vw,19px)", color: "var(--color-ink)", letterSpacing: "-0.02em", margin: "0 0 7px" }}>{item.title}</h3>
-                        <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(23,23,23,0.72)", lineHeight: 1.65, margin: 0 }}>{item.explanation}</p>
-                      </div>
-                    </article>
+                <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-t border-[var(--ink)] p-0">
+                  {allProts.map((item, idx) => (
+                    <li key={idx} className="ctl-print-break-avoid py-4">
+                      <h3 className="m-0 mb-1 font-display text-[20px] font-medium leading-snug text-[var(--ink)]">
+                        {item.title}
+                      </h3>
+                      <p className="ctl-body m-0 text-[var(--ink-2)]">
+                        {item.explanation}
+                      </p>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
-            </>
-          )}
+            )}
 
-          {(analysis.parent_considerations?.length ?? 0) > 0 && (
-            <>
-              <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: "clamp(32px,5vw,48px)", marginTop: "clamp(48px,7vw,80px)" }}>
-                <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
-                <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.2em", color: "rgba(23,23,23,0.25)", flexShrink: 0 }}>
-                  {lang === "es" ? "para padres" : "for parents"}
-                </span>
-                <div style={{ flex: 1, height: "1.5px", backgroundColor: "rgba(23,23,23,0.1)" }} />
+            {/* Optional Parent notes: plain ruled list */}
+            {result.parent_considerations &&
+              result.parent_considerations.length > 0 && (
+                <section aria-labelledby="parents-heading">
+                  <h2
+                    id="parents-heading"
+                    className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
+                  >
+                    {t("results_section_parents")}
+                  </h2>
+                  <ul className="m-0 list-none divide-y divide-[var(--ink)]/20 border-t border-[var(--ink)] p-0">
+                    {result.parent_considerations.map((item, idx) => (
+                      <li key={idx} className="py-4">
+                        <h3 className="m-0 mb-1 font-display text-[20px] font-medium leading-snug text-[var(--ink)]">
+                          {item.title}
+                        </h3>
+                        <p className="ctl-body m-0 text-[var(--ink-2)]">
+                          {item.explanation}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+            {/* (6) NEXT STEPS: 1px rule above, simple 1px textarea, ONE forest primary hard-shadow button, secondary text buttons */}
+            <section
+              id="section-actions"
+              aria-labelledby="actions-heading"
+              className="border-t border-[var(--ink)] pt-10 ctl-no-print"
+            >
+              <h2
+                id="actions-heading"
+                className="ctl-h2 m-0 mb-5 text-[var(--ink)]"
+              >
+                {t("results_actions_heading")}
+              </h2>
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="landlord-message-draft"
+                  className="font-sans text-[13px] font-bold text-[var(--ink)]"
+                >
+                  {isLandlord
+                    ? t("results_msg_landlord_edit_label")
+                    : t("results_msg_edit_label")}
+                </label>
+                <textarea
+                  id="landlord-message-draft"
+                  rows={7}
+                  value={messageDraft}
+                  onChange={(e) => setMessageDraft(e.target.value)}
+                  className="min-h-[160px] w-full resize-y rounded-[4px] border border-[var(--ink)] bg-white px-3.5 py-3 font-sans text-[length:var(--text-body)] leading-relaxed text-[var(--ink)]"
+                />
               </div>
 
-              <section aria-labelledby="parent-heading" style={{ marginBottom: "clamp(48px,7vw,80px)" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#5A8B7A", border: "2px solid #171717", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <span style={{ fontFamily: "var(--app-font-mono)", fontWeight: 700, fontSize: 11, color: "#FBF8F1" }}>+</span>
-                  </div>
-                  <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "var(--color-ink-muted)" }}>{t("results_parent_eyebrow")}</span>
-                </div>
-                <h2 id="parent-heading" style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(26px,3.5vw,36px)", color: "var(--color-ink)", letterSpacing: "-0.025em", margin: "0 0 6px" }}>{t("results_parent_heading")}</h2>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 14, color: "var(--color-ink-muted)", marginBottom: 28, lineHeight: 1.5 }}>{t("results_parent_sub")}</p>
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  {analysis.parent_considerations!.map((item, i) => (
-                    <article key={i} style={{ backgroundColor: "var(--color-bone)", border: "2.5px solid #171717", borderTop: "6px solid #5A8B7A", borderRadius: 16, padding: "20px 24px", boxShadow: "5px 5px 0 0 #171717", display: "flex", alignItems: "flex-start", gap: 16 }}>
-                      <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: "#5A8B7A", border: "2px solid #171717", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 2 }}>
-                        <span style={{ fontFamily: "var(--app-font-mono)", fontWeight: 700, fontSize: 12, color: "#FBF8F1" }}>{i + 1}</span>
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(16px,2vw,19px)", color: "var(--color-ink)", letterSpacing: "-0.02em", margin: "0 0 7px" }}>{item.title}</h3>
-                        <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(23,23,23,0.72)", lineHeight: 1.65, margin: 0 }}>{item.explanation}</p>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
+              {/* Primary forest button carries the ONLY hard shadow on this page; Save as PDF & Check another lease are text buttons */}
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => void handleCopyMessage()}
+                >
+                  {messageCopied
+                    ? t("results_copied")
+                    : isLandlord
+                      ? t("results_msg_landlord_cta")
+                      : t("results_msg_cta")}
+                </Button>
 
-          {/* ── Resources teaser ── */}
-          <div style={{ backgroundColor: "#1E3A5F", border: "2.5px solid #171717", borderRadius: 18, padding: "clamp(24px,3.5vw,36px)", boxShadow: "6px 6px 0 0 #171717", marginBottom: "clamp(48px,7vw,80px)", marginTop: "clamp(48px,7vw,80px)" }}>
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "clamp(20px,3vw,40px)", flexWrap: "wrap" }}>
-              <div style={{ flex: "1 1 200px" }}>
-                <div style={{ fontFamily: "var(--app-font-mono)", fontSize: 9, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.18em", color: "rgba(251,248,241,0.4)", marginBottom: 10 }}>
-                  {lang === "es" ? "Recursos gratuitos" : "Free resources"}
-                </div>
-                <p style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(18px,2.5vw,24px)", color: "#FBF8F1", letterSpacing: "-0.025em", lineHeight: 1.25, margin: "0 0 10px" }}>
-                  {stateLabel} legal aid - free and nearby.
-                </p>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(251,248,241,0.55)", lineHeight: 1.65, margin: 0 }}>
-                  {lang === "es"
-                    ? "Encuentra abogados de inquilinos y asistencia legal gratuita en tu área."
-                    : "Find tenant lawyers and free legal aid organizations serving your area. No cost to browse."}
-                </p>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
-                <a href="/resources" style={{ display: "inline-flex", alignItems: "center", gap: 8, fontFamily: "var(--app-font-sans)", fontWeight: 700, fontSize: 13, textTransform: "uppercase" as const, letterSpacing: "0.06em", color: "#1E3A5F", backgroundColor: "#FBF8F1", border: "2.5px solid #FBF8F1", borderRadius: 999, padding: "12px 24px", textDecoration: "none", boxShadow: "4px 4px 0 0 rgba(251,248,241,0.2)", whiteSpace: "nowrap" as const }}>
-                  {lang === "es" ? "Ver recursos →" : "Find legal help →"}
+                {englishCopyMessage && (
+                  <button
+                    type="button"
+                    data-testid="results-copy-english"
+                    onClick={() => void handleCopyEnglish()}
+                    className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)] cursor-pointer"
+                  >
+                    {englishCopied ? t("results_copied") : t("results_copy_english")}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)] cursor-pointer"
+                >
+                  {t("results_print")}
+                </button>
+
+                <a
+                  href="/check"
+                  className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)]"
+                >
+                  {isDemo
+                    ? t("results_check_mine")
+                    : t("results_check_another")}
                 </a>
               </div>
-            </div>
-          </div>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "16px 0 clamp(32px,5vw,56px)", borderTop: "2.5px solid #171717", marginTop: "clamp(48px,7vw,80px)" }}>
-            <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(24px,3.5vw,36px)", color: "var(--color-ink)", letterSpacing: "-0.025em", marginBottom: 24, textAlign: "center" }}>
-              {lang === "es" ? "ahora ve a hacer de ese lugar tu hogar." : "now go make it home."}
-            </p>
-            <div aria-hidden="true"><HomeFinal size={140} /></div>
-            <a href="/upload" style={{ marginTop: 28, display: "inline-flex", alignItems: "center", gap: 10, fontFamily: "var(--app-font-sans)", fontWeight: 700, fontSize: 14, textTransform: "uppercase", letterSpacing: "0.08em", color: "#FBF8F1", backgroundColor: "#1E3A5F", border: "2.5px solid #171717", borderRadius: 999, padding: "16px 32px", textDecoration: "none", boxShadow: "4px 4px 0 0 #171717", transition: "transform 0.1s ease" }}>
-              {lang === "es" ? "Analizar otro contrato →" : "Check another lease →"}
-            </a>
-          </div>
+              <p className="ctl-small m-0 mt-4 text-[var(--ink-2)]">
+                {t("home_quiet")}
+              </p>
 
+              {/* Flagged-off slot for future "Email me a private link" box (renders nothing when OFF) */}
+              {FEATURE_FLAGS.emailPrivateLink ? (
+                <div data-testid="email-private-link-slot" className="mt-6" />
+              ) : null}
+            </section>
+
+            {/* Ask block stays behind liveAsk flag until live answers exist */}
+            {FEATURE_FLAGS.liveAsk && getApiMode() === "live" ? (
+              <section
+                id="section-ask"
+                aria-label={t("results_ask_heading")}
+                className="ctl-no-print"
+              >
+                <AskPanel
+                  stateCode={stateCode}
+                  stateName={stateName}
+                  scanId={result.id}
+                  heading={t("results_ask_heading")}
+                />
+              </section>
+            ) : null}
+
+            {/* Feedback: plain ruled footer row, no hard shadows */}
+            {/* Feedback is hidden on the sample report; it only makes sense on a real one. */}
+            {!isDemo && (
+              <section
+                aria-label={lang === "es" ? "Comentarios" : "Feedback"}
+                className="border-t border-[var(--ink)]/20 pt-8 ctl-no-print"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
+                      {lang === "es" ? "¿Te sirvió?" : "Helpful?"}
+                    </span>
+                    {(["up", "down"] as const).map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        aria-pressed={rating === val}
+                        onClick={() => void handleRating(val)}
+                        className={
+                          rating === val
+                            ? "min-h-[44px] rounded-[4px] border border-[var(--ink)] bg-[var(--ink)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] cursor-pointer"
+                            : "min-h-[44px] rounded-[4px] border border-[var(--ink)]/40 bg-transparent px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+                        }
+                      >
+                        {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportOpen((v) => !v);
+                      setReportSent(false);
+                    }}
+                    aria-expanded={reportOpen}
+                    className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] underline underline-offset-4 hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    {t("results_report_wrong")}
+                  </button>
+                </div>
+
+                {reportOpen && (
+                  <div className="mt-5 border-t border-[var(--ink)]/20 pt-5">
+                    <h2 className="ctl-h3 m-0 mb-3 text-[var(--ink)]">
+                      {t("results_report_heading")}
+                    </h2>
+                    {reportSent ? (
+                      <p
+                        role="status"
+                        className="ctl-body m-0 font-semibold text-[var(--action)]"
+                      >
+                        {t("results_report_sent")}
+                      </p>
+                    ) : (
+                      <form
+                        onSubmit={handleWrongResultSubmit}
+                        className="flex flex-col gap-4"
+                      >
+                        <div className="flex flex-col gap-1.5">
+                          <label
+                            htmlFor="wrong-result-note"
+                            className="font-sans text-[13px] font-bold text-[var(--ink)]"
+                          >
+                            {t("results_report_note_label")}
+                          </label>
+                          <textarea
+                            id="wrong-result-note"
+                            rows={3}
+                            value={reportNote}
+                            onChange={(e) => setReportNote(e.target.value)}
+                            className="min-h-[96px] w-full resize-y rounded-[4px] border border-[var(--ink)] bg-white px-3.5 py-2.5 font-sans text-[length:var(--text-body)] text-[var(--ink)]"
+                          />
+                        </div>
+                        <label
+                          htmlFor="include-scan-check"
+                          className="flex min-h-[44px] cursor-pointer items-center gap-3 font-sans text-[length:var(--text-small)] text-[var(--ink)]"
+                        >
+                          <input
+                            id="include-scan-check"
+                            type="checkbox"
+                            checked={includeScan}
+                            onChange={(e) => setIncludeScan(e.target.checked)}
+                            className="h-5 w-5 accent-[var(--forest)]"
+                          />
+                          <span>{t("results_report_include")}</span>
+                        </label>
+                        <div className="flex items-center gap-5">
+                          <button
+                            type="submit"
+                            disabled={reportSending}
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] border border-[var(--ink)] bg-[var(--forest)] px-5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--paper)] hover:bg-[var(--action)] disabled:opacity-50 cursor-pointer"
+                          >
+                            {t("results_report_submit")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReportOpen(false)}
+                            className="inline-flex min-h-[44px] items-center border-0 bg-transparent p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 cursor-pointer"
+                          >
+                            {lang === "es" ? "Cancelar" : "Cancel"}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
         </div>
       </main>
-
-      {!bannerDismissed && (
-        <div role="complementary" aria-label="Legal disclaimer" style={{ backgroundColor: "rgba(23,23,23,0.04)", borderTop: "1.5px solid rgba(23,23,23,0.1)", padding: "14px 24px" }}>
-          <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 12, color: "var(--color-ink-muted)", lineHeight: 1.5, flex: 1 }}>
-              {lang === "es"
-                ? <><strong>No es asesoría legal.</strong> Check the Lease solo proporciona información legal. No somos un bufete de abogados. Para asesoramiento sobre tu situación específica, consulta a un abogado calificado.</>
-                : <><strong>Not legal advice.</strong> Check the Lease provides legal information only. We are not a law firm. For advice on your specific situation, consult a qualified attorney.</>}
-            </p>
-            <button onClick={() => setBannerDismissed(true)} aria-label="Dismiss" style={{ fontFamily: "var(--app-font-sans)", fontSize: 20, color: "var(--color-ink-muted)", backgroundColor: "transparent", border: "none", cursor: "pointer", padding: "4px 8px", minHeight: 44, minWidth: 44, lineHeight: 1 }}>×</button>
-          </div>
-        </div>
-      )}
 
       <Footer />
     </div>

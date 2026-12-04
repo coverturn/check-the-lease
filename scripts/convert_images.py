@@ -6,6 +6,7 @@ the hosted build starts from a clean clone. Re-run this only when a source JPEG
 changes (requires Pillow: pip install Pillow).
 """
 import os
+
 from PIL import Image
 
 ASSETS = os.path.join(os.path.dirname(__file__), "..", "frontend", "attached_assets")
@@ -25,7 +26,7 @@ for name in USED:
     im = Image.open(src).convert("RGB")
     w, h = im.size
     if w > 1920:
-        im = im.resize((1920, round(h * 1920 / w)), Image.LANCZOS)
+        im = im.resize((1920, round(h * 1920 / w)), Image.Resampling.LANCZOS)
     out = src[:-4] + ".webp"
     im.save(out, "WEBP", quality=78, method=6)
     print(f"{name} -> {os.path.basename(out)} ({os.path.getsize(out) // 1024} KB)")

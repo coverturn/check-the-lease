@@ -1,0 +1,25 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 3 planted issues (5-day termination without just cause, 90-day deposit return, 24-hour eviction notice).
+expected_issues:
+  - id: ca-03-termination-notice
+    clause_type: termination
+    rule_ids:
+      - us-lease.CA.005
+    severity: high
+    quote: "Even if Tenant has lived in the Premises for 12 months or more, Landlord may terminate this month-to-month tenancy at any time on five (5) days' written notice without stating any just cause."
+  - id: ca-03-deposit-return
+    clause_type: deposit
+    rule_ids:
+      - us-lease.CA.003
+    severity: high
+    quote: "Landlord shall have ninety (90) days after Tenant vacates the Premises to return any remaining deposit balance."
+  - id: ca-03-eviction-notice
+    clause_type: eviction
+    rule_ids:
+      - us-lease.CA.010
+    severity: high
+    quote: "Tenant must pay or move out within twenty-four (24) hours, including weekends and court holidays, after which Landlord may immediately file for eviction."

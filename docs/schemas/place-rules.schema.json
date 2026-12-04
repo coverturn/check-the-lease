@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://checkthelease.com/schemas/place-rules.schema.json",
+  "title": "Check the Lease Per-Place Rules Export",
+  "description": "Shared contract for per-jurisdiction rule JSON files exported by `python -m engine rules export` and loaded by the front end.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "code",
+    "name",
+    "last_checked",
+    "confirmed_count",
+    "not_confirmed_count",
+    "retired_count",
+    "rules"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,3}$",
+      "description": "Uppercase jurisdiction code (e.g. TX, CA, DC, PR)."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable jurisdiction name."
+    },
+    "last_checked": {
+      "type": ["string", "null"],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Most recent ISO-8601 check date across confirmed rules in this place, or null."
+    },
+    "confirmed_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "not_confirmed_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "retired_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    }
+  },
+  "$defs": {
+    "quote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "quote"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Collected statute filename under statutes/<ST>/."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact verbatim substring from the collected statute file."
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "plain",
+        "plain_es",
+        "full",
+        "full_es",
+        "gaps",
+        "citation",
+        "quotes",
+        "source_url",
+        "last_checked",
+        "status",
+        "approval_stage",
+        "review_by",
+        "review_reason"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plain": {
+          "type": ["string", "null"]
+        },
+        "plain_es": {
+          "type": ["string", "null"]
+        },
+        "full": {
+          "type": ["string", "null"]
+        },
+        "full_es": {
+          "type": ["string", "null"]
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "citation": {
+          "type": ["string", "null"]
+        },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quote"
+          }
+        },
+        "source_url": {
+          "type": ["string", "null"]
+        },
+        "last_checked": {
+          "type": ["string", "null"],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "not_confirmed", "retired"]
+        },
+        "approval_stage": {
+          "type": ["string", "null"],
+          "enum": ["provisional", "final", null]
+        },
+        "review_by": {
+          "type": ["string", "null"],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "review_reason": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

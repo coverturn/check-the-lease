@@ -1,0 +1,150 @@
+/* Check the Lease · Design System Tokens
+ * All colour, type, spacing, radius, border, shadow, and layout values live here.
+ * No raw hex values should appear outside this file.
+ */
+
+:root {
+  /* ── Brand & Surface Colours ── */
+  --paper: #FBF8F1;
+  --paper-2: #F2EDE2;
+  --ink: #171717;
+  --ink-2: #5C5C5C;
+
+  --action: #3D5F50;
+  --forest: #33544A;
+  --sage: #5A8B7A;
+  --navy: #1E3A5F;
+  --clay: #C97A4A;
+  --sun: #F5C547;
+  --burgundy: #7A2C3D;
+  --slate: #4B5563;
+  --plum: #7A5A8B;
+
+  /* Editorial report risk colours (all >= 4.5:1 WCAG AA on --paper) */
+  --risk-high: #B4492D;
+  --risk-medium: #F2C14E;
+  --risk-low: #5B6573;
+  --marker-highlight: color-mix(in srgb, var(--sun) 52%, transparent);
+
+  /* Single named accent token */
+  --accent: var(--sun);
+
+  /* ── Derived Tints & Semantic Surfaces ── */
+  --tint-burgundy: color-mix(in srgb, var(--burgundy) 8%, var(--paper));
+  --tint-clay: color-mix(in srgb, var(--clay) 14%, var(--paper));
+  --tint-sage: color-mix(in srgb, var(--sage) 12%, var(--paper));
+  --tint-navy: color-mix(in srgb, var(--navy) 8%, var(--paper));
+  --tint-law: #E6F0FA;
+  --border-law: #B2CCE8;
+  --tint-sun: color-mix(in srgb, var(--sun) 28%, var(--paper));
+  --tint-ink: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  --paper-hover: color-mix(in srgb, var(--paper) 94%, var(--ink));
+  --surface-dark: var(--ink);
+  --backdrop: color-mix(in srgb, var(--ink) 68%, transparent);
+
+  /* Text & surfaces on dark colour blocks (WCAG AA >= 4.5:1 on navy/forest/burgundy/steel/slate) */
+  --on-dark: var(--paper);
+  --on-dark-2: color-mix(in srgb, var(--paper) 90%, transparent);
+  --on-dark-muted: color-mix(in srgb, var(--paper) 82%, transparent);
+  --on-dark-border: color-mix(in srgb, var(--paper) 28%, transparent);
+  --on-dark-surface: color-mix(in srgb, var(--paper) 12%, transparent);
+
+  /* ── Map Patchwork Palette (all >= 4.6:1 AA with assigned ink/paper foreground) ── */
+  --map-ocean: #D6E4F0;
+  --map-navy: #1E3A5F;
+  --map-steel: #3F6086;
+  --map-slate: #486682;
+  --map-mist: #8A9BB3;
+  --map-sage: #5A8B7A;
+  --map-sage-soft: #7BA08F;
+  --map-clay: #C97A4A;
+  --map-clay-soft: #D89B72;
+  --map-sand: #B08968;
+  --map-burgundy: #7A2C3D;
+
+  /* ── Typography ── */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Type scale, nothing below 12px */
+  --text-display: clamp(2.75rem, 6.2vw, 5rem); /* 44px – 80px */
+  --leading-display: 0.98;
+  --text-h2: clamp(1.875rem, 4.5vw, 3rem); /* 30px – 48px */
+  --leading-h2: 1.08;
+  --text-h3: 1.5rem; /* 24px */
+  --leading-h3: 1.2;
+  --text-lead: 1.25rem; /* 20px */
+  --leading-lead: 1.4;
+  --text-body: 1.0625rem; /* 17px */
+  --leading-body: 1.55;
+  --text-small: 0.875rem; /* 14px */
+  --leading-small: 1.5;
+  --text-label: 0.75rem; /* 12px */
+  --leading-label: 1.35;
+  --tracking-label: 0.08em;
+  --text-quote: 0.9375rem; /* 15px */
+  --leading-quote: 1.6;
+
+  /* ── Spacing Scale (4..128) ── */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+  --space-32: 8rem;
+  --section-gap: clamp(3.5rem, 7vw, 6rem);
+
+  /* ── Two Radii Only (12px for cards/inputs/chips, 999px for buttons/pills) ── */
+  --radius-sm: 12px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+
+  /* ── Borders ── */
+  --border-width: 2px;
+  --border-ink: 2px solid var(--ink);
+  --border-quiet: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  --border-subtle: 1px solid var(--paper-2);
+
+  /* ── Single Hard Offset Shadow (4px everywhere, no blur) ── */
+  --shadow-control: 4px 4px 0 0 var(--ink);
+  --shadow-control-hover: 2px 2px 0 0 var(--ink);
+  /* The one decorative hard shadow left on the site: the home hero example card. */
+  --shadow-hero: 4px 4px 0 0 var(--ink);
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-clay: none;
+  --shadow-sage: none;
+  --shadow-sun: none;
+  --shadow-burgundy: none;
+
+  /* ── Layout ── */
+  --container-width: 1120px;
+  --reading-width: 712px;
+  --gutter: 24px;
+  --nav-height: 64px;
+  --touch-target: 44px;
+
+  /* ── Motion ── */
+  --duration-fast: 140ms;
+  --duration-reveal: 300ms;
+  --ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── Legacy Variable Aliases ── */
+  --app-font-sans: var(--font-sans);
+  --app-font-serif: var(--font-display);
+  --app-font-mono: var(--font-mono);
+  --color-bone: var(--paper);
+  --color-bone-dark: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-2);
+  --color-ink-blue: var(--navy);
+  --color-sage: var(--action);
+  --color-clay: var(--clay);
+  --color-wine: var(--burgundy);
+  --color-sunshine: var(--sun);
+}

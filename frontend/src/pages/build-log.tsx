@@ -1,230 +1,231 @@
 import { SkipLink } from "@/components/SkipLink";
-import { Link } from "wouter";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
+import { Button, Card, Footer, Nav } from "@/components/ds";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
+import { usePageMeta } from "@/lib/page-meta";
+
+const CASE_STUDY_ROWS = [
+  {
+    area: { en: "Rule checks", es: "Revisión de reglas" },
+    found: {
+      en: "About 1 in 3 draft rules did not match the state law text.",
+      es: "Cerca de 1 de cada 3 reglas no coincidía con el texto de la ley.",
+    },
+    fix: {
+      en: "Each rule now shows Confirmed or Not confirmed yet.",
+      es: "Ahora cada regla dice Confirmada o Sin confirmar.",
+    },
+  },
+  {
+    area: { en: "California deposit rule", es: "Regla de depósito en California" },
+    found: {
+      en: "The old code number pointed to a waterbed rule by mistake.",
+      es: "El número anterior apuntaba por error a una regla de camas de agua.",
+    },
+    fix: {
+      en: "Fixed to Cal. Civ. Code § 1950.5 and checked in code.",
+      es: "Corregido a Cal. Civ. Code § 1950.5 y revisado en código.",
+    },
+  },
+  {
+    area: { en: "Phone layout", es: "Vista en teléfono" },
+    found: {
+      en: "Home was too long and hard to read on a small screen.",
+      es: "El inicio era muy largo y difícil de leer en teléfono.",
+    },
+    fix: {
+      en: "Cut home to three screens and one question per step.",
+      es: "Dejamos tres pantallas al inicio y una pregunta por paso.",
+    },
+  },
+  {
+    area: { en: "Report voice", es: "Tono del reporte" },
+    found: {
+      en: "Early draft lines judged landlords and gave too much detail.",
+      es: "Los primeros textos juzgaban al dueño y daban datos de más.",
+    },
+    fix: {
+      en: "Now it says what the lease says, then the rule, then stops.",
+      es: "Ahora dice qué dice el contrato, luego la regla, y para.",
+    },
+  },
+  {
+    area: { en: "Harder test set", es: "Pruebas más difíciles" },
+    found: {
+      en: "Zero false alarms, but recall was 0.57 on hard leases.",
+      es: "Cero falsas alarmas, pero detectó 0.57 en casos difíciles.",
+    },
+    fix: {
+      en: "Left the test failing on purpose until recall passes 0.70.",
+      es: "Dejamos la prueba fallando hasta pasar 0.70.",
+    },
+  },
+] as const;
+
+const DATED_ENTRIES = [
+  {
+    date: { en: "November 29, 2026", es: "29 de noviembre de 2026" },
+    heading: { en: "Read version 1 and planned version 2.", es: "Leímos la versión 1 y planeamos la 2." },
+    body: {
+      en: "Version 1 used one model call and hid state rules inside a widget. We kept the quote check and planned eight clear steps plus pages for every state.",
+      es: "La versión 1 hacía una sola llamada y escondía las reglas. Guardamos el chequeo de citas y planeamos ocho pasos claros y páginas para cada estado.",
+    },
+  },
+  {
+    date: { en: "November 30, 2026 · Morning", es: "30 de noviembre de 2026 · Mañana" },
+    heading: { en: "Built the engine and caught a bad rule link.", es: "Creamos el motor y hallamos un error." },
+    body: {
+      en: "First live test ran in 37 seconds for about one cent. Pulling real California law text caught a wrong deposit code number right away.",
+      es: "La primera prueba tardó 37 segundos y costó cerca de un centavo. Al leer el texto real de California vimos un número de ley mal puesto.",
+    },
+  },
+  {
+    date: { en: "November 30, 2026 · Afternoon", es: "30 de noviembre de 2026 · Tarde" },
+    heading: { en: "Cut the clutter on phones and wrote plain rules.", es: "Quitamos ruido en teléfonos y aclaramos reglas." },
+    body: {
+      en: "Home dropped to three screens with a real US map. We wrote plain sixth-grade versions of our draft state rules and checked that no number changed.",
+      es: "El inicio quedó en tres pantallas con el mapa real. Escribimos versiones claras de las reglas iniciales y revisamos que no cambiara ningún número.",
+    },
+  },
+  {
+    date: { en: "December 1, 2026 · Early morning", es: "1 de diciembre de 2026 · Madrugada" },
+    heading: { en: "Three blind audits and a cleaner voice.", es: "Tres revisiones ciegas y una voz más clara." },
+    body: {
+      en: "Three outside reviews checked every screen and line of text. We cut extra words, used one name for each thing, and removed tool names from user pages.",
+      es: "Tres revisiones externas leyeron cada pantalla y texto. Cortamos palabras extra, usamos un solo nombre por cosa y quitamos nombres técnicos.",
+    },
+  },
+  {
+    date: { en: "December 1, 2026 · Law check", es: "1 de diciembre de 2026 · Revisión legal" },
+    heading: { en: "Checked rules word for word against state law.", es: "Comparamos reglas palabra por palabra." },
+    body: {
+      en: "A rule is marked Confirmed only when the exact words appear in the law text. About one in three checked rules did not match and went to review.",
+      es: "Una regla se marca Confirmada solo cuando las palabras exactas salen en la ley. Cerca de una de cada tres no coincidió y pasó a revisión.",
+    },
+  },
+] as const;
 
 export default function BuildLog() {
+  const { lang } = useLanguage();
+  const t = useT(lang);
+  const isEs = lang === "es";
+
+  usePageMeta(t("meta_build_log_title"), t("meta_build_log_desc"), {
+    path: "/build-log",
+    lang,
+    pageType: "home",
+    breadcrumbs: [
+      { name: "Check the Lease", path: "/" },
+      { name: t("footer_build_log"), path: "/build-log" },
+    ],
+  });
+
   return (
-    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", backgroundColor: "#FBF8F1", color: "#171717" }}>
-      <Nav />
+    <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <SkipLink />
+      <Nav />
 
-      <main id="main" style={{ flex: 1, width: "100%" }} role="main">
-        {/* Header section */}
-        <section style={{ padding: "clamp(80px, 10vw, 120px) clamp(24px, 4vw, 48px) clamp(48px, 6vw, 80px)" }}>
-          <div style={{ maxWidth: 820, margin: "0 auto" }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 48 }}>
-              {/* Founder portrait - tilted polaroid frame */}
-              <div style={{
-                width: 280,
-                height: 280,
-                borderRadius: 8,
-                overflow: "hidden",
-                border: "2.5px solid #171717",
-                boxShadow: "4px 4px 0 0 #171717",
-                transform: "rotate(-2deg)",
-                marginBottom: 32,
-                backgroundColor: "#fff",
-              }}>
-                <img
-            loading="lazy"
-            decoding="async"
-                  src="/profile.jpg"
-                  alt="Ishmael McCalla, founder"
-                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                />
+      <main id="main" className="flex-1" role="main">
+        <section
+          data-surface="dark"
+          aria-labelledby="buildlog-heading"
+          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-12 text-[var(--on-dark)] sm:py-16"
+        >
+          <div className="ctl-container">
+            <div className="ctl-reading">
+              <div className="ctl-label mb-2 text-[var(--sun)]">
+                {isEs ? "Registro" : "Build log"}
               </div>
-              
-              <p style={{
-                fontFamily: "var(--app-font-serif)",
-                fontStyle: "italic",
-                fontSize: 13,
-                color: "#6B6B6B",
-                margin: "0 0 24px",
-              }}>
-                Ishmael McCalla. Building solo. May 2-3, 2026.
-              </p>
-
-              <span style={{
-                fontFamily: "var(--app-font-sans)",
-                fontSize: 11,
-                fontWeight: 500,
-                textTransform: "uppercase",
-                letterSpacing: "0.15em",
-                color: "var(--color-sage)",
-                display: "block",
-                marginBottom: 16,
-              }}>
-                BUILD LOG
-              </span>
-
-              <h1 style={{
-                fontFamily: "var(--app-font-serif)",
-                fontStyle: "italic",
-                fontSize: "clamp(32px, 6vw, 56px)",
-                fontWeight: 500,
-                letterSpacing: "-0.03em",
-                color: "#171717",
-                margin: "0 0 20px",
-                lineHeight: 1.1,
-              }}>
-                How I built Check the Lease in 24 hours.
+              <h1 id="buildlog-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
+                {isEs ? (
+                  <>
+                    Qué hicimos y qué <em className="italic text-[var(--sun)]">falló.</em>
+                  </>
+                ) : (
+                  <>
+                    What we built and what <em className="italic text-[var(--sun)]">broke.</em>
+                  </>
+                )}
               </h1>
-
-              <p style={{
-                fontFamily: "var(--app-font-sans)",
-                fontSize: "clamp(15px, 1.8vw, 18px)",
-                color: "#6B6B6B",
-                margin: 0,
-                lineHeight: 1.6,
-              }}>
-                For the Replit 10 Year Buildathon, May 2-3 2026.
+              <p className="ctl-lead m-0 text-[var(--on-dark-2)]">
+                {isEs
+                  ? "Notas con fecha de Check the Lease 2.0, del 29 de noviembre al 1 de diciembre de 2026."
+                  : "Dated notes from Check the Lease 2.0, November 29 to December 1, 2026."}
               </p>
             </div>
           </div>
         </section>
 
-        {/* Hour-by-hour blocks */}
-        <section style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(48px, 6vw, 80px)" }}>
-          <div style={{ maxWidth: 720, margin: "0 auto" }}>
-            {[
-              {
-                hours: "HOUR 0 to 4",
-                heading: "Started simple.",
-                body: "Built the first version from one prompt: make a free lease reader that shows state law. It worked but looked rough. A dropzone, a text field, plain text back. Not something you'd trust with a real lease. It proved the idea worked. Everything after was making it real.",
-              },
-              {
-                hours: "HOUR 4 to 10",
-                heading: "Made it real.",
-                body: "Redesigned from scratch. Cream, sage, clay, and Fraunces italic - not another hackathon site. Drew all the icons by hand because AI couldn't get the style right. Made it feel careful. A renter needs to trust this with their real lease.",
-              },
-              {
-                hours: "HOUR 10 to 18",
-                heading: "Built the results page.",
-                body: "Eleven tries to get this right. Four tabs showing what matters: key terms, problems, gaps, and what to ask. Most lease readers just show scary flags. I wanted a real list you could actually use in a talk with your landlord.",
-              },
-              {
-                hours: "HOUR 18 to 24",
-                heading: "Finished it off.",
-                body: "Added a legal aid directory for all 50 states because renters who get hurt usually don't have a lawyer's number. Built a chat tool that answers questions in plain English. Free, no sign-up, nothing stored. Last hours were for copy: making every word work for both renters and landlords.",
-              },
-            ].map(({ hours, heading, body }, idx) => (
-              <div key={hours} style={{ marginBottom: idx < 3 ? 32 : 48 }}>
-                <div style={{
-                  display: "grid",
-                  gridTemplateColumns: "140px 1fr",
-                  gap: 20,
-                  alignItems: "flex-start",
-                  paddingBottom: idx < 3 ? 32 : 0,
-                  borderBottom: idx < 3 ? "1px solid rgba(23,23,23,0.08)" : "none",
-                }}>
-                  <div>
-                    <span style={{
-                      fontFamily: "var(--app-font-sans)",
-                      fontSize: 11,
-                      fontWeight: 500,
-                      textTransform: "uppercase",
-                      letterSpacing: "0.15em",
-                      color: "var(--color-sage)",
-                      display: "block",
-                    }}>
-                      {hours}
-                    </span>
-                  </div>
-                  <div>
-                    <h3 style={{
-                      fontFamily: "var(--app-font-serif)",
-                      fontStyle: "italic",
-                      fontSize: "clamp(20px, 2.5vw, 28px)",
-                      fontWeight: 500,
-                      letterSpacing: "-0.02em",
-                      color: "#171717",
-                      margin: "0 0 12px",
-                    }}>
-                      {heading}
-                    </h3>
-                    <p style={{
-                      fontFamily: "var(--app-font-sans)",
-                      fontSize: 15,
-                      color: "#6B6B6B",
-                      lineHeight: 1.65,
-                      margin: 0,
-                    }}>
-                      {body}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
+        <article className="ctl-container py-12 sm:py-16">
+          <div className="mx-auto flex max-w-3xl flex-col gap-12">
+            {/* Case-study table */}
+            <section aria-labelledby="casestudy-heading">
+              <h2 id="casestudy-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+                {isEs ? "Lo que aprendimos" : "What we found and fixed"}
+              </h2>
+              <Card padding="sm" shadow="none" className="min-w-0 max-w-full overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b-2 border-[var(--ink)]">
+                      <th className="ctl-label px-3 py-2.5 text-[var(--ink)]">
+                        {isEs ? "Parte" : "Part"}
+                      </th>
+                      <th className="ctl-label px-3 py-2.5 text-[var(--ink)]">
+                        {isEs ? "Qué falló" : "What broke"}
+                      </th>
+                      <th className="ctl-label px-3 py-2.5 text-[var(--ink)]">
+                        {isEs ? "Qué hicimos" : "What we did"}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-quiet)]">
+                    {CASE_STUDY_ROWS.map((row) => (
+                      <tr key={row.area.en}>
+                        <td className="ctl-small px-3 py-3 font-semibold text-[var(--ink)]">
+                          {row.area[lang]}
+                        </td>
+                        <td className="ctl-small px-3 py-3 text-[var(--ink-2)]">
+                          {row.found[lang]}
+                        </td>
+                        <td className="ctl-small px-3 py-3 text-[var(--ink)]">
+                          {row.fix[lang]}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            </section>
 
-            {/* Sign-off */}
-            <div style={{ textAlign: "center", marginTop: 48, paddingTop: 32, borderTop: "1px solid rgba(23,23,23,0.08)" }}>
-              <p style={{
-                fontFamily: "var(--app-font-serif)",
-                fontStyle: "italic",
-                fontSize: 16,
-                color: "#6B6B6B",
-                margin: "0 0 8px",
-              }}>
-                Built with Replit Agent. May 2-3 2026.
-              </p>
-              <p style={{
-                fontFamily: "var(--app-font-serif)",
-                fontStyle: "italic",
-                fontSize: 16,
-                color: "#6B6B6B",
-                margin: 0,
-              }}>
-                Ishmael McCalla
-              </p>
-            </div>
+            {/* Dated entries */}
+            <section aria-labelledby="timeline-heading">
+              <h2 id="timeline-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                {isEs ? "Notas por fecha" : "Dated notes"}
+              </h2>
+              <ol className="m-0 flex list-none flex-col gap-6 p-0">
+                {DATED_ENTRIES.map((entry) => (
+                  <li
+                    key={entry.date.en}
+                    className="border-b border-[var(--border-quiet)] pb-6 last:border-b-0 last:pb-0"
+                  >
+                    <div className="ctl-label mb-1 text-[var(--action)]">{entry.date[lang]}</div>
+                    <h3 className="ctl-h3 m-0 mb-2 italic text-[var(--ink)]">{entry.heading[lang]}</h3>
+                    <p className="ctl-body m-0 text-[var(--ink-2)]">{entry.body[lang]}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
 
-            {/* CTA strip */}
-            <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", marginTop: 48 }}>
-              <Link
-                href="/"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  borderRadius: 999,
-                  padding: "14px 28px",
-                  fontFamily: "var(--app-font-sans)",
-                  fontWeight: 600,
-                  fontSize: 14,
-                  textDecoration: "none",
-                  backgroundColor: "#5A8B7A",
-                  color: "#FBF8F1",
-                  border: "2px solid #171717",
-                  boxShadow: "4px 4px 0 0 #171717",
-                  transition: "all 0.15s ease",
-                }}
-              >
-                See the live site →
-              </Link>
-              <Link
-                href="/results/demo"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  borderRadius: 999,
-                  padding: "14px 28px",
-                  fontFamily: "var(--app-font-sans)",
-                  fontWeight: 500,
-                  fontSize: 14,
-                  textDecoration: "none",
-                  backgroundColor: "transparent",
-                  color: "#171717",
-                  border: "2px solid rgba(23,23,23,0.25)",
-                  transition: "all 0.15s ease",
-                }}
-              >
-                Try the demo result →
-              </Link>
+            <div className="flex flex-wrap gap-3 border-t border-[var(--border-quiet)] pt-6">
+              <Button href="/how-its-built" variant="secondary">
+                {isEs ? "Para desarrolladores" : "For developers"}
+              </Button>
+              <Button href="/check" variant="primary">
+                {isEs ? "Revisar mi contrato" : "Check my lease"}
+              </Button>
             </div>
           </div>
-        </section>
+        </article>
       </main>
 
       <Footer />

@@ -1,0 +1,25 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 3 planted issues (15% annual rent cap violation, repair-and-deduct waiver, 1-day eviction notice).
+expected_issues:
+  - id: ca-08-rent-cap
+    clause_type: rent
+    rule_ids:
+      - us-lease.CA.004
+    severity: high
+    quote: "In this 25-year-old apartment building, Landlord may raise annual rent by fifteen percent (15%) each year without regard to local CPI or California's 10% cap."
+  - id: ca-08-repairs
+    clause_type: repairs
+    rule_ids:
+      - us-lease.CA.011
+    severity: high
+    quote: "Tenant shall pay for all roof, heating, and major plumbing repairs and waives any right to withhold rent or to repair and deduct the cost under California law."
+  - id: ca-08-eviction
+    clause_type: eviction
+    rule_ids:
+      - us-lease.CA.010
+    severity: high
+    quote: "If rent is unpaid when due, Landlord may serve a one-day (24-hour) pay-or-quit notice including weekends and holidays and file for eviction immediately thereafter."

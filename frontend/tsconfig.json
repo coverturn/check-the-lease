@@ -1,11 +1,12 @@
 {
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
+  "exclude": ["node_modules", "build", "dist", "**/*.test.ts", "**/*.test.tsx"],
   "compilerOptions": {
     "target": "ESNext",
     "module": "ESNext",
+    "strict": true,
     "noEmit": true,
-    "jsx": "preserve",
+    "jsx": "react-jsx",
     "lib": ["esnext", "dom", "dom.iterable"],
     "skipLibCheck": true,
     "esModuleInterop": true,
@@ -15,7 +16,9 @@
     "types": ["node", "vite/client"],
     "paths": {
       "@/*": ["./src/*"],
-      "@assets/*": ["./attached_assets/*"]
+      "@assets/*": ["./attached_assets/*"],
+      "@state-data": ["../worker/data/state-previews.json"],
+      "@coverage-data": ["./src/data/coverage.json"]
     }
   }
 }

@@ -4,5 +4,20 @@ dist/
 **/dist/
 .wrangler/
 .dev.vars
+.env
+.env.*
+.venv/
+packs/full/
+packs/audited/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
 *.log
 .DS_Store
+
+# Law archives stay on the Mac, never in the public repo.
+law-handoff-*.tgz
+# Audited law exports (statute quotes) are built into the site but never committed.
+frontend/data/audited/*.json

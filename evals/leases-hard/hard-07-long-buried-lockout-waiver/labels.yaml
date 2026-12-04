@@ -1,0 +1,24 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: 'Long lease (>3000 words, 38 sections) with 2 buried issues: repair-and-deduct
+  waiver and utility shutoff/lockout self-help eviction.'
+expected_issues:
+- id: h07-repair-waiver
+  clause_type: repairs
+  rule_ids:
+  - us-lease.CA.011
+  severity: medium
+  quote: Tenant agrees to report repair needs in writing and expressly waives any
+    right under California law to make necessary repairs and deduct the cost from
+    rent, regardless of how long a repair remains pending.
+- id: h07-lockout
+  clause_type: eviction
+  rule_ids:
+  - us-lease.CA.008
+  severity: high
+  quote: If rent remains unpaid five days past the due date, Landlord may shut off
+    water and electric service to the apartment and change the entrance locks until
+    all past-due balances are paid in full.

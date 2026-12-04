@@ -1,0 +1,15 @@
+RESIDENTIAL LEASE AGREEMENT (SYNTHETIC TEST DATA)
+
+This Residential Lease Agreement is entered into on June 1, 2026 between Bayview Terrace Management Corp ("Landlord", agent Samuel Ortiz, 900 Harbor Way, San Diego, California 92101) and Devon Patel ("Tenant") for the unfurnished residence at 1540 Juniper Street, Unit 5, San Diego, California 92103.
+
+1. TERM. Twelve (12) months beginning July 1, 2026 and ending June 30, 2027. Any month-to-month termination follows California 30-day and just-cause statutory notice rules.
+
+2. RENT AND LATE FEES. Monthly rent is $2,600, due on the 1st of each month. If rent is received after the 3rd day of the month, Tenant shall pay a preset penalty late fee of $350 plus $75 for each additional day rent remains unpaid, regardless of Landlord's actual administrative costs.
+
+3. SECURITY DEPOSIT. Tenant shall pay a security deposit of $2,600 (one month's rent), to be returned within twenty-one (21) days of move-out with an itemised written statement.
+
+4. ENTRY. Landlord shall give at least twenty-four (24) hours' advance written notice before any non-emergency entry during normal business hours.
+
+5. REPAIRS AND MAINTENANCE. Tenant is solely responsible for all structural, plumbing, electrical, heating, and roof repairs regardless of cause, and Tenant expressly waives any right under state law to withhold rent or to repair and deduct the cost of major repairs.
+
+6. DISCLOSURES AND PROTECTIONS. Owner and manager contact details, deposit holding terms, utility metering, and hazard disclosures are provided in writing herewith. Landlord observes California anti-retaliation law and the 3-business-day notice period for unpaid rent.

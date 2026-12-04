@@ -1,0 +1,11 @@
+RESIDENTIAL LEASE AGREEMENT (SYNTHETIC TEST DATA)
+
+This Residential Lease Agreement is made on October 15, 2026 between Coastline Living Partners LLC ("Landlord", manager Owen Gallagher, 770 Main Street, Santa Barbara, California 93101) and Nora Alverez ("Tenant") for the unfurnished apartment at 125 Shoreline Road, Unit 3, Santa Barbara, California 93109.
+
+1. TERM AND TERMINATION. Tenancy is month-to-month starting November 1, 2026. Regardless of how long Tenant has lived in the apartment, Landlord may terminate the month-to-month tenancy on ten (10) days' notice without just cause.
+
+2. RENT AND LATE FEES. Monthly rent is $2,800 due on the 1st of the month. Rent paid after the 4th day is subject to a preset penalty fee of $300 even if Landlord's actual administrative cost is lower.
+
+3. SECURITY DEPOSIT. Tenant pays a security deposit of $2,800 (one month's rent). Landlord shall return any balance of the security deposit within forty-five (45) calendar days after move-out.
+
+4. ENTRY, REPAIRS, DISCLOSURES, AND PROTECTIONS. Landlord gives 24 hours' written notice before non-emergency entry, maintains habitable premises and respects repair-and-deduct rights, provides full written disclosures of owner/manager identity, deposit handling, utilities, and hazards, respects California anti-retaliation protections, and follows the 3-business-day notice period for unpaid rent.

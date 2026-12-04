@@ -1,0 +1,35 @@
+.git
+.gitignore
+.env
+.env.*
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+*.egg-info
+node_modules
+**/node_modules
+dist
+**/dist
+frontend
+worker
+# Allow packs/full in the local Docker build context when deploying with
+# PACK_DIR=packs/full (packs/full/ stays git-ignored in .gitignore), while
+# keeping caches and review scratch files out of the runtime container image.
+packs/full/.statute_cache
+packs/full/.verify_spend.json
+packs/full/verification-ledger.json
+packs/full/REVIEW.md
+packs/full/TEMPLATE_VERIFICATION.md
+packs/full/statutes/COVERAGE.md
+packs/full/statutes/coverage.json
+evals
+review
+scripts
+infra
+prompts
+docker-compose.yml
+*.log
+.DS_Store

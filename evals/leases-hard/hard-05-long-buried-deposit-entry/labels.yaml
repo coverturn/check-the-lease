@@ -1,0 +1,23 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: 'Long lease (>3000 words, 38 sections) with 2 buried issues: corporate 2-month
+  deposit ($4,800 on $2,400 rent) and 4-hour text entry notice.'
+expected_issues:
+- id: h05-deposit-cap
+  clause_type: deposit
+  rule_ids:
+  - us-lease.CA.006
+  severity: high
+  quote: Upon execution of this Agreement for the unfurnished apartment, Tenant shall
+    pay Landlord a security deposit of $4,800.00, equal to two months' rent, held
+    in accordance with California law.
+- id: h05-entry
+  clause_type: entry
+  rule_ids:
+  - us-lease.CA.002
+  severity: medium
+  quote: For routine preventive inspections and unit showings, Landlord may enter
+    the Premises after sending four hours' text message notice to Tenant.

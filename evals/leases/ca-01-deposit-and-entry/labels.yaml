@@ -1,0 +1,25 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 3 planted issues (3-month deposit cap, 60-day return, no-notice entry).
+expected_issues:
+  - id: ca-01-deposit-cap
+    clause_type: deposit
+    rule_ids:
+      - us-lease.CA.006
+    severity: high
+    quote: "Tenant shall pay Landlord a security deposit of $7,200, equal to three months' rent, for this unfurnished apartment."
+  - id: ca-01-deposit-return
+    clause_type: deposit
+    rule_ids:
+      - us-lease.CA.003
+    severity: high
+    quote: "Landlord shall return any remaining security deposit balance within sixty (60) calendar days after move-out without providing an itemised statement of deductions."
+  - id: ca-01-entry-notice
+    clause_type: entry
+    rule_ids:
+      - us-lease.CA.002
+    severity: high
+    quote: "Landlord and its maintenance staff may enter the Premises at any time of day or night without prior written notice for inspections, showings, or routine maintenance."

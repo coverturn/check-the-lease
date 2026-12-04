@@ -1,0 +1,8 @@
+{
+  "name": "check-the-lease-v2",
+  "compatibility_date": "2026-06-11",
+  "assets": {
+    "directory": "./frontend/dist/public",
+    "not_found_handling": "single-page-application"
+  }
+}

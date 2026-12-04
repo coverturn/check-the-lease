@@ -1,0 +1,23 @@
+COMMERCIAL INVOICE (SYNTHETIC TEST DATA)
+
+Northbay Mechanical & Plumbing Services Inc.
+205 Industrial Parkway, Suite 12, Richmond, California 94801
+Invoice Number: INV-2026-4418
+Invoice Date: November 18, 2026
+Payment Terms: Net 30 Days (Due December 18, 2026)
+
+Bill To:
+Harborview Coffee Roasters LLC
+Accounts Payable
+940 Marina Boulevard, Richmond, California 94804
+
+Description of Services Rendered:
+1. Commercial espresso line backflow preventer replacement (Parts & Labour) — Qty 1 — $640.00
+2. Copper supply line pressure test and valve calibration (3.5 hours @ $120.00/hr) — $420.00
+3. Emergency grease trap inspection and municipal compliance sign-off — Qty 1 — $290.00
+
+Subtotal: $1,350.00
+California Sales Tax (parts only): $52.80
+Total Amount Due: $1,402.80
+
+Please remit payment by ACH or business cheque referencing INV-2026-4418. Thank you for your business.

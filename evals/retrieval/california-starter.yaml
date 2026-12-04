@@ -1,0 +1,101 @@
+# STARTER EVALUATION CASES — written from the existing California rules so the
+# retrieval harness can be demonstrated end-to-end. These are NOT the final
+# human-labelled benchmark; the real labelled lease set will be authored by the
+# project owner in a later step.
+
+name: california-starter
+starter: true
+description: >-
+  10 synthetic California lease clauses derived from packs/sample/rules/CA.yaml
+  to exercise Recall@3, Recall@5, and MRR. Replace or supplement with real
+  hand-labelled cases later.
+cases:
+  - id: ca-starter-001
+    jurisdiction: CA
+    clause_type: deposit
+    clause_text: >-
+      Tenant shall pay a security deposit equal to three months' rent ($9,600)
+      upon signing this lease for an unfurnished apartment.
+    expected_rule_ids:
+      - us-lease.CA.006
+
+  - id: ca-starter-002
+    jurisdiction: CA
+    clause_type: entry
+    clause_text: >-
+      Landlord and its agents may enter the rental unit at any time for
+      inspections or repairs without giving advance written notice.
+    expected_rule_ids:
+      - us-lease.CA.002
+
+  - id: ca-starter-003
+    jurisdiction: CA
+    clause_type: deposit
+    clause_text: >-
+      Landlord shall return any remaining security deposit balance within
+      ninety (90) days after Tenant moves out, without an itemised statement.
+    expected_rule_ids:
+      - us-lease.CA.003
+
+  - id: ca-starter-004
+    jurisdiction: CA
+    clause_type: rent
+    clause_text: >-
+      In this 25-year-old apartment building, Landlord reserves the right to
+      increase annual rent by 18% at each renewal regardless of local CPI.
+    expected_rule_ids:
+      - us-lease.CA.004
+
+  - id: ca-starter-005
+    jurisdiction: CA
+    clause_type: termination
+    clause_text: >-
+      Landlord may end this month-to-month tenancy after 18 months of occupancy
+      on 10 days' notice without stating just cause.
+    expected_rule_ids:
+      - us-lease.CA.005
+
+  - id: ca-starter-006
+    jurisdiction: CA
+    clause_type: fees
+    clause_text: >-
+      Rent paid after the 3rd day incurs a preset penalty late fee of $300
+      plus $50 per additional day, regardless of Landlord's actual damages.
+    expected_rule_ids:
+      - us-lease.CA.007
+
+  - id: ca-starter-007
+    jurisdiction: CA
+    clause_type: disclosures
+    clause_text: >-
+      Landlord provides no written disclosure of the property owner's identity,
+      shared utility arrangements, deposit holding details, or known hazards.
+    expected_rule_ids:
+      - us-lease.CA.008
+
+  - id: ca-starter-008
+    jurisdiction: CA
+    clause_type: retaliation
+    clause_text: >-
+      If Tenant complains to a housing inspector about habitability conditions,
+      Landlord may immediately raise rent, cut services, or begin eviction.
+    expected_rule_ids:
+      - us-lease.CA.009
+
+  - id: ca-starter-009
+    jurisdiction: CA
+    clause_type: eviction
+    clause_text: >-
+      If rent is unpaid, Tenant must vacate within 24 hours including weekends
+      and court holidays or face immediate eviction filing.
+    expected_rule_ids:
+      - us-lease.CA.010
+
+  - id: ca-starter-010
+    jurisdiction: CA
+    clause_type: repairs
+    clause_text: >-
+      Tenant waives all rights to withhold rent or to repair major plumbing or
+      heating failures and deduct the repair cost from rent.
+    expected_rule_ids:
+      - us-lease.CA.011

@@ -1,0 +1,25 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 3 planted issues (10-day termination without just cause, preset $300 late fee penalty, 45-day deposit return).
+expected_issues:
+  - id: ca-07-termination
+    clause_type: termination
+    rule_ids:
+      - us-lease.CA.005
+    severity: high
+    quote: "Regardless of how long Tenant has lived in the apartment, Landlord may terminate the month-to-month tenancy on ten (10) days' notice without just cause."
+  - id: ca-07-late-fee
+    clause_type: fees
+    rule_ids:
+      - us-lease.CA.007
+    severity: high
+    quote: "Rent paid after the 4th day is subject to a preset penalty fee of $300 even if Landlord's actual administrative cost is lower."
+  - id: ca-07-deposit-return
+    clause_type: deposit
+    rule_ids:
+      - us-lease.CA.003
+    severity: high
+    quote: "Landlord shall return any balance of the security deposit within forty-five (45) calendar days after move-out."
