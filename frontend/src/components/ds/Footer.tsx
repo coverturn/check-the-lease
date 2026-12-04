@@ -2,17 +2,7 @@ import { Link } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { Wordmark } from "./Nav";
-import { Notice } from "./Notice";
 import { reopenConsentBanner } from "./ConsentBanner";
-
-const SWATCH_CLASSES = [
-  "bg-[var(--burgundy)]",
-  "bg-[var(--clay)]",
-  "bg-[var(--sun)]",
-  "bg-[var(--sage)]",
-  "bg-[var(--navy)]",
-  "bg-[var(--plum)]",
-];
 
 export function Footer() {
   const { lang } = useLanguage();
@@ -33,12 +23,8 @@ export function Footer() {
       data-surface="dark"
       className="bg-[var(--navy)] text-[var(--on-dark)] ctl-no-print"
     >
-      {/* Signature 6-colour brand stripe */}
-      <div className="flex h-1.5" aria-hidden="true">
-        {SWATCH_CLASSES.map((bg) => (
-          <div key={bg} className={`flex-1 ${bg}`} />
-        ))}
-      </div>
+      {/* Single 4px yellow brand rule */}
+      <div className="h-1 bg-[var(--sun)]" aria-hidden="true" />
 
       <div className="ctl-container py-8 sm:py-12">
         <div className="mb-5 flex flex-col gap-3 border-b border-[var(--on-dark-border)] pb-5 sm:flex-row sm:items-end sm:justify-between">
@@ -75,7 +61,13 @@ export function Footer() {
           </li>
         </ul>
 
-        <Notice compact onDark className="mb-4" />
+        <p
+          data-testid="footer-disclaimer"
+          className="ctl-small m-0 mb-4 max-w-2xl text-[var(--on-dark-2)]"
+        >
+          <strong className="font-semibold text-[var(--on-dark)]">{t("notice_title")}</strong>{" "}
+          {t("notice_body")}
+        </p>
 
         <p className="ctl-label m-0 text-[var(--on-dark-muted)]">{t("footer_copyright")}</p>
       </div>
