@@ -623,8 +623,8 @@ export const T = {
     es: "Notas para mi abogado sobre este contrato de {place} (reglas revisadas el {date}):",
   },
   results_msg_landlord_intro_unchecked: {
-    en: "Notes for my lawyer on this {place} lease (rules not confirmed yet):",
-    es: "Notas para mi abogado sobre este contrato de {place} (reglas sin confirmar todavía):",
+    en: "Notes for my lawyer on this {place} lease:",
+    es: "Notas para mi abogado sobre este contrato de {place}:",
   },
   results_msg_landlord_close: {
     en: "Check these clauses with a lawyer before relying on them.",
@@ -635,8 +635,8 @@ export const T = {
     es: "Hola. Tengo unas preguntas sobre mi contrato de {place} (reglas revisadas el {date}):",
   },
   results_msg_signed_intro_unchecked: {
-    en: "Hi. I have a few questions about my {place} lease (rules not confirmed yet):",
-    es: "Hola. Tengo unas preguntas sobre mi contrato de {place} (reglas sin confirmar todavía):",
+    en: "Hi. I have a few questions about the lease:",
+    es: "Hola. Tengo unas preguntas sobre el contrato:",
   },
   results_msg_intro: {
     en: "Hi. I have a few questions about the lease:",
@@ -647,8 +647,8 @@ export const T = {
     es: "Hola. Tengo unas preguntas sobre este contrato de {place} (reglas revisadas el {date}):",
   },
   results_msg_intro_unchecked: {
-    en: "Hi. I have a few questions about this {place} lease (rules not confirmed yet):",
-    es: "Hola. Tengo unas preguntas sobre este contrato de {place} (reglas sin confirmar todavía):",
+    en: "Hi. I have a few questions about the lease:",
+    es: "Hola. Tengo unas preguntas sobre el contrato:",
   },
   results_print_checked_meta: {
     en: "{place} · Last checked {date}",

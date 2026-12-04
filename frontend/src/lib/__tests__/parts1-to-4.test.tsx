@@ -114,6 +114,9 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     // (e) Action block sits on a full-width navy band with message to copy, Save as PDF, Check another lease, Free. No account. File not kept., and NOTHING for flagged-off email slot
     const actions = main.querySelector("#section-actions") as HTMLElement;
     expect(actions.className).toContain("bg-[var(--navy)]");
+    const renterDraft = (document.getElementById("landlord-message-draft") as HTMLTextAreaElement).value;
+    expect(renterDraft.startsWith("Hi. I have a few questions about the lease:")).toBe(true);
+    expect(renterDraft).not.toContain("(rules not confirmed yet)");
     expect(within(actions).getByRole("button", { name: /copy message/i })).toBeInTheDocument();
     expect(within(actions).getByRole("button", { name: /save as pdf/i })).toBeInTheDocument();
     expect(within(actions).getByRole("link", { name: /check another lease/i })).toBeInTheDocument();
