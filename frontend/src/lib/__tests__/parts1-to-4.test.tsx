@@ -42,11 +42,11 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     expect(verdictBand.getAttribute("data-verdict-tone")).toBe("burgundy");
     expect(verdictBand.className).toContain("bg-[var(--burgundy)]");
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1.textContent?.trim()).toMatch(/^We found 4 things to check, including 2 high risk\.$/);
+    expect(h1.textContent?.trim()).toMatch(/^We found 3 things to check, including 2 high risk\.$/);
     expect(h1.className).toContain("ctl-display");
     expect(h1.className).toContain("text-[var(--on-dark)]");
     expect(screen.getByTestId("results-counts-line")).toHaveTextContent(
-      "2 high risk · 1 medium · 1 low",
+      "2 high risk · 1 medium",
     );
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
 
@@ -82,9 +82,9 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
     expect(main.textContent).toContain("12 months");
     expect(main.textContent).toContain("No notice");
 
-    // (c) Findings: all 4 visible in white cards with semantic coloured edges + pale yellow/blue panels
+    // (c) Findings: all 3 visible in white cards with semantic coloured edges + pale yellow/blue panels
     const articles = Array.from(main.querySelectorAll("#section-flags article"));
-    expect(articles).toHaveLength(4);
+    expect(articles).toHaveLength(3);
     expect(articles[0].className).toContain("bg-white");
     expect(articles[0].className).toContain("border-l-[var(--burgundy)]");
     expect(within(articles[0] as HTMLElement).getByTestId("finding-lease-panel").className).toContain(
@@ -190,7 +190,7 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
       window.history.pushState({}, "", "/results/demo?stage=already&role=renter");
       const view = renderWithLang(lang, <ResultsPage id="demo" />);
       const actions = screen.getAllByTestId("finding-what-to-do");
-      expect(actions.length).toBe(4);
+      expect(actions.length).toBe(3);
       for (const block of actions) {
         expect(block.textContent).toContain(expectedAction);
       }
@@ -215,7 +215,7 @@ describe("Parts 1 to 4: restructured results, 'before you sign' removal, two one
       window.history.pushState({}, "", "/results/demo?stage=before&role=landlord");
       const view = renderWithLang(lang, <ResultsPage id="demo" />);
       const actions = screen.getAllByTestId("finding-what-to-do");
-      expect(actions.length).toBe(4);
+      expect(actions.length).toBe(3);
       for (const block of actions) {
         expect(block.textContent).toContain(expectedAction);
       }

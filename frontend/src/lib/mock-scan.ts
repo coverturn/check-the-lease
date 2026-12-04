@@ -16,11 +16,6 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
   const stateName = getStateDisplayName(stateCode, intake.language) || stateData?.name || "California";
   const isEs = intake.language === "es";
 
-  const firstRule = stateData?.rights[0];
-  const secondRule = stateData?.rights[1];
-  const thirdRule = stateData?.rights[2];
-  const fourthRule = stateData?.rights[3];
-
   const isCA = stateCode === "CA";
   const hasRealAudited = Boolean(stateData?.hasAuditedFile);
 
@@ -121,33 +116,6 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           matched_phrase: "gives up the right to notice",
           location: isEs ? "Sección 4" : "Section 4",
         },
-        {
-          id: "flag-4",
-          severity: "low" as const,
-          confidence: "medium" as const,
-          escalated: false,
-          rule_ids: ["us-lease.CA.007"],
-          verification_status: "unverified" as const,
-          title: isEs
-            ? "Tu contrato deja abierto el cargo por pago tarde. Las reglas de California piden un monto justo."
-            : "Your lease leaves the late fee open. California rules limit fees to real costs.",
-          what_this_means: isEs
-            ? "Sin una suma fija, no sabes cuánto pagarías si la renta se atrasa."
-            : "Without a dollar amount, you do not know what a late payment would cost.",
-          what_you_can_do: isEs
-            ? "Pregunta: \"¿Cuánto cuesta exactamente el cargo por pago tarde?\""
-            : "Ask: \"What is the late fee in dollars?\"",
-          explanation: isEs
-            ? "El contrato deja que el dueño elija el cargo. Pide un monto en dólares por escrito."
-            : "The lease lets the landlord pick the fee. Ask for a dollar amount in writing.",
-          citation: "Cal. Civ. Code § 1671",
-          original_quote: "Late rent adds a fee set by Landlord alone.",
-          matched_phrase: "set by Landlord alone",
-          location: isEs ? "Sección 6" : "Section 6",
-          cost: isEs
-            ? "Un cargo sin límite fijo cada vez que la renta se atrase."
-            : "An open-ended extra fee any month rent is late.",
-        },
       ]
     : [
         {
@@ -166,7 +134,6 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           what_you_can_do: isEs
             ? "Pregunta: \"¿El depósito puede ser un mes de renta?\""
             : "Ask: \"Can the deposit be one month's rent?\"",
-          explanation: isEs ? `Busca el límite de depósito en ${stateName}.` : `Look up the deposit limit in ${stateName}.`,
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
           location: isEs ? "Sección 3" : "Section 3",
@@ -190,7 +157,6 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           what_you_can_do: isEs
             ? "Pregunta: \"¿Puede quitar la parte sobre cambiar las cerraduras?\""
             : "Ask: \"Can we remove the line about changing locks?\"",
-          explanation: isEs ? `Busca las reglas de cierre en ${stateName}.` : `Look up the lockout rules in ${stateName}.`,
           original_quote:
             "If rent is 5 days late, Landlord may change the locks without going to court.",
           matched_phrase: "change the locks without going to court",
@@ -211,41 +177,21 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           what_you_can_do: isEs
             ? "Pregunta: \"¿Cuánto aviso me dará antes de entrar a la casa?\""
             : "Ask: \"How much notice will you give before coming in?\"",
-          explanation: isEs ? `Busca las reglas de entrada en ${stateName}.` : `Look up the entry rules in ${stateName}.`,
           original_quote:
             "Tenant gives up the right to notice. Landlord may enter at any time.",
           matched_phrase: "gives up the right to notice",
         },
-        ...(fourthRule
-          ? [
-              {
-                id: "flag-4",
-                severity: "low" as const,
-                confidence: "low" as const,
-                escalated: false,
-                rule_ids: [`us-lease.${stateCode}.004`],
-                verification_status: "unverified" as const,
-                title: isEs
-                  ? "El cargo por pago tarde no tiene un monto fijo."
-                  : "Your lease leaves the late fee open with no set dollar amount.",
-                what_this_means: isEs
-                  ? "Sin una suma fija, no sabes cuánto pagarías si te atrasas."
-                  : "Without a set amount, you cannot plan for a late fee.",
-                what_you_can_do: isEs
-                  ? "Pregunta: \"¿Cuánto cuesta exactamente el cargo por pago tarde?\""
-                  : "Ask: \"What is the late fee in dollars?\"",
-                explanation: isEs
-                  ? "El contrato deja que el dueño elija el cargo. Pide un monto en dólares por escrito."
-                  : "The lease lets the landlord pick the fee. Ask for a dollar amount in writing.",
-                original_quote: "Late rent adds a fee set by Landlord alone.",
-                matched_phrase: "set by Landlord alone",
-              },
-            ]
-          : []),
       ];
 
   const missing_protections = {
     renter: [
+      {
+        title: isEs ? "Sin cargo fijo por atraso" : "No set late fee",
+        explanation: isEs
+          ? "Pregunta cuánto es el cargo por atraso, en dólares."
+          : "Ask what the late fee is, in dollars.",
+        helps: "renter" as const,
+      },
       {
         title: isEs ? "Fecha para devolver tu depósito" : "No deposit return date",
         explanation: isEs

@@ -54,22 +54,23 @@ describe("Report designed empty and failure states (mock mode)", () => {
     expect(screen.queryByRole("button", { name: /show why/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
 
-    // All 4 findings visible immediately (sorted worst-first: high, high, medium, low)
+    // All 3 findings visible immediately (sorted worst-first: high, high, medium)
     const flagsSection = container.querySelector("#section-flags")!;
     const articles = flagsSection.querySelectorAll("article");
-    expect(articles).toHaveLength(4);
+    expect(articles).toHaveLength(3);
     expect(articles[0].textContent).toContain("High risk");
     expect(articles[1].textContent).toContain("High risk");
     expect(articles[2].textContent).toContain("Medium risk");
-    expect(articles[3].textContent).toContain("Low risk");
 
     // All 6 lease-at-a-glance terms visible immediately
     const termsSection = container.querySelector("#section-terms")!;
     expect(termsSection.querySelectorAll("dd")).toHaveLength(6);
 
-    // All 4 missing items visible immediately
+    // All 5 missing items visible immediately (including No set late fee)
     const missingSection = container.querySelector("#section-missing")!;
-    expect(missingSection.querySelectorAll("li")).toHaveLength(4);
+    expect(missingSection.querySelectorAll("li")).toHaveLength(5);
+    expect(missingSection.textContent).toContain("No set late fee");
+    expect(missingSection.textContent).toContain("Ask what the late fee is, in dollars.");
 
     unmount();
   });

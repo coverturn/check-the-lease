@@ -231,14 +231,14 @@ describe("empty, error, slow-scan cancel, unsupported-place, and print states (E
     window.history.pushState({}, "", "/results/demo");
     const view = renderWithLang("en", <ResultsPage id="demo" />);
 
-    // All 4 findings and their quotes are already visible without toggles
-    expect(view.container.querySelectorAll("#section-flags article").length).toBe(4);
-    expect(view.container.textContent).toContain("Late rent adds a fee set by Landlord alone.");
+    // All 3 findings and their quotes are already visible without toggles
+    expect(view.container.querySelectorAll("#section-flags article").length).toBe(3);
+    expect(view.container.textContent).toContain("Tenant gives up the right to notice. Landlord may enter at any time.");
 
     act(() => {
       window.dispatchEvent(new Event("beforeprint"));
     });
-    expect(view.container.querySelectorAll("#section-flags article").length).toBe(4);
+    expect(view.container.querySelectorAll("#section-flags article").length).toBe(3);
     view.unmount();
 
     // Verify print stylesheet rules support both A4 & US Letter, hide nav/buttons, and show links as text

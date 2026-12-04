@@ -80,8 +80,8 @@ describe("Home to Check to Results flow", () => {
       { timeout: 6000 },
     );
 
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/we found 4 things to check/i);
-    expect(screen.getByRole("heading", { name: /things to check \(4\)/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/we found 3 things to check/i);
+    expect(screen.getByRole("heading", { name: /things to check \(3\)/i })).toBeInTheDocument();
   });
 
   it("skips Step 1 when arriving from a state portal (?state=CA)", async () => {
