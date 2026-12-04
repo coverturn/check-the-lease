@@ -634,7 +634,7 @@ export default function CheckPage() {
                   size="lg"
                   data-testid="check-submit"
                   aria-disabled={!file || undefined}
-                  className={!file ? "opacity-50" : undefined}
+                  className={!file ? "opacity-50 shadow-none" : undefined}
                   onClick={submitUploadStep}
                 >
                   {t("check_submit")}

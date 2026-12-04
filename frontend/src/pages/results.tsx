@@ -831,7 +831,7 @@ export default function Results(
           data-verdict-tone="forest"
           className="border-b border-[var(--ink)] bg-[var(--forest)] py-8 text-[var(--on-dark)] sm:py-14"
         >
-          <div className="mx-auto w-full max-w-[760px] px-4 sm:px-6">
+          <div className="ctl-container ctl-measure">
             <p
               data-testid="report-print-meta"
               className="ctl-small m-0 mb-2.5 font-medium text-[var(--on-dark-2)] sm:mb-3"
@@ -907,8 +907,8 @@ export default function Results(
           </div>
         </section>
 
-        {/* (2) READING WIDTH: centred max-w-[760px] printed report body */}
-        <div className="mx-auto w-full max-w-[760px] px-4 py-12 sm:px-6 sm:py-16">
+        {/* (2) READING WIDTH: 712px report body on the logo edge */}
+        <div className="ctl-container ctl-measure py-12 sm:py-16">
           <div className="flex flex-col gap-14 sm:gap-16">
             {/* (3) AT A GLANCE: no card, no shadow; 3-col desktop / 2-col phone between two 1px ink rules */}
             {result.key_terms.length > 0 && (

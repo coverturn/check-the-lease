@@ -211,7 +211,7 @@ export default function Home() {
           data-band="paper"
           className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
         >
-          <div className="mx-auto w-full max-w-[760px] px-4 sm:px-6">
+          <div className="ctl-container ctl-measure">
             <h2 id="what-you-get-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_what_you_get_heading")}
             </h2>

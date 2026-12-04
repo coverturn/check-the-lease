@@ -30,7 +30,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   secondary:
     "bg-[var(--paper)] text-[var(--ink)] border-2 border-[var(--ink)] transition-colors hover:bg-[var(--paper-2)] rounded-[var(--radius-pill)] font-semibold",
   onDark:
-    "ctl-pressable bg-[var(--paper)] text-[var(--ink)] border-2 border-[var(--ink)] shadow-[var(--shadow-control)] hover:bg-[var(--paper-2)] rounded-[var(--radius-pill)] font-semibold",
+    "bg-[var(--paper)] text-[var(--ink)] border-2 border-[var(--ink)] transition-colors hover:bg-[var(--paper-2)] rounded-[var(--radius-pill)] font-semibold",
   onDarkOutline:
     "bg-transparent text-[var(--on-dark)] border-2 border-[var(--on-dark-border)] hover:border-[var(--paper)] hover:bg-[var(--on-dark-surface)] rounded-[var(--radius-pill)] font-semibold",
   link:
