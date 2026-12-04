@@ -1,47 +1,39 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRoute } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import { HomeFinal } from "@/components/illustrations/HomeFinal";
 import {
   AskPanel,
   Button,
-  Card,
-  ColorBlock,
   Field,
   FlagCard,
   Footer,
   Nav,
-  Notice,
 } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
-import { getStateByCode, getStateDisplayName } from "@/lib/states";
-import { getPlaceCoverage } from "@/lib/coverage";
-import { formatRuleDate } from "@/lib/rule-loader";
-import { getStateColorTheme } from "@/lib/state-colors";
 import {
   fetchReportById,
   loadScanFromSession,
   submitFeedback,
+  type Perspective,
+  type PotentialIssue,
   type ScanIntake,
   type ScanResult,
   type Severity,
+  type SigningStage,
 } from "@/lib/api";
 import { buildMockScanResult } from "@/lib/mock-scan";
+import {
+  findRuleByCitation,
+  findRuleById,
+  getStateByCode,
+  getStateDisplayName,
+} from "@/lib/states";
+import { getPlaceCoverage } from "@/lib/coverage";
+import { formatRuleDate } from "@/lib/rule-loader";
 import { track } from "@/lib/analytics";
-
-const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
-
-type FailureView =
-  | "clean"
-  | "not-a-lease"
-  | "wrong-state"
-  | "unsupported-place"
-  | "slow"
-  | "error"
-  | "unreadable"
-  | null;
+import { FEATURE_FLAGS } from "@/lib/feature-flags";
 
 const DEFAULT_DEMO_INTAKE: ScanIntake = {
   state: "CA",
@@ -54,19 +46,28 @@ const DEFAULT_DEMO_INTAKE: ScanIntake = {
   language: "en",
 };
 
-function readFailureParam(): FailureView {
+type FailureView =
+  | "clean"
+  | "not-a-lease"
+  | "wrong-state"
+  | "unsupported-place"
+  | "error"
+  | "unreadable"
+  | "slow";
+
+function readFailureParam(): FailureView | null {
   try {
-    const val = new URLSearchParams(window.location.search).get("view");
+    const v = new URLSearchParams(window.location.search).get("view");
     if (
-      val === "clean" ||
-      val === "not-a-lease" ||
-      val === "wrong-state" ||
-      val === "unsupported-place" ||
-      val === "slow" ||
-      val === "error" ||
-      val === "unreadable"
+      v === "clean" ||
+      v === "not-a-lease" ||
+      v === "wrong-state" ||
+      v === "unsupported-place" ||
+      v === "error" ||
+      v === "unreadable" ||
+      v === "slow"
     ) {
-      return val;
+      return v;
     }
   } catch {
     /* ignore */
@@ -74,48 +75,66 @@ function readFailureParam(): FailureView {
   return null;
 }
 
-function ReportStateVisual({
-  kind,
-}: {
-  kind: "clean" | "not-a-lease" | "wrong-state" | "unsupported-place" | "error" | "unreadable" | "empty";
-}) {
+function readIntakeOverridesFromUrl(): { stage?: SigningStage; perspective?: Perspective } {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawStage = params.get("stage");
+    const rawRole = params.get("role");
+    const stage: SigningStage | undefined =
+      rawStage === "already" || rawStage === "before" ? rawStage : undefined;
+    const perspective: Perspective | undefined =
+      rawRole === "landlord" || rawRole === "renter" ? rawRole : undefined;
+    return { stage, perspective };
+  } catch {
+    return {};
+  }
+}
+
+const SEV_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
+
+function ReportStateVisual({ kind }: { kind: FailureView | "empty" }) {
   if (kind === "clean") {
     return (
       <div
         aria-hidden="true"
-        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)] shadow-[var(--shadow-control)]"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--forest)]"
       >
         <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
-          <circle cx="24" cy="24" r="18" fill="var(--action)" stroke="var(--ink)" strokeWidth="2.8" />
-          <path d="M16 24.5 L21.5 30 L33 18.5" stroke="var(--paper)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="24" cy="24" r="18" fill="var(--sun)" stroke="var(--ink)" strokeWidth="2.8" />
+          <path
+            d="M15 24.5 L21.5 31 L34 17.5"
+            stroke="var(--ink)"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       </div>
     );
   }
-  if (kind === "wrong-state" || kind === "unsupported-place") {
+  if (kind === "wrong-state") {
     return (
       <div
         aria-hidden="true"
-        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--clay)] shadow-[var(--shadow-control)]"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--navy)]"
       >
         <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
           <path
-            d="M24 7 C32 7 38 13 38 21 C38 31 24 42 24 42 C24 42 10 31 10 21 C10 13 16 7 24 7 Z"
-            fill="var(--paper)"
+            d="M24 8 C16.8 8 11 13.8 11 21 C11 30.5 24 41 24 41 C24 41 37 30.5 37 21 C37 13.8 31.2 8 24 8 Z"
+            fill="var(--sun)"
             stroke="var(--ink)"
             strokeWidth="2.8"
-            strokeLinejoin="round"
           />
-          <circle cx="24" cy="21" r="5" fill="var(--burgundy)" stroke="var(--ink)" strokeWidth="2.2" />
+          <circle cx="24" cy="21" r="5" fill="var(--paper)" stroke="var(--ink)" strokeWidth="2.5" />
         </svg>
       </div>
     );
   }
-  if (kind === "error" || kind === "unreadable") {
+  if (kind === "error") {
     return (
       <div
         aria-hidden="true"
-        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--burgundy)] shadow-[var(--shadow-control)]"
+        className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--burgundy)]"
       >
         <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
           <path
@@ -134,23 +153,35 @@ function ReportStateVisual({
   return (
     <div
       aria-hidden="true"
-      className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)] shadow-[var(--shadow-control)]"
+      className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)]"
     >
       <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
-        <path d="M13 8 H29 L36 15 V40 H13 Z" fill="var(--paper)" stroke="var(--ink)" strokeWidth="2.8" strokeLinejoin="round" />
+        <path
+          d="M13 8 H29 L36 15 V40 H13 Z"
+          fill="var(--paper)"
+          stroke="var(--ink)"
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
         <path d="M29 8 V15 H36" stroke="var(--ink)" strokeWidth="2.8" strokeLinejoin="round" />
-        <path d="M21 23 C21 20.8 27 20.8 27 23.5 C27 25.5 24 25.8 24 28" stroke="var(--ink)" strokeWidth="2.8" strokeLinecap="round" />
+        <path
+          d="M21 23 C21 20.8 27 20.8 27 23.5 C27 25.5 24 25.8 24 28"
+          stroke="var(--ink)"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+        />
         <circle cx="24" cy="33" r="1.8" fill="var(--ink)" />
       </svg>
     </div>
   );
 }
 
-export default function Results() {
+export default function Results(props: { id?: string; params?: { id?: string } } = {}) {
   const [, params] = useRoute("/results/:id");
-  const routeId = params?.id ?? "demo";
+  const routeId = props.id ?? props.params?.id ?? params?.id ?? "demo";
   const isDemo = routeId === "demo";
   const failureView = readFailureParam();
+  const urlOverrides = readIntakeOverridesFromUrl();
 
   const { lang } = useLanguage();
   const t = useT(lang);
@@ -161,12 +192,22 @@ export default function Results() {
     needsLiveFetchId?: string;
   }>(() => {
     if (isDemo) {
-      const demoIntake = { ...DEFAULT_DEMO_INTAKE, language: lang };
+      const demoIntake: ScanIntake = {
+        ...DEFAULT_DEMO_INTAKE,
+        stage: urlOverrides.stage ?? DEFAULT_DEMO_INTAKE.stage,
+        perspective: urlOverrides.perspective ?? DEFAULT_DEMO_INTAKE.perspective,
+        language: lang,
+      };
       const base = buildMockScanResult(demoIntake, "demo");
       if (failureView === "clean") {
         return {
           intake: demoIntake,
-          result: { ...base, potential_issues: [], escalated: false, stats: { ...base.stats, potential_issues: 0 } },
+          result: {
+            ...base,
+            potential_issues: [],
+            escalated: false,
+            stats: { ...base.stats, potential_issues: 0 },
+          },
         };
       }
       return { intake: demoIntake, result: base };
@@ -181,107 +222,114 @@ export default function Results() {
   const [fetchRetryKey, setFetchRetryKey] = useState(0);
 
   useEffect(() => {
-    if (isDemo) {
-      const demoIntake = { ...DEFAULT_DEMO_INTAKE, language: lang };
-      const base = buildMockScanResult(demoIntake, "demo");
-      if (failureView === "clean") {
-        setLoaded({
-          intake: demoIntake,
-          result: { ...base, potential_issues: [], escalated: false, stats: { ...base.stats, potential_issues: 0 } },
-        });
-      } else {
-        setLoaded({ intake: demoIntake, result: base });
-      }
-      setReportLoading(failureView === "slow");
-      setReportSlow(failureView === "slow");
+    if (failureView === "slow") {
+      setReportLoading(true);
+      setReportSlow(true);
       return;
     }
-
-    const session = loadScanFromSession(routeId);
-    setLoaded(session);
-
-    if (!session.needsLiveFetchId) {
-      setReportLoading(failureView === "slow");
-      setReportSlow(failureView === "slow");
+    if (!needsLiveFetchId) {
+      setReportLoading(false);
+      setReportSlow(false);
       return;
     }
-
     const controller = new AbortController();
     setReportLoading(true);
     setReportSlow(false);
     const slowTimer = window.setTimeout(() => setReportSlow(true), 4000);
 
-    fetchReportById(session.needsLiveFetchId, controller.signal)
+    fetchReportById(needsLiveFetchId, controller.signal)
       .then((fetched) => {
-        if (controller.signal.aborted) return;
-        setLoaded({ intake: null, result: fetched });
+        window.clearTimeout(slowTimer);
         setReportLoading(false);
         setReportSlow(false);
+        if (fetched) {
+          setLoaded({
+            intake: {
+              ...DEFAULT_DEMO_INTAKE,
+              state: fetched.state,
+              stage: urlOverrides.stage ?? "before",
+              perspective: urlOverrides.perspective ?? "renter",
+              language: lang,
+            },
+            result: fetched,
+          });
+        } else {
+          setLoaded({ intake: null, result: null });
+        }
       })
       .catch(() => {
-        if (controller.signal.aborted) return;
+        window.clearTimeout(slowTimer);
         setReportLoading(false);
         setReportSlow(false);
+        setLoaded({ intake: null, result: null });
       });
 
     return () => {
       window.clearTimeout(slowTimer);
       controller.abort();
     };
-  }, [isDemo, lang, routeId, failureView, fetchRetryKey]);
+  }, [needsLiveFetchId, failureView, fetchRetryKey, lang, urlOverrides.stage, urlOverrides.perspective]);
 
-  const [checkedQuestions, setCheckedQuestions] = useState<Record<number, boolean>>({});
-  const [copied, setCopied] = useState(false);
+  // Rebuild demo sample when language switches
+  useEffect(() => {
+    if (!isDemo) return;
+    const demoIntake: ScanIntake = {
+      ...DEFAULT_DEMO_INTAKE,
+      stage: urlOverrides.stage ?? DEFAULT_DEMO_INTAKE.stage,
+      perspective: urlOverrides.perspective ?? DEFAULT_DEMO_INTAKE.perspective,
+      language: lang,
+    };
+    const base = buildMockScanResult(demoIntake, "demo");
+    if (failureView === "clean") {
+      setLoaded({
+        intake: demoIntake,
+        result: {
+          ...base,
+          potential_issues: [],
+          escalated: false,
+          stats: { ...base.stats, potential_issues: 0 },
+        },
+      });
+    } else {
+      setLoaded({ intake: demoIntake, result: base });
+    }
+  }, [isDemo, lang, failureView, urlOverrides.stage, urlOverrides.perspective]);
+
+  const [messageCopied, setMessageCopied] = useState(false);
+  const [messageDraft, setMessageDraft] = useState("");
+  const [rating, setRating] = useState<"up" | "down" | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportNote, setReportNote] = useState("");
   const [includeScan, setIncludeScan] = useState(false);
-  const [reportSending, setReportSending] = useState(false);
   const [reportSent, setReportSent] = useState(false);
-  const [rating, setRating] = useState<"up" | "down" | null>(null);
-  const [activeTab, setActiveTab] = useState("section-flags");
-  const [navHidden, setNavHidden] = useState(false);
-  const [messageCopied, setMessageCopied] = useState(false);
-  const [messageDraft, setMessageDraft] = useState("");
-  const [showAllFlags, setShowAllFlags] = useState(false);
-  const [showAllTerms, setShowAllTerms] = useState(false);
-  const [showAllMissing, setShowAllMissing] = useState(false);
-  const [showAllQuestions, setShowAllQuestions] = useState(false);
-  const [isPrinting, setIsPrinting] = useState(false);
-  const tabLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
-  const desktopTabRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
-  const tabScrollRef = useRef<HTMLDivElement | null>(null);
-  const tabInitRef = useRef(false);
-
-  useEffect(() => {
-    const onBeforePrint = () => setIsPrinting(true);
-    const onAfterPrint = () => setIsPrinting(false);
-    window.addEventListener("beforeprint", onBeforePrint);
-    window.addEventListener("afterprint", onAfterPrint);
-    return () => {
-      window.removeEventListener("beforeprint", onBeforePrint);
-      window.removeEventListener("afterprint", onAfterPrint);
-    };
-  }, []);
+  const [reportSending, setReportSending] = useState(false);
 
   const stateCode = result?.state ?? intake?.state ?? "CA";
-  const stateName = getStateDisplayName(stateCode, lang);
-  const stateObj = getStateByCode(stateCode);
-  const placeCoverage = getPlaceCoverage(stateCode);
-  const placeHasAuditedData = Boolean(stateObj?.hasAuditedFile || placeCoverage.confirmed > 0);
-  const rawPlaceCheckedDate = stateObj?.hasAuditedFile
-    ? stateObj.lastChecked ?? placeCoverage.last_checked
-    : placeCoverage.last_checked ?? stateObj?.lastChecked ?? null;
-  const formattedPlaceCheckedDate = formatRuleDate(rawPlaceCheckedDate, lang);
-  const printCheckedMeta = formattedPlaceCheckedDate
+  const stage: SigningStage = urlOverrides.stage ?? intake?.stage ?? "before";
+  const perspective: Perspective = urlOverrides.perspective ?? intake?.perspective ?? "renter";
+  const isLandlord = perspective === "landlord";
+  const isSigned = stage === "already";
+
+  const stateName = getStateDisplayName(stateCode, lang) || stateCode;
+  const stateObj = useMemo(() => getStateByCode(stateCode), [stateCode]);
+  const placeHasAuditedData = Boolean(stateObj?.hasAuditedFile);
+  const placeCoverage = useMemo(() => getPlaceCoverage(stateCode), [stateCode]);
+  const placeCheckedDateFormatted = useMemo(() => {
+    const raw = stateObj?.hasAuditedFile
+      ? stateObj.lastChecked ?? placeCoverage.last_checked
+      : placeCoverage.last_checked;
+    if (raw) return formatRuleDate(raw, lang) ?? raw;
+    return stateObj?.lawCheck ? stateObj.lawCheck.date[lang] : null;
+  }, [stateObj, placeCoverage, lang]);
+
+  const printCheckedMeta = placeCheckedDateFormatted
     ? t("results_print_checked_meta")
         .replace("{place}", stateName)
-        .replace("{date}", formattedPlaceCheckedDate)
+        .replace("{date}", placeCheckedDateFormatted)
     : t("results_print_unchecked_meta").replace("{place}", stateName);
 
   usePageMeta(
-    result
-      ? t("meta_results_title").replace("{place}", stateName)
-      : t("meta_results_generic_title"),
+    t("meta_results_title").replace("{place}", stateName),
     t("meta_results_desc"),
     {
       path: isDemo ? "/results/demo" : `/results/${routeId}`,
@@ -296,95 +344,30 @@ export default function Results() {
 
   const sortedIssues = useMemo(() => {
     if (!result) return [];
-    return [...result.potential_issues].sort(
-      (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
-    );
+    return [...result.potential_issues].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
   }, [result]);
 
-  const allProts = useMemo(() => {
-    if (!result) return [];
-    if (intake?.perspective === "landlord") {
-      return result.missing_protections.landlord;
-    }
-    return [
-      ...result.missing_protections.renter,
-      ...result.missing_protections.landlord.filter(
-        (p) =>
-          p.helps === "both" &&
-          !result.missing_protections.renter.some((r) => r.title === p.title),
-      ),
-    ];
-  }, [result, intake?.perspective]);
-
-  const questions = result?.questions ?? [];
-
-  const counts = {
-    flags: sortedIssues.length,
-    high: sortedIssues.filter((i) => i.severity === "high").length,
-    medium: sortedIssues.filter((i) => i.severity === "medium").length,
-    low: sortedIssues.filter((i) => i.severity === "low").length,
-    missing: allProts.length,
-    questions: questions.length,
-  };
-
-  const resultId = result?.id;
-  useEffect(() => {
-    if (!resultId || typeof IntersectionObserver === "undefined") return;
-    const sections = Array.from(document.querySelectorAll<HTMLElement>('section[id^="section-"]'));
-    if (sections.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (visible) setActiveTab(visible.target.id);
-      },
-      { rootMargin: "-25% 0px -60% 0px" },
-    );
-    sections.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [resultId]);
+  const counts = useMemo(() => {
+    const high = sortedIssues.filter((i) => i.severity === "high").length;
+    const medium = sortedIssues.filter((i) => i.severity === "medium").length;
+    const low = sortedIssues.filter((i) => i.severity === "low").length;
+    return {
+      flags: sortedIssues.length,
+      high,
+      medium,
+      low,
+      missing: result?.stats.missing_protections ?? 0,
+      questions: result?.questions.length ?? 0,
+    };
+  }, [sortedIssues, result]);
 
   useEffect(() => {
-    if (!tabInitRef.current) {
-      tabInitRef.current = true;
-      return;
-    }
-    const el = tabLinkRefs.current[activeTab];
-    const scroller = tabScrollRef.current;
-    if (el && scroller && typeof scroller.scrollTo === "function") {
-      const targetLeft = el.offsetLeft - scroller.clientWidth / 2 + el.clientWidth / 2;
-      scroller.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
-    }
-  }, [activeTab]);
-
-  const defaultLandlordMessage = useMemo(() => {
-    if (questions.length === 0) return "";
-    const intro = formattedPlaceCheckedDate
-      ? t("results_msg_intro_checked")
-          .replace("{place}", stateName)
-          .replace("{date}", formattedPlaceCheckedDate)
-      : t("results_msg_intro_unchecked").replace("{place}", stateName);
-    return [
-      intro,
-      "",
-      ...questions.map((q) => `- ${q}`),
-      "",
-      t("results_msg_thanks"),
-    ].join("\n");
-  }, [questions, lang, stateName, formattedPlaceCheckedDate]);
-
-  useEffect(() => {
-    setMessageDraft(defaultLandlordMessage);
-  }, [defaultLandlordMessage]);
-
-  useEffect(() => {
-    if (!result || failureView) return;
-    const payload = {
+    if (!result) return;
+    const eventProps = {
       state: result.state,
       language: lang,
-      perspective: intake?.perspective ?? "renter",
-      stage: intake?.stage ?? "before",
+      perspective,
+      stage,
       issue_count: counts.flags,
       high_count: counts.high,
       medium_count: counts.medium,
@@ -394,19 +377,91 @@ export default function Results() {
       escalated: result.escalated,
       mode: result.mode,
     };
-    track("report_shown", payload);
-    track("results_viewed", payload);
-  }, [result?.id]);
+    track("report_shown", eventProps);
+    track("results_viewed", eventProps);
+  }, [
+    result,
+    lang,
+    perspective,
+    stage,
+    counts.flags,
+    counts.high,
+    counts.medium,
+    counts.low,
+    counts.missing,
+    counts.questions,
+  ]);
 
-  // Dedicated failure & clean-lease designed states (reachable in mock mode via ?view=...)
-  if (
-    failureView === "clean" ||
-    failureView === "not-a-lease" ||
-    failureView === "wrong-state" ||
-    failureView === "unsupported-place" ||
-    failureView === "unreadable" ||
-    failureView === "error"
-  ) {
+  const allProts = useMemo(() => {
+    if (!result) return [];
+    const renterProts = result.missing_protections.renter ?? [];
+    const landlordProts = result.missing_protections.landlord ?? [];
+    return isLandlord
+      ? landlordProts
+      : [
+          ...renterProts,
+          ...landlordProts.filter(
+            (p) => p.helps === "both" && !renterProts.some((r) => r.title === p.title),
+          ),
+        ];
+  }, [result, isLandlord]);
+
+  const questions = result?.questions ?? [];
+
+  // Tailor "What to do" strictly by (perspective, stage):
+  // - Landlord: check with a lawyer, never draft replacement clauses
+  // - Signed + renter: signing does not change the law, get free legal help, never say void/unenforceable
+  // - Not signed + renter: ask for the clause to be changed
+  const getFindingWhatToDo = (issue: PotentialIssue): string => {
+    if (isLandlord) {
+      return t("flag_landlord_action");
+    }
+    if (isSigned) {
+      return t("flag_signed_renter_action");
+    }
+    return issue.what_you_can_do || t("flag_default_renter_action");
+  };
+
+  // Tailor editable copy message strictly by (perspective, stage) with place name + checked date from data
+  const defaultCopyMessage = useMemo(() => {
+    if (isLandlord) {
+      const intro = placeCheckedDateFormatted
+        ? t("results_msg_landlord_intro_checked")
+            .replace("{place}", stateName)
+            .replace("{date}", placeCheckedDateFormatted)
+        : t("results_msg_landlord_intro_unchecked").replace("{place}", stateName);
+      const bullets =
+        sortedIssues.length > 0
+          ? sortedIssues.map((item) => {
+              const loc = item.location ? `[${item.location}] ` : "";
+              const cit = item.citation ? ` (${item.citation})` : "";
+              return `- ${loc}${item.title}${cit}`;
+            })
+          : [];
+      return [intro, "", ...bullets, "", t("results_msg_landlord_close")].join("\n");
+    }
+
+    const intro = isSigned
+      ? placeCheckedDateFormatted
+        ? t("results_msg_signed_intro_checked")
+            .replace("{place}", stateName)
+            .replace("{date}", placeCheckedDateFormatted)
+        : t("results_msg_signed_intro_unchecked").replace("{place}", stateName)
+      : placeCheckedDateFormatted
+        ? t("results_msg_intro_checked")
+            .replace("{place}", stateName)
+            .replace("{date}", placeCheckedDateFormatted)
+        : t("results_msg_intro_unchecked").replace("{place}", stateName);
+    const bullets = questions.map((q) => `- ${q}`);
+    return [intro, "", ...bullets, "", t("results_msg_thanks")].join("\n");
+  }, [isLandlord, isSigned, sortedIssues, questions, lang, stateName, placeCheckedDateFormatted, t]);
+
+  useEffect(() => {
+    setMessageDraft(defaultCopyMessage);
+  }, [defaultCopyMessage]);
+
+  // Designed empty & failure states (?view=clean | not-a-lease | wrong-state | error | unreadable)
+  if (failureView && failureView !== "slow") {
     const stateConfig = {
       clean: {
         bg: "bg-[var(--forest)] text-[var(--on-dark)]",
@@ -418,7 +473,7 @@ export default function Results() {
         isAlert: false,
       },
       "not-a-lease": {
-        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
+        bg: "bg-[var(--sun)] text-[var(--ink)]",
         surface: "light" as const,
         title: t("results_not_lease_title"),
         body: t("results_not_lease_body"),
@@ -427,8 +482,8 @@ export default function Results() {
         isAlert: true,
       },
       "wrong-state": {
-        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
-        surface: "light" as const,
+        bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+        surface: "dark" as const,
         title: t("results_wrong_state_title"),
         body: t("results_wrong_state_body"),
         cta: t("results_wrong_state_cta"),
@@ -436,29 +491,29 @@ export default function Results() {
         isAlert: true,
       },
       "unsupported-place": {
-        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
-        surface: "light" as const,
+        bg: "bg-[var(--navy)] text-[var(--on-dark)]",
+        surface: "dark" as const,
         title: t("results_unsupported_place_title"),
         body: t("results_unsupported_place_body"),
         cta: t("results_wrong_state_cta"),
         href: "/check",
         isAlert: true,
       },
-      unreadable: {
-        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
-        surface: "light" as const,
-        title: t("results_unreadable_title"),
-        body: t("results_unreadable_body"),
-        cta: t("results_unreadable_cta"),
-        href: "/check",
-        isAlert: true,
-      },
       error: {
-        bg: "bg-[var(--paper-2)] text-[var(--ink)]",
-        surface: "light" as const,
+        bg: "bg-[var(--burgundy)] text-[var(--on-dark)]",
+        surface: "dark" as const,
         title: t("state_error_title"),
         body: t("results_error_body"),
         cta: t("state_retry"),
+        href: "/check",
+        isAlert: true,
+      },
+      unreadable: {
+        bg: "bg-[var(--clay)] text-[var(--ink)]",
+        surface: "light" as const,
+        title: t("results_unreadable_title"),
+        body: t("results_unreadable_body"),
+        cta: t("results_not_lease_cta"),
         href: "/check",
         isAlert: true,
       },
@@ -478,7 +533,7 @@ export default function Results() {
             <div
               data-surface="light"
               role={stateConfig.isAlert ? "alert" : "status"}
-              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-10"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10"
             >
               <ReportStateVisual kind={failureView} />
               <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{stateConfig.title}</h1>
@@ -507,7 +562,7 @@ export default function Results() {
               role="status"
               aria-live="polite"
               data-testid="report-slow-state"
-              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-10"
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10"
             >
               <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{t("results_loading_title")}</h1>
               <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
@@ -540,7 +595,7 @@ export default function Results() {
         <Nav />
         <main id="main" className="flex flex-1 items-center justify-center bg-[var(--paper-2)] py-16" role="main">
           <div className="ctl-container max-w-lg text-center">
-            <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-10">
+            <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-8 text-[var(--ink)] sm:p-10">
               <ReportStateVisual kind="empty" />
               <h1 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">{t("results_empty_title")}</h1>
               <p className="ctl-lead mx-auto m-0 mb-7 max-w-md text-[var(--ink-2)]">
@@ -557,46 +612,17 @@ export default function Results() {
     );
   }
 
-  const bigHeadline =
+  // (a) Verdict: ONE clear sentence
+  const verdictSentence =
     counts.flags === 0
       ? t("results_clean_title")
       : counts.high > 0
         ? lang === "es"
-          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar. ${counts.high} ${counts.high === 1 ? "es" : "son"} de riesgo alto.`
-          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check. ${counts.high} ${counts.high === 1 ? "is" : "are"} high risk.`
+          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar, incluidas ${counts.high} de riesgo alto.`
+          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check, including ${counts.high} high risk.`
         : lang === "es"
-          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar.`
-          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check.`;
-
-  const stateTheme = getStateColorTheme(stateCode);
-  const verdictHero =
-    counts.high > 0
-      ? {
-          bg: "bg-[var(--burgundy)] text-[var(--on-dark)]",
-          surface: "dark" as const,
-          subText: "text-[var(--on-dark-2)]",
-          eyebrow: "text-[var(--sun)]",
-        }
-      : counts.medium > 0
-        ? {
-            bg: "bg-[var(--clay)] text-[var(--ink)]",
-            surface: "light" as const,
-            subText: "text-[var(--ink)]",
-            eyebrow: "text-[var(--ink)]",
-          }
-        : counts.flags === 0
-          ? {
-              bg: "bg-[var(--forest)] text-[var(--on-dark)]",
-              surface: "dark" as const,
-              subText: "text-[var(--on-dark-2)]",
-              eyebrow: "text-[var(--sun)]",
-            }
-          : {
-              bg: "bg-[var(--navy)] text-[var(--on-dark)]",
-              surface: "dark" as const,
-              subText: "text-[var(--on-dark-2)]",
-              eyebrow: "text-[var(--sun)]",
-            };
+          ? `Encontramos ${counts.flags} ${counts.flags === 1 ? "cosa" : "cosas"} por revisar en tu contrato.`
+          : `We found ${counts.flags} ${counts.flags === 1 ? "thing" : "things"} to check in your lease.`;
 
   const hasUnconfirmed = sortedIssues.some((issue) => {
     const status =
@@ -605,35 +631,8 @@ export default function Results() {
     return status === "unverified" || !placeHasAuditedData;
   });
 
-  const handleCopy = async () => {
-    const lines = [
-      `Check the Lease · ${printCheckedMeta}`,
-      bigHeadline,
-      "",
-      ...sortedIssues.map((item) => {
-        const sevLabel =
-          item.severity === "high"
-            ? t("sev_high")
-            : item.severity === "medium"
-              ? t("sev_medium")
-              : t("sev_low");
-        return `- [${sevLabel}] ${item.title}${item.citation ? ` (${item.citation})` : ""}`;
-      }),
-      "",
-      t("notice_title"),
-    ];
-    try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      /* ignore */
-    }
-    track("exported_or_copied", { state: stateCode, language: lang, action: "copy" });
-  };
-
   const handleCopyMessage = async () => {
-    const text = messageDraft.trim() || defaultLandlordMessage;
+    const text = messageDraft.trim() || defaultCopyMessage;
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ text });
@@ -645,16 +644,13 @@ export default function Results() {
     } catch {
       /* ignore */
     }
-    track("copy_message_used", { state: stateCode, language: lang });
+    track("copy_message_used", { state: stateCode, language: lang, perspective, stage });
     track("exported_or_copied", { state: stateCode, language: lang, action: "copy_message" });
   };
 
   const handlePrint = () => {
     track("exported_or_copied", { state: stateCode, language: lang, action: "print" });
-    setIsPrinting(true);
-    window.setTimeout(() => {
-      window.print();
-    }, 0);
+    window.print();
   };
 
   const handleRating = async (next: "up" | "down") => {
@@ -689,500 +685,129 @@ export default function Results() {
     }
   };
 
-  const tabs = [
-    { id: "section-flags", key: "flags" as const, headingId: "flags-heading", label: t("results_tab_flags") },
-    { id: "section-terms", key: "terms" as const, headingId: "terms-heading", label: t("results_tab_terms") },
-    { id: "section-missing", key: "missing" as const, headingId: "missing-heading", label: t("results_tab_missing") },
-    { id: "section-questions", key: "questions" as const, headingId: "questions-heading", label: t("results_tab_questions") },
-    { id: "section-ask", key: "ask" as const, headingId: "section-ask", label: t("results_tab_ask") },
-  ];
-
-  const activateSectionTab = (tabId: string, headingId?: string, focusTarget = false) => {
-    setActiveTab(tabId);
-    const matched = tabs.find((item) => item.id === tabId);
-    if (matched) {
-      track("tab_opened", { tab: matched.key, state: stateCode, language: lang });
-    }
-    if (focusTarget) {
-      const target =
-        (headingId ? document.getElementById(headingId) : null) ?? document.getElementById(tabId);
-      if (target) {
-        if (typeof target.scrollIntoView === "function") {
-          target.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-        target.focus({ preventScroll: true });
-      }
-    }
-  };
-
-  const handleTabKeyDown = (
-    e: React.KeyboardEvent<HTMLAnchorElement>,
-    idx: number,
-    orientation: "horizontal" | "vertical",
-  ) => {
-    const prevKey = orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
-    const nextKey = orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
-    const refs = orientation === "horizontal" ? tabLinkRefs.current : desktopTabRefs.current;
-
-    let nextIdx: number | null = null;
-    if (e.key === nextKey) {
-      nextIdx = (idx + 1) % tabs.length;
-    } else if (e.key === prevKey) {
-      nextIdx = (idx - 1 + tabs.length) % tabs.length;
-    } else if (e.key === "Home") {
-      nextIdx = 0;
-    } else if (e.key === "End") {
-      nextIdx = tabs.length - 1;
-    } else if (e.key === " " || e.key === "Enter") {
-      e.preventDefault();
-      activateSectionTab(tabs[idx].id, tabs[idx].headingId, true);
-      return;
-    }
-
-    if (nextIdx !== null) {
-      e.preventDefault();
-      const targetTab = tabs[nextIdx];
-      setActiveTab(targetTab.id);
-      refs[targetTab.id]?.focus();
-    }
-  };
-
-  const countTiles = [
-    {
-      href: "#section-flags",
-      n: counts.flags,
-      label: t("results_tile_flags"),
-      accent:
-        counts.high > 0
-          ? "bg-[var(--burgundy)] text-[var(--paper)]"
-          : "bg-[var(--sun)] text-[var(--ink)]",
-      subClass: counts.high > 0 ? "text-[var(--on-dark-2)]" : "text-[var(--ink)]",
-    },
-    {
-      href: "#section-missing",
-      n: counts.missing,
-      label: t("results_tile_missing"),
-      accent: "bg-[var(--paper)] text-[var(--ink)]",
-      subClass: "text-[var(--ink-2)]",
-    },
-    {
-      href: "#section-questions",
-      n: counts.questions,
-      label: t("results_tile_questions"),
-      accent: "bg-[var(--paper)] text-[var(--ink)]",
-      subClass: "text-[var(--ink-2)]",
-    },
-  ];
-
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <SkipLink />
-      <Nav hideOnScrollDown onHiddenChange={setNavHidden} />
+      <Nav />
 
       <main id="main" className="flex-1" role="main">
-        {/* Compact verdict header: colour reflects result, state monogram carries state identity */}
+        {/* (a) Verdict: one sentence, nothing beside it; disclaimer once here (and once in footer) */}
         <section
-          data-surface={verdictHero.surface}
           aria-labelledby="results-heading"
-          className={`border-b-2 border-[var(--ink)] py-6 sm:py-9 ${verdictHero.bg}`}
+          className="border-b border-[var(--border-quiet)] bg-[var(--paper-2)] py-8 sm:py-12"
         >
-          <div className="ctl-container">
-            <div className="mb-3 flex flex-wrap items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className={
-                  stateTheme.surface === "dark"
-                    ? "inline-flex h-8 min-w-8 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2 font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]"
-                    : "inline-flex h-8 min-w-8 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] px-2 font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]"
-                }
-                style={{ backgroundColor: stateTheme.bgVar }}
-              >
-                {stateCode}
-              </span>
-              <span className={`ctl-label ${verdictHero.eyebrow}`}>
-                {t("results_eyebrow")} · {stateName}
-              </span>
-              {(isDemo || (result.mode === "mock" && !stateObj?.hasAuditedFile)) && (
-                <span
-                  className={
-                    verdictHero.surface === "dark"
-                      ? "rounded-[var(--radius-pill)] border border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] px-3 py-0.5 font-mono text-[length:var(--text-label)] uppercase text-[var(--on-dark)]"
-                      : "rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-3 py-0.5 font-mono text-[length:var(--text-label)] uppercase text-[var(--ink)]"
-                  }
-                >
-                  {t("results_demo_badge")}
-                </span>
-              )}
-            </div>
-
-            <h1 id="results-heading" className="ctl-h2 m-0 max-w-3xl">
-              {bigHeadline}
-            </h1>
-
-            {/* Place name and checked date from data (shown in print and subtly below verdict) */}
+          <div className="ctl-container max-w-3xl">
             <p
               data-testid="report-print-meta"
-              className={`ctl-small m-0 mt-2 font-medium ${verdictHero.subText}`}
+              className="ctl-small m-0 mb-3 font-medium text-[var(--ink-2)]"
             >
               {printCheckedMeta}
+              {isDemo && !placeHasAuditedData ? ` · ${t("results_demo_badge")}` : ""}
+            </p>
+            <h1 id="results-heading" className="ctl-h1 m-0 text-[var(--ink)]">
+              {verdictSentence}
+            </h1>
+            <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">
+              {t("notice_title")}
             </p>
 
-            {/* One short disclaimer line under the headline; full box sits once at the bottom */}
-            <p className={`ctl-small m-0 mt-1 ${verdictHero.subText}`}>{t("notice_title")}</p>
+            {/* Single page-level not-confirmed warning (once per page, never repeated per card) */}
+            {hasUnconfirmed && (
+              <p
+                role="note"
+                data-testid="report-unconfirmed-banner"
+                className="ctl-small m-0 mt-4 border-l-4 border-[var(--ink)] bg-[var(--paper)] px-4 py-3 font-medium text-[var(--ink)]"
+              >
+                {t("results_unconfirmed_banner")}
+              </p>
+            )}
           </div>
         </section>
 
-        {/* Mobile/tablet sticky section bar with scroll-spy, auto-scroll active pill, and right-edge fade */}
-        <nav
-          aria-label={lang === "es" ? "Secciones del reporte" : "Report sections"}
-          className={`sticky z-30 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] transition-[top] duration-200 motion-reduce:transition-none lg:hidden ctl-no-print ${
-            navHidden ? "top-0" : "top-[var(--nav-height)]"
-          }`}
-        >
-          <div className="relative">
-            <div
-              ref={tabScrollRef}
-              role="tablist"
-              aria-orientation="horizontal"
-              aria-label={lang === "es" ? "Secciones del reporte" : "Report sections"}
-              className="ctl-container flex gap-1 overflow-x-auto py-1 pr-10"
-            >
-              {tabs.map((tab, idx) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <a
-                    key={tab.id}
-                    ref={(el) => {
-                      tabLinkRefs.current[tab.id] = el;
-                    }}
-                    href={`#${tab.id}`}
-                    role="tab"
-                    tabIndex={isActive ? 0 : -1}
-                    aria-selected={isActive}
-                    aria-controls={tab.id}
-                    onClick={() => activateSectionTab(tab.id, tab.headingId, false)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx, "horizontal")}
-                    className={
-                      isActive
-                        ? "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
-                        : "inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--radius-pill)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] no-underline hover:text-[var(--ink)]"
-                    }
-                  >
-                    {tab.label}
-                  </a>
-                );
-              })}
-            </div>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--paper-2)] to-transparent"
-            />
-          </div>
-        </nav>
-
-        {/* Two-column desktop layout (sticky summary + nav left, 720px cards right) */}
-        <div className="ctl-container py-6 sm:py-10 lg:grid lg:grid-cols-[280px_minmax(0,720px)] lg:items-start lg:gap-10 print:block">
-          {/* Desktop sticky left rail */}
-          <aside className="hidden lg:sticky lg:top-20 lg:flex lg:flex-col lg:gap-6 ctl-no-print">
-            <div className="grid grid-cols-3 gap-2">
-              {countTiles.map((tile) => (
-                <a
-                  key={tile.href}
-                  href={tile.href}
-                  onClick={() => setActiveTab(tile.href.slice(1))}
-                  className={`ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-3 text-center no-underline shadow-[var(--shadow-control)] ${tile.accent}`}
-                >
-                  <div className="font-display text-[length:var(--text-h2)] font-medium leading-none tabular-nums">
-                    {tile.n}
-                  </div>
-                  <div className={`mt-1.5 font-sans text-[length:var(--text-label)] font-semibold ${tile.subClass}`}>
-                    {tile.label}
-                  </div>
-                </a>
-              ))}
-            </div>
-
-            <nav
-              aria-label={lang === "es" ? "Secciones del reporte en escritorio" : "Report sections sidebar"}
-              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-2"
-            >
-              <ul
-                role="tablist"
-                aria-orientation="vertical"
-                aria-label={lang === "es" ? "Secciones del reporte en escritorio" : "Report sections sidebar"}
-                className="m-0 flex list-none flex-col gap-1 p-0"
-              >
-                {tabs.map((tab, idx) => {
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <li key={tab.id} role="none">
-                      <a
-                        ref={(el) => {
-                          desktopTabRefs.current[tab.id] = el;
-                        }}
-                        href={`#${tab.id}`}
-                        role="tab"
-                        tabIndex={isActive ? 0 : -1}
-                        aria-selected={isActive}
-                        aria-controls={tab.id}
-                        onClick={() => activateSectionTab(tab.id, tab.headingId, false)}
-                        onKeyDown={(e) => handleTabKeyDown(e, idx, "vertical")}
-                        className={
-                          isActive
-                            ? "flex min-h-[44px] items-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] no-underline"
-                            : "flex min-h-[44px] items-center rounded-[var(--radius-sm)] px-3.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] no-underline hover:bg-[var(--paper)] hover:text-[var(--ink)]"
-                        }
-                      >
-                        {tab.label}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-
-            <div className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4">
-              <div className="flex flex-col gap-2.5">
-                <Button variant="primary" size="md" onClick={() => void handleCopy()} className="w-full">
-                  {copied ? t("results_copied") : t("results_copy")}
-                </Button>
-                <Button variant="secondary" size="md" onClick={handlePrint} className="w-full">
-                  {t("results_print")}
-                </Button>
-              </div>
-              <p className="ctl-small m-0 mt-3 text-[var(--ink-2)]">{t("results_save_note")}</p>
-            </div>
-          </aside>
-
-          {/* Main report stack (max 720px on desktop, immediate first card on mobile) */}
-          <div className="flex min-w-0 flex-col gap-8 sm:gap-10">
-            {/* Single top-level notice when any rule in this report is not confirmed yet */}
-            {hasUnconfirmed && (
-              <div
-                role="note"
-                data-testid="report-unconfirmed-banner"
-                className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 py-3 text-[var(--ink)]"
-              >
-                <p className="ctl-small m-0 font-semibold text-[var(--ink)]">
-                  {t("results_unconfirmed_banner")}
-                </p>
-              </div>
+        <div className="ctl-container max-w-3xl py-8 sm:py-12">
+          <div className="flex flex-col gap-12 sm:gap-14">
+            {/* (b) Your lease at a glance: rent, deposit, length, entry, all shown */}
+            {result.key_terms.length > 0 && (
+              <section id="section-terms" aria-labelledby="terms-heading">
+                <h2 id="terms-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                  {t("results_section_terms")}
+                </h2>
+                <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-[var(--border-quiet)] py-5 sm:grid-cols-3">
+                  {result.key_terms.map((term, idx) => (
+                    <div key={`${term.label}-${idx}`} className="min-w-0">
+                      <dt className="font-sans text-[length:var(--text-small)] text-[var(--ink-2)]">
+                        {term.label.charAt(0) + term.label.slice(1).toLowerCase()}
+                      </dt>
+                      <dd className="ctl-h3 m-0 mt-1 text-[var(--ink)]">{term.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             )}
 
-            {/* 1. Things to check: first card open immediately on screen 1; show 3 then "Show more" */}
-            <section id="section-flags" aria-labelledby="flags-heading" className="scroll-mt-20">
-              <h2 id="flags-heading" tabIndex={-1} className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+            {/* (c) Findings, worst first, ALL visible, no "Show more" */}
+            <section id="section-flags" aria-labelledby="flags-heading">
+              <h2 id="flags-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
                 {t("results_section_flags")} ({counts.flags})
               </h2>
 
               {sortedIssues.length === 0 ? (
-                <Card padding="lg" shadow="none" surface="paper-2">
+                <div className="border-y border-[var(--border-quiet)] py-6">
                   <h3 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{t("results_clean_title")}</h3>
                   <p className="ctl-body m-0 text-[var(--ink-2)]">{t("results_clean_body")}</p>
-                </Card>
+                </div>
               ) : (
-                <>
-                  <div className="flex flex-col gap-5">
-                    {(showAllFlags || isPrinting ? sortedIssues : sortedIssues.slice(0, 3)).map((issue, idx) => (
+                <div className="flex flex-col">
+                  {sortedIssues.map((issue) => {
+                    const matchedRule =
+                      findRuleById(issue.rule_ids[0]) ??
+                      (issue.citation ? findRuleByCitation(stateCode, issue.citation) : null);
+                    const effectiveVerification = !placeHasAuditedData
+                      ? "unverified"
+                      : issue.verification_status ??
+                        (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined);
+                    return (
                       <FlagCard
                         key={issue.id}
                         severity={issue.severity}
                         title={issue.title}
-                        whatThisMeans={issue.what_this_means}
-                        whatYouCanDo={issue.what_you_can_do}
                         explanation={issue.explanation}
+                        whatYouCanDo={getFindingWhatToDo(issue)}
                         quote={issue.original_quote}
                         quoteLang={lang === "es" ? "en" : undefined}
                         matchedPhrase={issue.matched_phrase}
+                        location={issue.location}
+                        cost={issue.cost}
                         citation={issue.citation}
-                        ruleId={issue.rule_ids[0]}
+                        rule={matchedRule}
                         stateCode={stateCode}
                         confidence={issue.confidence}
-                        verificationStatus={
-                          !placeHasAuditedData
-                            ? "unverified"
-                            : issue.verification_status ??
-                              (issue.rule_ids[0] ? result.rule_verifications?.[issue.rule_ids[0]] : undefined)
-                        }
-                        compactUnverifiedTag={hasUnconfirmed && placeHasAuditedData}
-                        escalated={issue.escalated}
-                        defaultOpen={idx === 0}
-                        forceOpen={isPrinting}
+                        verificationStatus={effectiveVerification}
+                        showPerCardUnverifiedNote={false}
+                        showLegalHelpLink={Boolean(
+                          stateCode && !isLandlord && (issue.escalated || isSigned),
+                        )}
                       />
-                    ))}
-                  </div>
-                  {sortedIssues.length > 3 && (
-                    <div className="mt-5 ctl-no-print">
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        onClick={() => setShowAllFlags((v) => !v)}
-                        aria-expanded={showAllFlags}
-                      >
-                        {showAllFlags
-                          ? t("results_show_less")
-                          : `${t("results_show_more")} (${sortedIssues.length - 3})`}
-                      </Button>
-                    </div>
-                  )}
-                </>
+                    );
+                  })}
+                </div>
               )}
             </section>
 
-            {/* 2. Key facts (colour band: warm paper-2) */}
-            {result.key_terms.length > 0 && (
-              <section
-                id="section-terms"
-                aria-labelledby="terms-heading"
-                className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-5 sm:p-7"
-              >
-                <h2 id="terms-heading" tabIndex={-1} className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                  {t("results_section_terms")}
-                </h2>
-
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {(showAllTerms || isPrinting ? result.key_terms : result.key_terms.slice(0, 4)).map((term, idx) => (
-                    <Card key={`${term.label}-${idx}`} padding="sm" shadow="none" surface="paper">
-                      <div className="ctl-label mb-1 text-[var(--action)]">{term.label}</div>
-                      <div className="ctl-h3 text-[var(--ink)]">{term.value}</div>
-                    </Card>
-                  ))}
-                </div>
-
-                {result.key_terms.length > 4 && (
-                  <div className="mt-5 ctl-no-print">
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => setShowAllTerms((v) => !v)}
-                      aria-expanded={showAllTerms}
-                    >
-                      {showAllTerms
-                        ? t("results_show_less")
-                        : `${t("results_show_more")} (${result.key_terms.length - 4})`}
-                    </Button>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* 3. Missing from your lease (colour band: warm clay tint) */}
+            {/* (d) Missing from the lease, all shown */}
             {allProts.length > 0 && (
-              <section
-                id="section-missing"
-                aria-labelledby="missing-heading"
-                className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-clay)] p-5 sm:p-7"
-              >
-                <h2 id="missing-heading" tabIndex={-1} className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                  {t("results_section_missing")} ({counts.missing})
+              <section id="section-missing" aria-labelledby="missing-heading">
+                <h2 id="missing-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
+                  {t("results_section_missing")} ({allProts.length})
                 </h2>
-
-                <div className="flex flex-col gap-3">
-                  {(showAllMissing || isPrinting ? allProts : allProts.slice(0, 2)).map((item, idx) => (
-                    <Card
-                      key={idx}
-                      padding="md"
-                      shadow="none"
-                      className="ctl-print-break-avoid border-t-[6px] border-t-[var(--clay)]"
-                    >
-                      <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
+                <ul className="m-0 list-none divide-y divide-[var(--border-quiet)] border-y border-[var(--border-quiet)] p-0">
+                  {allProts.map((item, idx) => (
+                    <li key={idx} className="ctl-print-break-avoid py-4">
+                      <h3 className="ctl-h3 m-0 mb-1 text-[var(--ink)]">{item.title}</h3>
                       <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
-                    </Card>
+                    </li>
                   ))}
-                </div>
-
-                {allProts.length > 2 && (
-                  <div className="mt-5 ctl-no-print">
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => setShowAllMissing((v) => !v)}
-                      aria-expanded={showAllMissing}
-                    >
-                      {showAllMissing
-                        ? t("results_show_less")
-                        : `${t("results_show_more")} (${allProts.length - 2})`}
-                    </Button>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* 4. Questions to ask + editable landlord message (colour band: soft sage tint) */}
-            {questions.length > 0 && (
-              <section
-                id="section-questions"
-                aria-labelledby="questions-heading"
-                className="scroll-mt-20 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--tint-sage)] p-5 sm:p-7"
-              >
-                <h2 id="questions-heading" tabIndex={-1} className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
-                  {t("results_section_questions")} ({counts.questions})
-                </h2>
-
-                <Card padding="sm" shadow="none">
-                  <ol className="m-0 list-none divide-y divide-[var(--border-quiet)] p-0">
-                    {(showAllQuestions || isPrinting ? questions : questions.slice(0, 3)).map((q, idx) => {
-                      const checked = Boolean(checkedQuestions[idx]);
-                      return (
-                        <li key={idx} className="py-3 first:pt-1 last:pb-1">
-                          <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() =>
-                                setCheckedQuestions((prev) => ({ ...prev, [idx]: !prev[idx] }))
-                              }
-                              className="mt-1 h-5 w-5 shrink-0 accent-[var(--action)] cursor-pointer"
-                            />
-                            <span
-                              className={
-                                checked
-                                  ? "ctl-body text-[var(--ink-2)] line-through"
-                                  : "ctl-body text-[var(--ink)]"
-                              }
-                            >
-                              {q}
-                            </span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </Card>
-
-                {questions.length > 3 && (
-                  <div className="mt-4 ctl-no-print">
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      onClick={() => setShowAllQuestions((v) => !v)}
-                      aria-expanded={showAllQuestions}
-                    >
-                      {showAllQuestions
-                        ? t("results_show_less")
-                        : `${t("results_show_more")} (${questions.length - 3})`}
-                    </Button>
-                  </div>
-                )}
-
-                {/* Editable polite message to landlord + copy/native share */}
-                <div className="mt-6 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-5 ctl-no-print">
-                  <Field
-                    id="landlord-message-draft"
-                    label={t("results_msg_edit_label")}
-                    multiline
-                    rows={6}
-                    textareaProps={{
-                      value: messageDraft,
-                      onChange: (e) => setMessageDraft(e.target.value),
-                    }}
-                  />
-                  <div className="mt-4">
-                    <Button variant="primary" size="md" onClick={() => void handleCopyMessage()}>
-                      {messageCopied ? t("results_copied") : t("results_msg_cta")}
-                    </Button>
-                  </div>
-                </div>
+                </ul>
               </section>
             )}
 
@@ -1192,19 +817,78 @@ export default function Results() {
                 <h2 id="parents-heading" className="ctl-h2 m-0 mb-4 text-[var(--ink)]">
                   {t("results_section_parents")}
                 </h2>
-                <div className="flex flex-col gap-3">
+                <ul className="m-0 list-none divide-y divide-[var(--border-quiet)] border-y border-[var(--border-quiet)] p-0">
                   {result.parent_considerations.map((item, idx) => (
-                    <Card key={idx} padding="md" shadow="none">
-                      <h3 className="ctl-h3 m-0 mb-1.5 text-[var(--ink)]">{item.title}</h3>
+                    <li key={idx} className="py-4">
+                      <h3 className="ctl-h3 m-0 mb-1 text-[var(--ink)]">{item.title}</h3>
                       <p className="ctl-body m-0 text-[var(--ink-2)]">{item.explanation}</p>
-                    </Card>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
             )}
 
-            {/* 5. Ask */}
-            <section id="section-ask" tabIndex={-1} aria-label={t("results_ask_heading")} className="scroll-mt-20 ctl-no-print">
+            {/* (e) One action block at the end: message to copy, Save as PDF, Check another lease */}
+            <section
+              id="section-actions"
+              aria-labelledby="actions-heading"
+              className="border-t-2 border-[var(--ink)] pt-8 ctl-no-print"
+            >
+              <h2 id="actions-heading" className="ctl-h2 m-0 mb-5 text-[var(--ink)]">
+                {t("results_actions_heading")}
+              </h2>
+
+              <Field
+                id="landlord-message-draft"
+                label={isLandlord ? t("results_msg_landlord_edit_label") : t("results_msg_edit_label")}
+                multiline
+                rows={7}
+                textareaProps={{
+                  value: messageDraft,
+                  onChange: (e) => setMessageDraft(e.target.value),
+                }}
+              />
+
+              {/* Primary action carries the only button shadow; secondary actions stay flat */}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Button variant="primary" size="lg" onClick={() => void handleCopyMessage()}>
+                  {messageCopied
+                    ? t("results_copied")
+                    : isLandlord
+                      ? t("results_msg_landlord_cta")
+                      : t("results_msg_cta")}
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-5 py-2.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  {t("results_print")}
+                </button>
+
+                <a
+                  href="/check"
+                  className="inline-flex min-h-[44px] items-center justify-center px-3 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--action)]"
+                >
+                  {t("results_check_another")}
+                </a>
+              </div>
+
+              <p className="ctl-small m-0 mt-4 text-[var(--ink-2)]">{t("home_quiet")}</p>
+
+              {/* Part 4: Flagged-off slot for future "Email me a private link" box (renders nothing when OFF) */}
+              {FEATURE_FLAGS.emailPrivateLink ? (
+                <div data-testid="email-private-link-slot" className="mt-6" />
+              ) : null}
+            </section>
+
+            {/* Ask box below the action block */}
+            <section
+              id="section-ask"
+              aria-label={t("results_ask_heading")}
+              className="border-t border-[var(--border-quiet)] pt-8 ctl-no-print"
+            >
               <AskPanel
                 stateCode={stateCode}
                 stateName={stateName}
@@ -1213,62 +897,14 @@ export default function Results() {
               />
             </section>
 
-            {/* Mobile bottom summary: count tiles + Copy & Save PDF + save-a-copy note */}
+            {/* Feedback & Report a mistake below Ask */}
             <section
-              aria-label={lang === "es" ? "Guardar tu reporte" : "Save your report"}
-              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--navy)] p-5 text-[var(--on-dark)] lg:hidden ctl-no-print"
-              data-surface="dark"
+              aria-label={lang === "es" ? "Comentarios" : "Feedback"}
+              className="border-t border-[var(--border-quiet)] pt-8 ctl-no-print"
             >
-              <div className="mb-5 grid grid-cols-3 gap-2.5">
-                {countTiles.map((tile) => (
-                  <a
-                    key={tile.href}
-                    href={tile.href}
-                    onClick={() => setActiveTab(tile.href.slice(1))}
-                    className={`ctl-card-interactive block rounded-[var(--radius-md)] border-2 border-[var(--ink)] p-3 text-center no-underline shadow-[var(--shadow-control)] ${tile.accent}`}
-                  >
-                    <div className="font-display text-[length:var(--text-h2)] font-medium leading-none tabular-nums">
-                      {tile.n}
-                    </div>
-                    <div className={`mt-1.5 font-sans text-[length:var(--text-label)] font-semibold ${tile.subClass}`}>
-                      {tile.label}
-                    </div>
-                  </a>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Button variant="onDark" size="md" onClick={() => void handleCopy()}>
-                  {copied ? t("results_copied") : t("results_copy")}
-                </Button>
-                <Button variant="onDarkOutline" size="md" onClick={handlePrint}>
-                  {t("results_print")}
-                </Button>
-              </div>
-              <p className="ctl-small m-0 mt-3 text-[var(--on-dark-2)]">{t("results_save_note")}</p>
-            </section>
-
-            {/* State rules + free legal help link */}
-            <ColorBlock tone="forest" shadow="none" padding="md" className="ctl-no-print">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="ctl-label mb-1 text-[var(--sun)]">{stateName}</div>
-                  <p className="ctl-h3 m-0 text-[var(--on-dark)]">
-                    {lang === "es"
-                      ? `Reglas y ayuda gratis en ${stateName}.`
-                      : `${stateName} rules and free legal help.`}
-                  </p>
-                </div>
-                <Button href={`/states/${stateCode.toLowerCase()}#legalaid-heading`} variant="onDark">
-                  {t("results_state_help_cta")}
-                </Button>
-              </div>
-            </ColorBlock>
-
-            {/* Feedback & Report a mistake */}
-            <Card padding="md" shadow="none" surface="paper-2" className="ctl-no-print">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <span className="ctl-label text-[var(--ink)]">
+                <div className="flex items-center gap-3">
+                  <span className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
                     {lang === "es" ? "¿Te sirvió?" : "Helpful?"}
                   </span>
                   {(["up", "down"] as const).map((val) => (
@@ -1280,7 +916,7 @@ export default function Results() {
                       className={
                         rating === val
                           ? "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
-                          : "min-h-[44px] rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                          : "min-h-[44px] rounded-[var(--radius-sm)] border border-[var(--border-quiet)] bg-[var(--paper)] px-4 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
                       }
                     >
                       {val === "up" ? (lang === "es" ? "Sí" : "Yes") : "No"}
@@ -1288,17 +924,17 @@ export default function Results() {
                   ))}
                 </div>
 
-                <Button
-                  variant="secondary"
-                  size="md"
+                <button
+                  type="button"
                   onClick={() => {
                     setReportOpen((v) => !v);
                     setReportSent(false);
                   }}
                   aria-expanded={reportOpen}
+                  className="inline-flex min-h-[44px] items-center bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink-2)] underline underline-offset-4 hover:text-[var(--ink)] cursor-pointer"
                 >
                   {t("results_report_wrong")}
-                </Button>
+                </button>
               </div>
 
               {reportOpen && (
@@ -1337,25 +973,19 @@ export default function Results() {
                         <Button type="submit" variant="primary" loading={reportSending}>
                           {t("results_report_submit")}
                         </Button>
-                        <Button variant="secondary" onClick={() => setReportOpen(false)}>
+                        <button
+                          type="button"
+                          onClick={() => setReportOpen(false)}
+                          className="inline-flex min-h-[44px] items-center rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--paper)] px-5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)] cursor-pointer"
+                        >
                           {lang === "es" ? "Cancelar" : "Cancel"}
-                        </Button>
+                        </button>
                       </div>
                     </form>
                   )}
                 </div>
               )}
-            </Card>
-
-            {/* Full legal notice once at the bottom of the report */}
-            <Notice />
-
-            <div className="flex flex-col items-center gap-4 border-t border-[var(--border-quiet)] pt-8 text-center ctl-no-print">
-              <HomeFinal size={100} />
-              <Button href="/check" variant="secondary">
-                {t("results_check_another")}
-              </Button>
-            </div>
+            </section>
           </div>
         </div>
       </main>

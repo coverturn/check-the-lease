@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
-import { findRuleByCitation, type RuleQuote } from "@/lib/states";
+import type { RuleQuote } from "@/lib/rule-loader";
 import { RuleLawDetails } from "./RuleLawDetails";
 import { cn } from "@/lib/utils";
 
@@ -35,26 +35,33 @@ export function CitationChip({
   const [open, setOpen] = useState(false);
   const detailsId = useId();
 
-  const fallbackRule = stateCode ? findRuleByCitation(stateCode, citation) : null;
-  const matchedFull = ruleText ?? fallbackRule?.full ?? fallbackRule?.text;
-  const matchedFullEs = ruleTextEs ?? fallbackRule?.fullEs;
-  const matchedQuotes = quotes ?? fallbackRule?.quotes;
-  const matchedSourceUrl = sourceUrl ?? fallbackRule?.sourceUrl;
-  const matchedLastChecked = lastChecked ?? fallbackRule?.lastChecked;
-  const matchedReviewBy = reviewBy ?? fallbackRule?.reviewBy;
   const hasDetails = Boolean(
-    matchedFull || (matchedQuotes && matchedQuotes.length > 0) || matchedSourceUrl,
+    ruleText || (quotes && quotes.length > 0) || sourceUrl,
   );
   const needsSectionPrefix = !citation.includes("§");
+  const fallbackStateHref = stateCode ? `/states/${stateCode.toLowerCase()}` : null;
 
   if (!hasDetails) {
+    if (fallbackStateHref) {
+      return (
+        <a
+          href={fallbackStateHref}
+          className={cn(
+            "inline-flex min-h-[44px] items-center gap-1.5 font-sans text-[length:var(--text-small)] font-semibold underline underline-offset-4",
+            onDark ? "text-[var(--on-dark)]" : "text-[var(--action)]",
+            className,
+          )}
+        >
+          {needsSectionPrefix && <span aria-hidden="true">§</span>}
+          <span>{citation}</span>
+        </a>
+      );
+    }
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-1 font-mono text-[length:var(--text-label)] font-medium",
-          onDark
-            ? "border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] text-[var(--on-dark)]"
-            : "border-[var(--ink)] bg-[var(--tint-navy)] text-[var(--navy)]",
+          "inline-flex items-center gap-1 font-mono text-[length:var(--text-small)] font-medium",
+          onDark ? "text-[var(--on-dark-2)]" : "text-[var(--ink-2)]",
           className,
         )}
       >
@@ -72,30 +79,27 @@ export function CitationChip({
         aria-expanded={open}
         aria-controls={detailsId}
         className={cn(
-          "min-h-[44px] inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 px-3 py-1.5 font-mono text-[length:var(--text-label)] font-medium cursor-pointer transition-colors duration-150",
-          onDark
-            ? "border-[var(--on-dark-border)] bg-[var(--on-dark-surface)] text-[var(--on-dark)] hover:border-[var(--sun)]"
-            : "border-[var(--ink)] bg-[var(--tint-navy)] text-[var(--navy)] hover:bg-[var(--paper-2)]",
+          "min-h-[44px] inline-flex items-center gap-1.5 bg-transparent border-0 p-0 font-sans text-[length:var(--text-small)] font-semibold underline underline-offset-4 cursor-pointer",
+          onDark ? "text-[var(--on-dark)] hover:text-[var(--sun)]" : "text-[var(--action)] hover:text-[var(--ink)]",
         )}
       >
         {needsSectionPrefix && <span aria-hidden="true">§</span>}
         <span>{citation}</span>
-        <span className="sr-only">{open ? t("citation_hide_rule") : t("citation_view_rule")}</span>
-        <span aria-hidden="true" className="ml-1">
-          {open ? "−" : "+"}
+        <span className="font-normal text-[var(--ink-2)]">
+          ({open ? t("citation_hide_rule") : t("citation_view_rule")})
         </span>
       </button>
 
       {open && (
-        <div id={detailsId} className="w-full max-w-xl">
+        <div id={detailsId} className="w-full">
           <RuleLawDetails
-            fullRule={matchedFull}
-            fullRuleEs={matchedFullEs}
+            fullRule={ruleText}
+            fullRuleEs={ruleTextEs}
             citation={citation}
-            quotes={matchedQuotes}
-            sourceUrl={matchedSourceUrl}
-            lastChecked={matchedLastChecked}
-            reviewBy={matchedReviewBy}
+            quotes={quotes}
+            sourceUrl={sourceUrl}
+            lastChecked={lastChecked}
+            reviewBy={reviewBy}
             onDark={onDark}
             className="w-full"
           />

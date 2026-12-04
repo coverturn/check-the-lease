@@ -58,6 +58,10 @@ export interface PotentialIssue {
   citation?: string;
   original_quote?: string;
   matched_phrase?: string;
+  /** Optional location in the lease, e.g. "Section 4". Rendered only when present. */
+  location?: string;
+  /** Optional plain description of what this issue could cost. Rendered only when present. */
+  cost?: string;
 }
 
 export interface MissingProtection {

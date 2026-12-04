@@ -66,6 +66,10 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           citation: "Cal. Civ. Code § 1950.5",
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
+          location: isEs ? "Sección 3" : "Section 3",
+          cost: isEs
+            ? "$6,400 más que el límite habitual de un mes de renta."
+            : "$6,400 over the usual one-month rent limit.",
         },
         {
           id: "flag-2",
@@ -90,6 +94,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           original_quote:
             "If rent is 5 days late, Landlord may change the locks without going to court.",
           matched_phrase: "change the locks without going to court",
+          location: isEs ? "Sección 5" : "Section 5",
         },
         {
           id: "flag-3",
@@ -114,6 +119,7 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           original_quote:
             "Tenant gives up the right to notice. Landlord may enter at any time.",
           matched_phrase: "gives up the right to notice",
+          location: isEs ? "Sección 4" : "Section 4",
         },
         {
           id: "flag-4",
@@ -137,6 +143,10 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           citation: "Cal. Civ. Code § 1671",
           original_quote: "Late rent adds a fee set by Landlord alone.",
           matched_phrase: "set by Landlord alone",
+          location: isEs ? "Sección 6" : "Section 6",
+          cost: isEs
+            ? "Un cargo sin límite fijo cada vez que la renta se atrase."
+            : "An open-ended extra fee any month rent is late.",
         },
       ]
     : [
@@ -159,6 +169,10 @@ export function buildMockScanResult(intake: ScanIntake, id = "demo"): ScanResult
           explanation: isEs ? `Busca el límite de depósito en ${stateName}.` : `Look up the deposit limit in ${stateName}.`,
           original_quote: "Tenant pays $9,600 (three months' rent) as a deposit.",
           matched_phrase: "$9,600 (three months' rent)",
+          location: isEs ? "Sección 3" : "Section 3",
+          cost: isEs
+            ? "$6,400 más que un mes de renta."
+            : "$6,400 more than one month's rent.",
         },
         {
           id: "flag-2",
