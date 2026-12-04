@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Link } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { Button } from "@/components/ds/Button";
 import { FlagCardBase } from "@/components/ds/FlagCardBase";
@@ -391,12 +392,12 @@ export default function Home() {
             </ol>
 
             <p className="m-0 mt-8">
-              <a
+              <Link
                 href="/states"
                 className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)]"
               >
                 {t("home_browse_states_link")}
-              </a>
+              </Link>
             </p>
           </div>
         </section>
