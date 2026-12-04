@@ -87,10 +87,10 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
       "home_trust_3",
       "home_how_heading",
       "home_step1_title",
+      "home_step2_signed_title",
+      "home_step3_role_title",
       "home_step2_title",
-      "home_step3_title",
       "home_map_heading",
-      "home_map_sub",
       "home_faq_heading",
       "home_faq_1_q",
       "home_faq_1_a",
@@ -119,15 +119,15 @@ describe("word budgets (Rule 2 from day-5c-restructure)", () => {
   });
 
   it("keeps each step of /check at or under 30 words from the string file", () => {
-    // Step 1: progress indicator ("1 of 3") + heading + search label/placeholder + next button
+    // Step 1: progress indicator ("1 of 4") + heading + sub-line + search label/placeholder
     const step1Words =
       1 +
       keysWordCount([
-        "check_step_of",
+        "check_step_of_4",
         "check_s1_heading",
+        "check_s1_sub",
         "check_s1_search",
         "check_s1_placeholder",
-        "check_next",
       ]);
     expect(step1Words).toBeLessThanOrEqual(30);
 

@@ -42,10 +42,12 @@ describe("Home to Check to Results flow", () => {
       expect(window.location.pathname).toBe("/check");
     });
 
-    // Step 1: pick California
+    // Step 1: tap California -> goes straight to Step 2 with no Next button and no map
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/which state/i);
+    expect(screen.getByText(/tap your state to continue\./i)).toBeInTheDocument();
+    expect(screen.queryByTestId("mock-us-map")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^next$/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /California/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
 
     // Step 2: Have you signed it? (one tap)
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/have you signed it/i);

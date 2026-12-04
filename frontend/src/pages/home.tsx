@@ -6,6 +6,7 @@ import { Footer } from "@/components/ds/Footer";
 import { Nav } from "@/components/ds/Nav";
 import {
   IconCalendar,
+  IconCheck,
   IconClock,
   IconDocumentSmall,
   IconHelp,
@@ -16,7 +17,7 @@ import {
   IconScale,
   IconShield,
   IconUpload,
-  IconWarning,
+  IconUser,
 } from "@/components/icons/Icon";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
@@ -104,9 +105,10 @@ export default function Home() {
   ];
 
   const steps = [
-    { n: "1", title: t("home_step1_title"), icon: <IconMapPin size={36} /> },
-    { n: "2", title: t("home_step2_title"), icon: <IconUpload size={36} /> },
-    { n: "3", title: t("home_step3_title"), icon: <IconWarning size={36} /> },
+    { n: "1", title: t("home_step1_title"), icon: <IconMapPin size={32} /> },
+    { n: "2", title: t("home_step2_signed_title"), icon: <IconCheck size={32} /> },
+    { n: "3", title: t("home_step3_role_title"), icon: <IconUser size={32} /> },
+    { n: "4", title: t("home_step2_title"), icon: <IconUpload size={32} /> },
   ];
 
   const faqs = [
@@ -380,7 +382,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (6) HOW IT WORKS (YELLOW): Three numbered steps in ONE row with small step icons */}
+        {/* (6) HOW IT WORKS (YELLOW): Four numbered steps matching the 4-step /check flow */}
         <section
           aria-labelledby="how-heading"
           data-surface="light"
@@ -391,19 +393,21 @@ export default function Home() {
             <h2 id="how-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
               {t("home_how_heading")}
             </h2>
-            <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-3 sm:gap-5">
+            <ol className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4 sm:gap-5">
               {steps.map((step) => (
                 <li
                   key={step.n}
-                  className="flex items-center gap-4 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 shadow-[var(--shadow-card)]"
+                  className="flex items-center gap-3.5 rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 shadow-[var(--shadow-card)] sm:p-5"
                 >
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]">
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)]">
                     {step.icon}
                     <span className="absolute -top-2.5 -left-2.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--navy)] font-mono text-[length:var(--text-label)] font-bold text-[var(--paper)]">
                       {step.n}
                     </span>
                   </div>
-                  <span className="ctl-h3 text-[var(--ink)]">{step.title}</span>
+                  <span className="font-display text-[length:var(--text-lead)] font-medium leading-snug text-[var(--ink)]">
+                    {step.title}
+                  </span>
                 </li>
               ))}
             </ol>

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
-import { USStateMap } from "@/components/USStateMap";
 import { BusyState, Button, ErrorState, Field, FileDrop, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
 import { getAllStates, getStateByCode, getStateDisplayName, matchesStateQuery } from "@/lib/states";
+import { getPlaceCoverageStatus } from "@/lib/coverage";
 import { getStateColorTheme } from "@/lib/state-colors";
 import { SAMPLE_LEASE_EXCERPT } from "@/lib/mock-scan";
 import {
@@ -177,6 +177,7 @@ export default function CheckPage() {
     if (!found) return;
     setStateCode(found.code);
     setStateError(null);
+    setStep(2);
   };
 
   const handleFileChange = (next: File | null) => {
@@ -194,15 +195,6 @@ export default function CheckPage() {
         file_size_bucket: bucketFileSize(next.size),
       });
     }
-  };
-
-  const goNextFromStep1 = () => {
-    if (!stateCode) {
-      setStateError(t("check_s1_err"));
-      return;
-    }
-    setStateError(null);
-    setStep(2);
   };
 
   const handlePickStage = (nextStage: SigningStage) => {
@@ -398,32 +390,27 @@ export default function CheckPage() {
       )}
 
       <main id="main" className="flex flex-1 flex-col" role="main">
-        {/* ═══════════════ STEP 1: PICK YOUR STATE (<= 30 words) ═══════════════ */}
+        {/* ═══════════════ STEP 1: PICK YOUR STATE (search with focus + 3-col desktop / 1-col phone list, tap to continue) ═══════════════ */}
         {step === 1 && (
           <section
             aria-labelledby="check-step-heading"
-            className="flex-1 bg-[var(--paper)] pt-8 pb-28 sm:py-12"
+            className="flex-1 bg-[var(--paper)] py-8 sm:py-12"
           >
-            <div className="ctl-container mx-auto max-w-4xl">
-              <h1 id="check-step-heading" className="ctl-h2 m-0 mb-6 text-[var(--ink)]">
+            <div className="ctl-container mx-auto max-w-5xl">
+              <h1 id="check-step-heading" className="ctl-h2 m-0 text-[var(--ink)]">
                 {t("check_s1_heading")}
               </h1>
+              <p className="ctl-body m-0 mt-2 mb-6 text-[var(--ink-2)]">
+                {t("check_s1_sub")}
+              </p>
 
-              {/* Desktop: real interactive map */}
-              <div className="hidden md:block">
-                <USStateMap
-                  selectedState={stateCode || null}
-                  onStateClick={selectState}
-                />
-              </div>
-
-              {/* Phone: unclipped searchable list with territories grouped at the end */}
-              <div className="md:hidden">
+              <div className="max-w-md">
                 <Field
                   id="check-state-search"
                   label={t("check_s1_search")}
                   inputProps={{
                     type: "search",
+                    autoFocus: true,
                     value: stateQuery,
                     onChange: (e) => setStateQuery(e.target.value),
                     placeholder: t("check_s1_placeholder"),
@@ -431,107 +418,105 @@ export default function CheckPage() {
                     "aria-describedby": stateError ? "check-state-error" : undefined,
                   }}
                 />
-
-                {filteredStates.length === 0 && stateQuery.trim().length > 0 && (
-                  <p
-                    role="status"
-                    data-testid="check-state-no-match"
-                    className="ctl-body mt-4 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 text-[var(--ink)]"
-                  >
-                    {t("check_place_unsupported")}
-                  </p>
-                )}
-
-                <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
-                  {mainStates.map((s) => {
-                    const selected = stateCode === s.code;
-                    return (
-                      <li key={s.code}>
-                        <button
-                          type="button"
-                          onClick={() => selectState(s.code)}
-                          aria-pressed={selected}
-                          className={
-                            selected
-                              ? "flex min-h-[48px] w-full items-center justify-between rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 text-left font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] cursor-pointer"
-                              : "flex min-h-[48px] w-full items-center justify-between rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 text-left font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
-                          }
-                        >
-                          <span>{getStateDisplayName(s.code, lang)}</span>
-                          <span className="font-mono text-[length:var(--text-label)] font-bold">
-                            {s.code}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                {territoryStates.length > 0 && (
-                  <div className="mt-6">
-                    <h2 className="ctl-label m-0 mb-2 text-[var(--ink-2)]">
-                      {t("map_territories_label")}
-                    </h2>
-                    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                      {territoryStates.map((s) => {
-                        const selected = stateCode === s.code;
-                        return (
-                          <li key={s.code}>
-                            <button
-                              type="button"
-                              onClick={() => selectState(s.code)}
-                              aria-pressed={selected}
-                              className={
-                                selected
-                                  ? "flex min-h-[48px] w-full items-center justify-between rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 text-left font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] cursor-pointer"
-                                  : "flex min-h-[48px] w-full items-center justify-between rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 text-left font-sans text-[length:var(--text-body)] font-medium text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
-                              }
-                            >
-                              <span>{getStateDisplayName(s.code, lang)}</span>
-                              <span className="font-mono text-[length:var(--text-label)] font-bold">
-                                {s.code}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                )}
               </div>
 
-              {/* Sticky bottom action bar so error never shifts list or pushes Next off screen */}
-              <div className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-[var(--ink)] bg-[var(--paper)] px-4 py-3 md:static md:mt-8 md:border-t-0 md:bg-transparent md:p-0">
-                <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    {stateError ? (
-                      <div
-                        id="check-state-error"
-                        role="alert"
-                        className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-3 py-2 text-[var(--burgundy)]"
-                      >
-                        <span className="ctl-small font-semibold text-[var(--burgundy)]">
-                          {stateError}
-                        </span>
-                      </div>
-                    ) : stateCode ? (
-                      <span className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[var(--ink)] bg-[var(--sun)] px-3.5 py-1.5 font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]">
-                        <span>{stateName}</span>
-                        <span className="font-mono text-[length:var(--text-label)] font-bold">
-                          {stateCode}
-                        </span>
-                      </span>
-                    ) : null}
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    onClick={goNextFromStep1}
-                  >
-                    {t("check_next")}
-                  </Button>
+              {stateError && (
+                <div
+                  id="check-state-error"
+                  role="alert"
+                  className="mt-4 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] px-3.5 py-2.5 text-[var(--burgundy)]"
+                >
+                  <span className="ctl-small font-semibold text-[var(--burgundy)]">
+                    {stateError}
+                  </span>
                 </div>
-              </div>
+              )}
+
+              {filteredStates.length === 0 && stateQuery.trim().length > 0 && (
+                <p
+                  role="status"
+                  data-testid="check-state-no-match"
+                  className="ctl-body mt-4 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 text-[var(--ink)]"
+                >
+                  {t("check_place_unsupported")}
+                </p>
+              )}
+
+              <ul
+                data-testid="check-state-list"
+                className="m-0 mt-5 grid list-none grid-cols-1 gap-2.5 p-0 md:grid-cols-3"
+              >
+                {mainStates.map((s) => {
+                  const selected = stateCode === s.code;
+                  const isConfirmed = getPlaceCoverageStatus(s.code) === "confirmed";
+                  return (
+                    <li key={s.code}>
+                      <button
+                        type="button"
+                        onClick={() => selectState(s.code)}
+                        aria-pressed={selected}
+                        className={
+                          selected
+                            ? "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 py-2.5 text-left font-sans text-[var(--ink)] cursor-pointer"
+                            : "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-white px-4 py-2.5 text-left font-sans text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                        }
+                      >
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate text-[length:var(--text-body)] font-semibold text-[var(--ink)]">
+                            {getStateDisplayName(s.code, lang)}
+                          </span>
+                          <span className="text-[length:var(--text-small)] text-[var(--ink-2)]">
+                            {isConfirmed ? t("check_status_confirmed") : t("check_status_checking")}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]">
+                          {s.code}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {territoryStates.length > 0 && (
+                <div className="mt-8">
+                  <h2 className="ctl-label m-0 mb-3 text-[var(--ink-2)]">
+                    {t("map_territories_label")}
+                  </h2>
+                  <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 md:grid-cols-3">
+                    {territoryStates.map((s) => {
+                      const selected = stateCode === s.code;
+                      const isConfirmed = getPlaceCoverageStatus(s.code) === "confirmed";
+                      return (
+                        <li key={s.code}>
+                          <button
+                            type="button"
+                            onClick={() => selectState(s.code)}
+                            aria-pressed={selected}
+                            className={
+                              selected
+                                ? "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-[var(--sun)] px-4 py-2.5 text-left font-sans text-[var(--ink)] cursor-pointer"
+                                : "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border-2 border-[var(--ink)] bg-white px-4 py-2.5 text-left font-sans text-[var(--ink)] hover:bg-[var(--tint-sun)] cursor-pointer"
+                            }
+                          >
+                            <span className="flex min-w-0 flex-col">
+                              <span className="truncate text-[length:var(--text-body)] font-semibold text-[var(--ink)]">
+                                {getStateDisplayName(s.code, lang)}
+                              </span>
+                              <span className="text-[length:var(--text-small)] text-[var(--ink-2)]">
+                                {isConfirmed ? t("check_status_confirmed") : t("check_status_checking")}
+                              </span>
+                            </span>
+                            <span className="shrink-0 font-mono text-[length:var(--text-label)] font-bold text-[var(--ink)]">
+                              {s.code}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
             </div>
           </section>
         )}

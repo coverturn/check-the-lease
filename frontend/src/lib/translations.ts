@@ -186,14 +186,12 @@ export const T = {
     es: "Gratis. Sin cuenta. No guardamos tu archivo.",
   },
 
-  /* ── Home: How it works (3 steps) ── */
+  /* ── Home: How it works (4 steps matching /check) ── */
   home_how_heading: { en: "How it works", es: "Cómo funciona" },
   home_step1_title: { en: "Pick your state", es: "Elige tu estado" },
+  home_step2_signed_title: { en: "Say if you signed", es: "Di si ya firmaste" },
+  home_step3_role_title: { en: "Say who you are", es: "Di quién eres" },
   home_step2_title: { en: "Upload your lease", es: "Sube tu contrato" },
-  home_step3_title: {
-    en: "See what looks risky",
-    es: "Ve qué puede ser riesgoso",
-  },
 
   /* ── Home: Map ── */
   home_map_heading: {
@@ -238,12 +236,11 @@ export const T = {
   check_step_name_1: { en: "State", es: "Estado" },
   check_step_name_2: { en: "Upload", es: "Subir" },
   check_s1_heading: { en: "Which state is the home in?", es: "¿En qué estado está la casa?" },
+  check_s1_sub: { en: "Tap your state to continue.", es: "Toca tu estado para seguir." },
   check_s1_search: { en: "Search state", es: "Buscar estado" },
   check_s1_placeholder: { en: "Type a state name", es: "Escribe un estado" },
-  check_s1_err: {
-    en: "Pick a state first.",
-    es: "Elige un estado primero.",
-  },
+  check_status_confirmed: { en: "Rules confirmed", es: "Reglas confirmadas" },
+  check_status_checking: { en: "Rules being checked", es: "Reglas en revisión" },
 
   check_s2_heading: { en: "Upload your lease.", es: "Sube tu contrato." },
   check_s2_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
