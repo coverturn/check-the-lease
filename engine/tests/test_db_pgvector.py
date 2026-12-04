@@ -121,6 +121,7 @@ def _cleanup_test_pack(database_url: str) -> None:
     with connect(database_url) as conn:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", ("test-db-pack",))
+            cur.execute("DELETE FROM retired_rules WHERE pack_id = %s", ("test-db-pack",))
             cur.execute("DELETE FROM rules WHERE pack_id = %s", ("test-db-pack",))
             cur.execute("DELETE FROM programs WHERE pack_id = %s", ("test-db-pack",))
             cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", ("test-db-pack",))
@@ -224,9 +225,24 @@ def test_sample_pack_loads_twice_without_duplicates_in_db() -> None:
     isolated.config.jurisdictions = {"Z3": "Sample Testland"}
     isolated.rules = {
         "Z3": [
-            r.model_copy(update={"id": f"{test_pack_id}.{r.id}"})
+            r.model_copy(
+                update={
+                    "id": f"{test_pack_id}.{r.id}",
+                    "statute_refs": [
+                        f"Z3/{ref.split('/', 1)[1]}" if "/" in ref else ref
+                        for ref in r.statute_refs
+                    ],
+                }
+            )
             for r in raw_sample.rules["CA"]
         ]
+    }
+    isolated.statutes = {
+        (new_ref := (f"Z3/{key.split('/', 1)[1]}" if "/" in key else key)): doc.model_copy(
+            update={"statute_ref": new_ref, "jurisdiction_code": "Z3"}
+        )
+        for key, doc in raw_sample.statutes.items()
+        if doc.jurisdiction_code == "CA"
     }
     isolated.programs = {"Z3": list(raw_sample.programs.get("CA", []))}
     embedder = FakeEmbedder()
@@ -238,6 +254,7 @@ def test_sample_pack_loads_twice_without_duplicates_in_db() -> None:
         assert expected_active == 10
         assert first.rules == second.rules == expected_active
         assert first.jurisdictions == second.jurisdictions == 1
+        assert first.statute_chunks == second.statute_chunks > 0
 
         with connect(DATABASE_URL) as conn:
             with conn.cursor() as cur:
@@ -247,6 +264,7 @@ def test_sample_pack_loads_twice_without_duplicates_in_db() -> None:
         with connect(DATABASE_URL) as conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM statute_chunks WHERE pack_id = %s", (test_pack_id,))
+                cur.execute("DELETE FROM retired_rules WHERE pack_id = %s", (test_pack_id,))
                 cur.execute("DELETE FROM rules WHERE pack_id = %s", (test_pack_id,))
                 cur.execute("DELETE FROM programs WHERE pack_id = %s", (test_pack_id,))
                 cur.execute("DELETE FROM jurisdictions WHERE pack_id = %s", (test_pack_id,))
