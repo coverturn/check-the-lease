@@ -13,10 +13,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Install Python dependencies first so code edits reuse the cached dependency layer.
+# Install the pinned lock file, not the open ranges in pyproject.toml: an unpinned build
+# pulled fastapi 0.165.1 with opentelemetry 1.46.0, which crashes every request.
 COPY pyproject.toml /app/pyproject.toml
+COPY engine/requirements.lock /app/requirements.lock
 RUN mkdir -p /app/engine && touch /app/engine/__init__.py && \
     pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir .
+    pip install --no-cache-dir -r /app/requirements.lock
 
 # Download the open-weight sentence-embedding model at build time (zero start-up download).
 RUN mkdir -p "${FASTEMBED_CACHE_PATH}" "${HF_HOME}" && \
