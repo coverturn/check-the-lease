@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { getCoverageSummary, getPlaceCoverageStatus } from "@/lib/coverage";
 import { Link } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
 import { Button } from "@/components/ds/Button";
@@ -29,6 +30,9 @@ import { FEATURE_FLAGS } from "@/lib/feature-flags";
 export default function Home() {
   const { lang } = useLanguage();
   const t = useT(lang);
+  // Preview lines only while nothing is confirmed; the examples are California findings.
+  const noRulesConfirmed = getCoverageSummary().placesWithConfirmed === 0;
+  const exampleNotConfirmed = getPlaceCoverageStatus("CA") !== "confirmed";
   const isEs = lang === "es";
 
   usePageMeta(t("meta_home_title"), t("meta_home_desc"), {
@@ -157,9 +161,11 @@ export default function Home() {
               <p className="ctl-small m-0 mt-4 font-medium text-[var(--ink)]">
                 {t("home_quiet")}
               </p>
-              <p data-testid="home-preview-line" className="ctl-small m-0 mt-1 text-[var(--ink)]">
-                {t("home_preview_line")}
-              </p>
+              {noRulesConfirmed && (
+                <p data-testid="home-preview-line" className="ctl-small m-0 mt-1 text-[var(--ink)]">
+                  {t("home_preview_line")}
+                </p>
+              )}
             </div>
 
             {/* Product-in-action preview (single hard-shadow card on the site; no duplicate quote) */}
@@ -181,7 +187,7 @@ export default function Home() {
                 <FlagCardBase
                   animateHighlight
                   severity="high"
-                  matchWords={t("flag_not_confirmed_check")}
+                  matchWords={exampleNotConfirmed ? t("flag_not_confirmed_check") : null}
                   headingLevel="h2"
                   title={heroHeadline}
                   quote="Tenant pays $9,600 (three months' rent) as a deposit."
@@ -223,7 +229,7 @@ export default function Home() {
               <FlagCardBase
                 severity="high"
                 exampleLabel={t("home_sample_tag")}
-                matchWords={t("flag_not_confirmed_check")}
+                matchWords={exampleNotConfirmed ? t("flag_not_confirmed_check") : null}
                 title={lockHeadline}
                 quote="If rent is 5 days late, Landlord may change the locks without going to court."
                 quoteLang={isEs ? "en" : undefined}

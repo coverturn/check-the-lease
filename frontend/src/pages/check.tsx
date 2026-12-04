@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { SkipLink } from "@/components/SkipLink";
+import { getCoverageSummary } from "@/lib/coverage";
 import { BusyState, Button, ErrorState, Field, FileDrop, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
@@ -403,9 +404,11 @@ export default function CheckPage() {
                 {t("check_s1_sub")}
               </p>
 
-              <p data-testid="check-states-preview-line" className="ctl-small m-0 mb-4 text-[var(--ink)]">
-                {t("check_states_preview_line")}
-              </p>
+              {getCoverageSummary().placesWithConfirmed === 0 && (
+                <p data-testid="check-states-preview-line" className="ctl-small m-0 mb-4 text-[var(--ink)]">
+                  {t("check_states_preview_line")}
+                </p>
+              )}
 
               <div className="sticky top-0 z-10 -mx-1 bg-[var(--paper)] px-1 pt-1 pb-3">
                 <div className="max-w-md">
