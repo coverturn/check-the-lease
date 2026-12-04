@@ -23,6 +23,8 @@ export interface FlagCardBaseProps {
   citationSlot?: React.ReactNode;
   showLegalHelpLink?: boolean;
   exampleLabel?: string;
+  /** Use the 6s CSS-only looping highlight on the Home hero preview. */
+  animateHighlight?: boolean;
   /** @deprecated Kept optional for backwards-compatible callers; findings are always plain editorial layout. */
   cardStyle?: "card" | "hero";
   /** @deprecated Kept optional for backwards-compatible callers; findings carry no card shadow. */
@@ -49,7 +51,7 @@ const SEVERITY_DOT_CLASS: Record<Severity, string> = {
   low: "bg-[var(--risk-low)]",
 };
 
-function renderHighlightedQuote(quote: string, highlight?: string) {
+function renderHighlightedQuote(quote: string, highlight?: string, animateLoop = false) {
   if (!highlight) return quote;
   const idx = quote.toLowerCase().indexOf(highlight.toLowerCase());
   if (idx === -1) return quote;
@@ -63,7 +65,8 @@ function renderHighlightedQuote(quote: string, highlight?: string) {
       {before}
       <mark
         className={cn(
-          "ctl-highlight-sweep py-0.5 text-[var(--ink)]",
+          animateLoop ? "ctl-hero-demo-highlight" : "ctl-highlight-sweep",
+          "py-0.5 text-[var(--ink)]",
           startsAfterPunctuation ? "pl-0" : "pl-0.5",
           endsBeforePunctuation ? "pr-0" : "pr-0.5",
         )}
@@ -94,6 +97,7 @@ export function FlagCardBase({
   citationSlot,
   showLegalHelpLink = false,
   exampleLabel,
+  animateHighlight = false,
   headingLevel = "h3",
   className,
 }: FlagCardBaseProps) {
@@ -189,7 +193,7 @@ export function FlagCardBase({
               lang={quoteLang}
               className="m-0 border-l-2 border-[var(--ink)] pl-3.5 font-serif text-[length:var(--text-body)] italic leading-relaxed text-[var(--ink)]"
             >
-              “{renderHighlightedQuote(quote, matchedPhrase)}”
+              “{renderHighlightedQuote(quote, matchedPhrase, animateHighlight)}”
             </blockquote>
           </div>
         )}

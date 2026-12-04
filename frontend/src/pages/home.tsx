@@ -158,13 +158,13 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Product-in-action preview (always visible from first paint; 6s CSS loop, static on reduced motion) */}
+            {/* Product-in-action preview (single hard-shadow card on the site; no duplicate quote) */}
             <div
               data-testid="home-hero-example"
               aria-label={t("home_example_label")}
               className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white p-5 text-[var(--ink)] shadow-[var(--shadow-card)] sm:p-6"
             >
-              <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-quiet)] pb-2.5">
+              <div className="mb-4 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)]">
                   {t("home_example_label")}
                 </span>
@@ -173,37 +173,27 @@ export default function Home() {
                 </span>
               </div>
 
-              <p lang="en" className="m-0 font-serif text-[length:var(--text-body)] italic text-[var(--ink)]">
-                “Tenant pays{" "}
-                <mark className="ctl-hero-demo-highlight px-0.5 py-0.5 text-[var(--ink)]">
-                  $9,600 (three months&apos; rent)
-                </mark>{" "}
-                as a deposit.”
-              </p>
-
-              <div className="mt-4 border-t border-[var(--border-quiet)] pt-3">
-                <div className="ctl-hero-demo-finding -mx-2 px-2 py-2">
-                  <FlagCardBase
-                    cardStyle="hero"
-                    severity="high"
-                    headingLevel="h2"
-                    title={heroHeadline}
-                    quote="Tenant pays $9,600 (three months' rent) as a deposit."
-                    quoteLang={isEs ? "en" : undefined}
-                    matchedPhrase="$9,600 (three months' rent)"
-                    location={isEs ? "Sección 3" : "Section 3"}
-                    shortRuleText={heroLawLine}
-                    citationSlot={
-                      <a
-                        href="/states/ca"
-                        className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
-                      >
-                        {t("citation_read_law_prefix")} Cal. Civ. Code § 1950.5
-                      </a>
-                    }
-                    stateCode="CA"
-                  />
-                </div>
+              <div className="ctl-hero-demo-finding -mx-2 px-2 py-1">
+                <FlagCardBase
+                  animateHighlight
+                  severity="high"
+                  headingLevel="h2"
+                  title={heroHeadline}
+                  quote="Tenant pays $9,600 (three months' rent) as a deposit."
+                  quoteLang={isEs ? "en" : undefined}
+                  matchedPhrase="$9,600 (three months' rent)"
+                  location={isEs ? "Sección 3" : "Section 3"}
+                  shortRuleText={heroLawLine}
+                  citationSlot={
+                    <a
+                      href="/states/ca"
+                      className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                    >
+                      {t("citation_read_law_prefix")} Cal. Civ. Code § 1950.5
+                    </a>
+                  }
+                  stateCode="CA"
+                />
               </div>
             </div>
           </div>
