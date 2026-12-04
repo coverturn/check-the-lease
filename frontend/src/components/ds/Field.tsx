@@ -9,6 +9,7 @@ export interface FieldProps {
   required?: boolean;
   multiline?: boolean;
   rows?: number;
+  onDark?: boolean;
   className?: string;
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
   textareaProps?: React.TextareaHTMLAttributes<HTMLTextAreaElement>;
@@ -22,6 +23,7 @@ export function Field({
   required,
   multiline = false,
   rows = 3,
+  onDark = false,
   className,
   inputProps,
   textareaProps,
@@ -42,18 +44,27 @@ export function Field({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label
         htmlFor={id}
-        className="font-sans text-[length:var(--text-small)] font-semibold text-[var(--ink)]"
+        className={cn(
+          "font-sans text-[length:var(--text-small)] font-semibold",
+          onDark ? "text-[var(--on-dark)]" : "text-[var(--ink)]",
+        )}
       >
         {label}
         {required && (
-          <span aria-hidden="true" className="ml-1 text-[var(--burgundy)]">
+          <span aria-hidden="true" className={cn("ml-1", onDark ? "text-[var(--sun)]" : "text-[var(--burgundy)]")}>
             *
           </span>
         )}
       </label>
 
       {hint && (
-        <p id={hintId} className="m-0 font-sans text-[length:var(--text-small)] text-[var(--ink-2)]">
+        <p
+          id={hintId}
+          className={cn(
+            "m-0 font-sans text-[length:var(--text-small)]",
+            onDark ? "text-[var(--on-dark-2)]" : "text-[var(--ink-2)]",
+          )}
+        >
           {hint}
         </p>
       )}

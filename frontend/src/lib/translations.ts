@@ -10,11 +10,8 @@ export const T = {
   nav_skip: { en: "Skip to main content", es: "Ir al contenido" },
   nav_open_menu: { en: "Open menu", es: "Abrir menú" },
   nav_close_menu: { en: "Close menu", es: "Cerrar menú" },
-  nav_lang_label: { en: "Switch language", es: "Cambiar idioma" },
 
   /* ── Footer ── */
-  footer_col_product: { en: "Product", es: "Producto" },
-  footer_col_project: { en: "Project", es: "Proyecto" },
   footer_col_legal: { en: "Legal", es: "Legal" },
   footer_check_lease: { en: "Check my lease", es: "Revisar mi contrato" },
   footer_state_guides: {
@@ -78,6 +75,10 @@ export const T = {
     en: "Example",
     es: "Ejemplo",
   },
+  home_sample_tag: {
+    en: "Sample",
+    es: "Ejemplo",
+  },
   home_what_you_get_heading: {
     en: "What you get",
     es: "Lo que obtienes",
@@ -87,11 +88,35 @@ export const T = {
     es: "Qué revisamos",
   },
   home_topic_deposit: { en: "Deposit", es: "Depósito" },
+  home_topic_deposit_desc: {
+    en: "How much, and when you get it back.",
+    es: "Cuánto piden y cuándo te lo devuelven.",
+  },
   home_topic_entry: { en: "Entry", es: "Entrada" },
+  home_topic_entry_desc: {
+    en: "How much notice before anyone comes in.",
+    es: "Cuánto aviso deben darte antes de entrar.",
+  },
   home_topic_repairs: { en: "Repairs", es: "Reparaciones" },
+  home_topic_repairs_desc: {
+    en: "Who fixes problems, and how fast.",
+    es: "Quién arregla daños y qué tan rápido.",
+  },
   home_topic_late_fees: { en: "Late fees", es: "Cargos por atraso" },
+  home_topic_late_fees_desc: {
+    en: "When a fee starts, and how high it goes.",
+    es: "Cuándo se cobra y cuál es el límite.",
+  },
   home_topic_ending: { en: "Ending the lease", es: "Terminar el contrato" },
+  home_topic_ending_desc: {
+    en: "Notice to leave, renew, or end early.",
+    es: "Aviso para salir, renovar o terminar antes.",
+  },
   home_topic_eviction: { en: "Eviction notice", es: "Aviso de desalojo" },
+  home_topic_eviction_desc: {
+    en: "What notice and court steps are required.",
+    es: "Qué aviso y pasos en corte se piden.",
+  },
   home_who_heading: { en: "Who it is for", es: "Para quién es" },
   home_who_line: { en: "Before you sign or after.", es: "Antes o después de firmar." },
   home_who_renter_title: { en: "Renting", es: "Inquilinos" },
@@ -99,10 +124,18 @@ export const T = {
     en: "Spot unfair lines, learn your state rules, and get clear questions to ask.",
     es: "Detecta líneas injustas, conoce las reglas de tu estado y obtén preguntas claras.",
   },
+  home_who_renter_cta: {
+    en: "Check as a renter",
+    es: "Revisar como inquilino",
+  },
   home_who_landlord_title: { en: "Landlord", es: "Dueños" },
   home_who_landlord_body: {
     en: "Spot lines that may not match state rules so you can review them with a lawyer.",
     es: "Detecta líneas que pueden no coincidir con las reglas para revisarlas con un abogado.",
+  },
+  home_who_landlord_cta: {
+    en: "Check as a landlord",
+    es: "Revisar como dueño",
   },
   home_trust_heading: { en: "Why trust it", es: "Por qué confiar" },
   home_trust_1: { en: "We do not keep your file.", es: "No guardamos tu archivo." },
@@ -204,7 +237,6 @@ export const T = {
   check_step_word: { en: "Step", es: "Paso" },
   check_step_name_1: { en: "State", es: "Estado" },
   check_step_name_2: { en: "Upload", es: "Subir" },
-  check_step_name_3: { en: "Details", es: "Detalles" },
   check_s1_heading: { en: "Which state is the home in?", es: "¿En qué estado está la casa?" },
   check_s1_search: { en: "Search state", es: "Buscar estado" },
   check_s1_placeholder: { en: "Type a state name", es: "Escribe un estado" },
@@ -231,36 +263,6 @@ export const T = {
     en: "Add your lease first.",
     es: "Sube tu contrato primero.",
   },
-
-  check_s3_heading: {
-    en: "A bit about you.",
-    es: "Un poco sobre ti.",
-  },
-  check_s3_role_label: { en: "I am the", es: "Yo soy" },
-  check_s3_stage_label: { en: "The lease is", es: "El contrato está" },
-  check_persp_renter: { en: "Renter", es: "Inquilino" },
-  check_persp_landlord: { en: "Landlord", es: "Dueño" },
-  check_stage_before: {
-    en: "Not signed",
-    es: "Sin firmar",
-  },
-  check_stage_already: {
-    en: "Signed",
-    es: "Ya firmé",
-  },
-  check_opt_parent: {
-    en: "I have kids",
-    es: "Tengo niños",
-  },
-  check_opt_aid: {
-    en: "I get rent help",
-    es: "Recibo ayuda de renta",
-  },
-  check_opt_student: {
-    en: "Student",
-    es: "Estudiante",
-  },
-  check_opt_other: { en: "For someone else", es: "Para otra persona" },
 
   check_back: { en: "Back", es: "Atrás" },
   check_next: { en: "Next", es: "Siguiente" },
@@ -304,10 +306,6 @@ export const T = {
     en: "That file is too big. The limit is 25 MB.",
     es: "Ese archivo es muy grande. El límite es 25 MB.",
   },
-  filedrop_err_missing: {
-    en: "Add your lease first.",
-    es: "Sube tu contrato primero.",
-  },
 
   /* ── Severity & FlagCard ── */
   sev_high: {
@@ -322,10 +320,6 @@ export const T = {
     en: "Low risk",
     es: "Riesgo bajo",
   },
-  sure_label: {
-    en: "Match",
-    es: "Coincidencia",
-  },
   sure_high: {
     en: "Exact wording match",
     es: "Coincide palabra por palabra",
@@ -338,29 +332,10 @@ export const T = {
     en: "Rough match, double-check this line",
     es: "Coincidencia aproximada, revisa esta línea",
   },
-  sure_high_tip: {
-    en: "These exact words are in your lease.",
-    es: "Estas palabras exactas están en tu contrato.",
-  },
-  sure_medium_tip: {
-    en: "This is close to a state rule. Read the exact words.",
-    es: "Se parece a una regla del estado. Lee las palabras exactas.",
-  },
-  sure_low_tip: {
-    en: "We are not sure about this one. Read this part closely.",
-    es: "No estamos seguros de esta. Lee bien esta parte.",
-  },
-  flag_show_why: { en: "Show why", es: "Ver por qué" },
-  flag_hide_why: {
-    en: "Hide why",
-    es: "Ocultar por qué",
-  },
   flag_quote_heading: { en: "Your lease says", es: "Tu contrato dice" },
   flag_law_heading: { en: "The law says", es: "La ley dice" },
   flag_cost_heading: { en: "What it could cost", es: "Lo que podría costarte" },
   flag_what_to_do_heading: { en: "What to do", es: "Qué hacer" },
-  flag_what_this_means: { en: "What this means", es: "Qué significa esto" },
-  flag_what_you_can_do: { en: "What to do", es: "Qué hacer" },
   flag_default_renter_action: {
     en: "Ask for this line to be changed or removed.",
     es: "Pide que cambien o quiten esta línea.",
@@ -372,11 +347,6 @@ export const T = {
   flag_landlord_action: {
     en: "This clause may not match the law. Check it with a lawyer before you rely on it.",
     es: "Esta cláusula podría no coincidir con la ley. Revísala con un abogado antes de usarla.",
-  },
-  flag_status_unverified_tag: { en: "Not confirmed", es: "Sin confirmar" },
-  flag_get_help_note: {
-    en: "Get help before you act on this one.",
-    es: "Busca ayuda antes de actuar.",
   },
   flag_status_unverified: {
     en: "Not confirmed yet. We have not compared this rule with the law's text.",
@@ -411,30 +381,9 @@ export const T = {
     en: "Sample report",
     es: "Reporte de ejemplo",
   },
-  results_tile_flags: {
-    en: "To check",
-    es: "Por revisar",
-  },
-  results_tile_missing: { en: "Missing", es: "Lo que falta" },
-  results_tile_questions: {
-    en: "To ask",
-    es: "Para preguntar",
-  },
-  results_tab_flags: {
-    en: "To check",
-    es: "Por revisar",
-  },
-  results_tab_terms: {
-    en: "Key facts",
-    es: "Datos clave",
-  },
-  results_tab_missing: { en: "Missing", es: "Falta" },
-  results_tab_questions: {
-    en: "To ask",
-    es: "Preguntas",
-  },
-  results_tab_ask: { en: "Ask", es: "Preguntar" },
-  results_copy: { en: "Copy", es: "Copiar" },
+  results_count_high: { en: "high risk", es: "riesgo alto" },
+  results_count_medium: { en: "medium", es: "medio" },
+  results_count_low: { en: "low", es: "bajo" },
   results_copied: { en: "Copied", es: "Copiado" },
   results_print: {
     en: "Save as PDF",
@@ -442,8 +391,6 @@ export const T = {
   },
   results_report_wrong: { en: "Report a mistake", es: "Reportar error" },
   results_check_another: { en: "Check another lease", es: "Revisar otro contrato" },
-  results_show_more: { en: "Show more", es: "Ver más" },
-  results_show_less: { en: "Show less", es: "Ver menos" },
   results_section_flags: {
     en: "Things to check",
     es: "Cosas por revisar",
@@ -460,7 +407,6 @@ export const T = {
     en: "Next steps",
     es: "Siguientes pasos",
   },
-  results_section_questions: { en: "Questions to ask", es: "Preguntas para hacer" },
   results_section_parents: {
     en: "If you have kids",
     es: "Si tienes niños",
@@ -515,10 +461,6 @@ export const T = {
     en: "Try a clearer PDF, Word, or text file.",
     es: "Prueba con un PDF, Word o texto más claro.",
   },
-  results_unreadable_cta: {
-    en: "Try another file",
-    es: "Probar otro archivo",
-  },
   results_unsupported_place_title: {
     en: "We do not cover that place yet.",
     es: "Todavía no cubrimos ese lugar.",
@@ -543,10 +485,6 @@ export const T = {
   results_report_sent: {
     en: "Thanks. We got it.",
     es: "Gracias. La recibimos.",
-  },
-  results_state_help_cta: {
-    en: "Find free legal help",
-    es: "Buscar ayuda legal gratis",
   },
 
   /* ── Ask Panel ── */
@@ -604,7 +542,6 @@ export const T = {
     en: "Renter rules",
     es: "Reglas para inquilinos",
   },
-  state_show_all: { en: "Show all rules", es: "Ver todas las reglas" },
   state_show_less: {
     en: "Show less",
     es: "Ver menos",
@@ -612,10 +549,6 @@ export const T = {
   state_show_more: { en: "Show {count} more", es: "Ver {count} más" },
   state_legalaid_heading: { en: "Free legal help", es: "Ayuda legal gratis" },
   state_programs_heading: { en: "Housing help", es: "Ayuda de vivienda" },
-  state_law_checked_prefix: {
-    en: "Rules confirmed",
-    es: "Reglas confirmadas",
-  },
   state_law_checked_count: {
     en: "{checked} of {total} rules confirmed",
     es: "{checked} de {total} reglas confirmadas",
@@ -678,11 +611,6 @@ export const T = {
   err_server: {
     en: "Something went wrong. Try again.",
     es: "Algo salió mal. Prueba otra vez.",
-  },
-  check_s2_keep: { en: "We do not keep your file.", es: "No guardamos tu archivo." },
-  results_save_note: {
-    en: "We do not save this report. Save a copy before you leave.",
-    es: "No guardamos este reporte. Guarda una copia antes de salir.",
   },
   results_msg_cta: { en: "Copy message", es: "Copiar mensaje" },
   results_msg_landlord_cta: {
@@ -806,10 +734,6 @@ export const T = {
   meta_results_title: {
     en: "Your {place} lease report · Check the Lease",
     es: "Tu reporte de contrato de {place} · Check the Lease",
-  },
-  meta_results_generic_title: {
-    en: "Your lease report · Check the Lease",
-    es: "Tu reporte de contrato · Check the Lease",
   },
   meta_results_desc: {
     en: "See what looks risky in your lease, what is missing, and questions to ask.",

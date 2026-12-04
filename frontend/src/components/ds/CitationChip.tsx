@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
-import type { RuleQuote } from "@/lib/rule-loader";
+import type { RuleQuote } from "@/lib/rule-display";
 import { RuleLawDetails } from "./RuleLawDetails";
 import { cn } from "@/lib/utils";
 

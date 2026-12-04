@@ -45,6 +45,16 @@ function readSlowOverride(): boolean {
   }
 }
 
+function readInitialRole(): Perspective | null {
+  try {
+    const raw = new URLSearchParams(window.location.search).get("role")?.trim().toLowerCase();
+    if (raw === "renter" || raw === "landlord") return raw;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 function readInitialStepOverride(): CheckStep | null {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -77,6 +87,7 @@ export default function CheckPage() {
 
   const initialStateInfo = useMemo(() => readInitialStateInfo(), []);
   const initialState = initialStateInfo.code;
+  const preselectedRole = useMemo(() => readInitialRole(), []);
   const stepOverride = useMemo(() => readInitialStepOverride(), []);
   const slowOverride = useMemo(() => readSlowOverride(), []);
 
@@ -93,7 +104,7 @@ export default function CheckPage() {
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
-  const [perspective, setPerspective] = useState<Perspective>("renter");
+  const [perspective, setPerspective] = useState<Perspective>(preselectedRole ?? "renter");
   const [stage, setStage] = useState<SigningStage>("before");
 
   const [progressPhase, setProgressPhase] = useState(0);
@@ -196,7 +207,7 @@ export default function CheckPage() {
 
   const handlePickStage = (nextStage: SigningStage) => {
     setStage(nextStage);
-    setStep(3);
+    setStep(preselectedRole ? 4 : 3);
   };
 
   const handlePickRole = (nextPerspective: Perspective) => {
@@ -314,8 +325,9 @@ export default function CheckPage() {
   const stateName = getStateDisplayName(stateCode || "CA", lang);
   const stateTheme = stateCode ? getStateColorTheme(stateCode) : null;
   const numericStep = typeof step === "number" ? step : 4;
-  const progressWidth =
-    step === 1 ? "25%" : step === 2 ? "50%" : step === 3 ? "75%" : "100%";
+  const totalSteps = preselectedRole ? 3 : 4;
+  const displayStep = preselectedRole && numericStep === 4 ? 3 : Math.min(numericStep, totalSteps);
+  const progressWidth = `${Math.round((displayStep / totalSteps) * 100)}%`;
   const stepName =
     numericStep === 1
       ? t("check_step_name_1")
@@ -324,7 +336,7 @@ export default function CheckPage() {
         : numericStep === 3
           ? t("check_q_role_heading")
           : t("check_step_name_2");
-  const progressText = `${t("check_step_word")} ${numericStep} ${t("check_step_of_4")}: ${stepName}`;
+  const progressText = `${t("check_step_word")} ${displayStep} ${preselectedRole ? t("check_step_of") : t("check_step_of_4")}: ${stepName}`;
 
   const progressLabels = [
     t("check_progress_1"),
@@ -368,9 +380,9 @@ export default function CheckPage() {
           <div
             role="progressbar"
             aria-label={progressText}
-            aria-valuenow={numericStep}
+            aria-valuenow={displayStep}
             aria-valuemin={1}
-            aria-valuemax={4}
+            aria-valuemax={totalSteps}
             aria-valuetext={progressText}
             className="h-2 w-full bg-[var(--on-dark-surface)]"
           >
@@ -666,7 +678,7 @@ export default function CheckPage() {
               )}
 
               <div className="mt-6 flex items-center justify-between gap-3">
-                <Button variant="secondary" size="lg" onClick={() => setStep(3)}>
+                <Button variant="secondary" size="lg" onClick={() => setStep(preselectedRole ? 2 : 3)}>
                   {t("check_back")}
                 </Button>
                 <Button

@@ -1,6 +1,6 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
-import { formatRuleDate, isSafeSourceUrl, type RuleQuote } from "@/lib/rule-loader";
+import { formatRuleDate, isSafeSourceUrl, type RuleQuote } from "@/lib/rule-display";
 import { cn } from "@/lib/utils";
 
 export interface RuleLawDetailsProps {
