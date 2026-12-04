@@ -3,46 +3,48 @@ import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
+import { CONTACT_EMAIL, POLICY_UPDATED } from "@/lib/policy";
+
 
 const PRIVACY_SECTIONS = [
   {
     n: "01",
     title: { en: "We do not keep your file", es: "No guardamos tu archivo" },
     body: {
-      en: "We use your lease to make your report. We do not keep your file after the check.",
-      es: "Usamos tu contrato para hacer tu reporte. No guardamos tu archivo después de la revisión.",
+      en: "We read your lease to make your report, then delete it. Your lease text is never written to our logs.",
+      es: "Leemos tu contrato para hacer tu reporte y luego lo borramos. El texto de tu contrato nunca se guarda en nuestros registros.",
     },
   },
   {
     n: "02",
-    title: { en: "Who helps us", es: "Quién nos ayuda" },
+    title: { en: "Who reads it", es: "Quién lo lee" },
     body: {
-      en: "We use service providers to read your lease and run this site.",
-      es: "Usamos proveedores de servicios para leer tu contrato y operar este sitio.",
+      en: "Your lease goes to our servers in the United States and to the AI service we use to read it. They use it only to make your report.",
+      es: "Tu contrato va a nuestros servidores en Estados Unidos y al servicio de IA que usamos para leerlo. Solo lo usan para hacer tu reporte.",
     },
   },
   {
     n: "03",
-    title: { en: "Your report stays in your browser", es: "Tu reporte queda en tu navegador" },
+    title: { en: "Your report stays with you", es: "Tu reporte se queda contigo" },
     body: {
-      en: "It goes away when you close the tab. Save a copy if you want to keep it.",
-      es: "Se borra cuando cierras la pestaña. Guarda una copia si la quieres.",
+      en: "It lives in this browser tab. Close the tab and it is gone. Save a PDF to keep it.",
+      es: "Vive en esta pestaña del navegador. Si cierras la pestaña, se borra. Guárdalo como PDF si lo quieres.",
     },
   },
   {
     n: "04",
     title: { en: "Usage counts are your choice", es: "Tú decides si contamos el uso" },
     body: {
-      en: "Usage counts stay off unless you tap Allow. We do not include your lease text.",
-      es: "El conteo de uso está apagado hasta que tocas Permitir. No incluimos el texto de tu contrato.",
+      en: "They are off unless you tap Allow, and never include your lease text.",
+      es: "Están apagados hasta que tocas Permitir y nunca incluyen el texto de tu contrato.",
     },
   },
   {
     n: "05",
-    title: { en: "Mistake reports", es: "Reportes de error" },
+    title: { en: "Who runs this", es: "Quién está a cargo" },
     body: {
-      en: "If you report a mistake and choose to send your report, we use it to fix errors. We delete it within 30 days.",
-      es: "Si reportas un error y eliges enviar tu reporte, lo usamos para corregir fallas. Lo borramos en 30 días.",
+      en: "Check the Lease is run by Ishmael McCalla. Questions or requests: info@checkthelease.com.",
+      es: "Check the Lease está a cargo de Ishmael McCalla. Preguntas o solicitudes: info@checkthelease.com.",
     },
   },
 ] as const;
@@ -77,7 +79,7 @@ export default function Privacy() {
           <div className="ctl-container">
             <div className="ctl-reading">
               <div className="ctl-label mb-2 text-[var(--sun)]">
-                {isEs ? "Privacidad · Borrador versión 2" : "Privacy · Version 2 Draft"}
+                {isEs ? "Privacidad" : "Privacy"}
               </div>
               <h1 id="privacy-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
                 {isEs ? (
@@ -101,23 +103,6 @@ export default function Privacy() {
 
         <article className="ctl-container py-12 sm:py-16">
           <div className="ctl-reading flex flex-col gap-8">
-            {/* Prominent DRAFT banner for owner approval */}
-            <div
-              role="note"
-              className="rounded-[var(--radius-md)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] p-5 shadow-[var(--shadow-card)]"
-            >
-              <div className="ctl-label mb-1.5 text-[var(--burgundy)]">
-                {isEs
-                  ? "BORRADOR · NO ES FINAL"
-                  : "DRAFT · NOT FINAL"}
-              </div>
-              <p className="ctl-body m-0 text-[var(--ink)]">
-                {isEs
-                  ? "Esta página es un borrador. Todavía no es final."
-                  : "This page is a draft. It is not final."}
-              </p>
-            </div>
-
             <ol className="m-0 flex list-none flex-col gap-7 p-0">
               {PRIVACY_SECTIONS.map((sec) => (
                 <li
@@ -126,17 +111,33 @@ export default function Privacy() {
                 >
                   <div className="ctl-label mb-1.5 text-[var(--action)]">{sec.n}</div>
                   <h2 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{sec.title[lang]}</h2>
-                  <p className="ctl-body m-0 text-[var(--ink-2)]">{sec.body[lang]}</p>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">
+                    {sec.n === "05" ? (
+                      <>
+                        {sec.body[lang].split(CONTACT_EMAIL)[0]}
+                        <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-[var(--action)] underline underline-offset-4">
+                          {CONTACT_EMAIL}
+                        </a>
+                        {sec.body[lang].split(CONTACT_EMAIL)[1]}
+                      </>
+                    ) : (
+                      sec.body[lang]
+                    )}
+                  </p>
                 </li>
               ))}
             </ol>
+
+            <p data-testid="privacy-updated" className="ctl-small m-0 text-[var(--ink-2)]">
+              {isEs ? `Última actualización: ${POLICY_UPDATED.es}.` : `Last updated ${POLICY_UPDATED.en}.`}
+            </p>
 
             <div className="flex flex-wrap gap-3">
               <Button href="/check" variant="primary">
                 {isEs ? "Revisar mi contrato" : "Check my lease"}
               </Button>
               <Button href="/terms" variant="secondary">
-                {isEs ? "Ver borrador de términos" : "Read draft terms"}
+                {isEs ? "Ver los términos" : "Read the terms"}
               </Button>
             </div>
           </div>

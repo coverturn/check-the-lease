@@ -3,6 +3,7 @@ import { Button, Footer, Nav } from "@/components/ds";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useT } from "@/lib/translations";
 import { usePageMeta } from "@/lib/page-meta";
+import { CONTACT_EMAIL, POLICY_UPDATED } from "@/lib/policy";
 
 const TERMS_SECTIONS = [
   {
@@ -17,8 +18,8 @@ const TERMS_SECTIONS = [
     n: "02",
     title: { en: "Results can be wrong", es: "Los resultados pueden fallar" },
     body: {
-      en: "This check can be wrong or miss things. We label rules we have not confirmed yet. Read your full lease carefully.",
-      es: "Esta revisión puede fallar o pasar cosas por alto. Marcamos las reglas que aún no confirmamos. Lee todo tu contrato con cuidado.",
+      en: "We check each rule against the official law, but laws change and this check can miss things. Read your whole lease and get free legal help before you act.",
+      es: "Revisamos cada regla con la ley oficial, pero las leyes cambian y esta revisión puede pasar cosas por alto. Lee todo tu contrato y pide ayuda legal gratis antes de actuar.",
     },
   },
   {
@@ -33,8 +34,16 @@ const TERMS_SECTIONS = [
     n: "04",
     title: { en: "Free, with no promises", es: "Gratis y sin promesas" },
     body: {
-      en: "Check the Lease is free. We offer it as it is.",
-      es: "Check the Lease es gratis. Lo ofrecemos tal como es.",
+      en: "It is free and offered as it is. As far as the law allows, we are not responsible for decisions you make based on it.",
+      es: "Es gratis y se ofrece tal como es. En la medida que la ley lo permita, no somos responsables de las decisiones que tomes basándote en ella.",
+    },
+  },
+  {
+    n: "05",
+    title: { en: "Who runs this", es: "Quién está a cargo" },
+    body: {
+      en: "Check the Lease is run by Ishmael McCalla. Contact: info@checkthelease.com.",
+      es: "Check the Lease está a cargo de Ishmael McCalla. Contacto: info@checkthelease.com.",
     },
   },
 ] as const;
@@ -69,7 +78,7 @@ export default function Terms() {
           <div className="ctl-container">
             <div className="ctl-reading">
               <div className="ctl-label mb-2 text-[var(--sun)]">
-                {isEs ? "Términos · Borrador versión 2" : "Terms · Version 2 Draft"}
+                {isEs ? "Términos" : "Terms"}
               </div>
               <h1 id="terms-heading" className="ctl-display m-0 mb-4 text-[var(--on-dark)]">
                 {isEs ? (
@@ -93,23 +102,6 @@ export default function Terms() {
 
         <article className="ctl-container py-12 sm:py-16">
           <div className="ctl-reading flex flex-col gap-8">
-            {/* Prominent DRAFT banner for owner approval */}
-            <div
-              role="note"
-              className="rounded-[var(--radius-md)] border-2 border-[var(--burgundy)] bg-[var(--tint-burgundy)] p-5 shadow-[var(--shadow-card)]"
-            >
-              <div className="ctl-label mb-1.5 text-[var(--burgundy)]">
-                {isEs
-                  ? "BORRADOR · NO ES FINAL"
-                  : "DRAFT · NOT FINAL"}
-              </div>
-              <p className="ctl-body m-0 text-[var(--ink)]">
-                {isEs
-                  ? "Esta página es un borrador. Todavía no es final."
-                  : "This page is a draft. It is not final."}
-              </p>
-            </div>
-
             <ol className="m-0 flex list-none flex-col gap-7 p-0">
               {TERMS_SECTIONS.map((sec) => (
                 <li
@@ -118,17 +110,33 @@ export default function Terms() {
                 >
                   <div className="ctl-label mb-1.5 text-[var(--navy)]">{sec.n}</div>
                   <h2 className="ctl-h3 m-0 mb-2 text-[var(--ink)]">{sec.title[lang]}</h2>
-                  <p className="ctl-body m-0 text-[var(--ink-2)]">{sec.body[lang]}</p>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">
+                    {sec.n === "05" ? (
+                      <>
+                        {sec.body[lang].split(CONTACT_EMAIL)[0]}
+                        <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-[var(--action)] underline underline-offset-4">
+                          {CONTACT_EMAIL}
+                        </a>
+                        {sec.body[lang].split(CONTACT_EMAIL)[1]}
+                      </>
+                    ) : (
+                      sec.body[lang]
+                    )}
+                  </p>
                 </li>
               ))}
             </ol>
+
+            <p data-testid="terms-updated" className="ctl-small m-0 text-[var(--ink-2)]">
+              {isEs ? `Última actualización: ${POLICY_UPDATED.es}.` : `Last updated ${POLICY_UPDATED.en}.`}
+            </p>
 
             <div className="flex flex-wrap gap-3">
               <Button href="/check" variant="primary">
                 {isEs ? "Revisar mi contrato" : "Check my lease"}
               </Button>
               <Button href="/privacy" variant="secondary">
-                {isEs ? "Ver borrador de privacidad" : "Read draft privacy"}
+                {isEs ? "Ver la privacidad" : "Read the privacy page"}
               </Button>
             </div>
           </div>
