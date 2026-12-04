@@ -128,17 +128,18 @@ export function getRuleShortDisplay(
     return { text: rule.plain.en.trim(), isEnglishFallback: false, hasExplicitPlain: true };
   }
 
+  // No plain line: show the whole rule, never its first sentence. Audited rules are statute
+  // wording, and cutting a list after "(1) In case of emergency." changes what the law says.
   if (lang === "es" && rule.fullEs && rule.fullEs.trim()) {
     return {
-      text: extractFirstSentence(rule.fullEs),
+      text: rule.fullEs.trim(),
       isEnglishFallback: false,
       hasExplicitPlain: false,
     };
   }
 
-  const first = extractFirstSentence(rule.full || rule.text);
   return {
-    text: first,
+    text: (rule.full || rule.text).trim(),
     isEnglishFallback: lang === "es",
     hasExplicitPlain: false,
   };

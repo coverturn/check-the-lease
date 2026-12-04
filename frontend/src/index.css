@@ -458,3 +458,12 @@
     transform: none;
   }
 }
+
+/* Statute wording with no plain line: show the start, visibly cut, full text under "See the law". */
+.ctl-clamp-4 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}

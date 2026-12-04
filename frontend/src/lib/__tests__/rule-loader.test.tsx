@@ -145,8 +145,9 @@ describe("per-place audited rule loader and helpers", () => {
     expect(normalized.rules).toHaveLength(4);
     expect(normalized.rules[0].quotes).toHaveLength(2);
     expect(normalized.rules[1].plain).toBeUndefined();
+    // No plain line: the whole rule is shown, never a cut-down first sentence.
     expect(getRuleShortDisplay(normalized.rules[1], "en").text).toBe(
-      "A landlord must give 24 hours of notice before entry under Sample Code § 200.2.",
+      "A landlord must give 24 hours of notice before entry under Sample Code § 200.2. Emergency entry does not need advance notice.",
     );
   });
 
@@ -180,11 +181,9 @@ describe("two-level rule UI on state page and report card (fake sample data)", (
       </LanguageProvider>,
     );
 
-    // Level 1: short plain line for rule 1, first sentence of full rule for rule 2
+    // Level 1: short plain line for rule 1, the whole rule for rule 2 (no plain line)
     expect(screen.getByText("A deposit must come back within 30 days.")).toBeInTheDocument();
-    expect(
-      screen.getByText("A landlord must give 24 hours of notice before entry under Sample Code § 200.2."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("A landlord must give 24 hours of notice before entry under Sample Code § 200.2. Emergency entry does not need advance notice.")).toBeInTheDocument();
 
     // Reading level of the explicit short line stays <= grade 6.0
     expect(simpleFkGrade("A deposit must come back within 30 days.")).toBeLessThanOrEqual(6.0);

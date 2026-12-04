@@ -101,7 +101,12 @@ function StateRuleCard({
         </div>
         <p
           lang={shortDisplay.isEnglishFallback ? "en" : undefined}
-          className="ctl-body m-0 text-[var(--ink)]"
+          data-testid="rule-short-line"
+          className={
+            shortDisplay.hasExplicitPlain
+              ? "ctl-body m-0 text-[var(--ink)]"
+              : "ctl-body ctl-clamp-4 m-0 text-[var(--ink)]"
+          }
         >
           {shortDisplay.text}
         </p>
