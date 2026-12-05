@@ -264,8 +264,8 @@ export const T = {
   check_s2_heading: { en: "Upload your lease.", es: "Sube tu contrato." },
   check_s2_hint: { en: "PDF, Word or text.", es: "PDF, Word o texto." },
   check_s2_paper_tip: {
-    en: "Paper? Take clear photos or scan to PDF.",
-    es: "¿En papel? Tómale fotos claras o escanéalo a PDF.",
+    en: "Photos and scans without text will not work.",
+    es: "Las fotos y los escaneos sin texto no funcionan.",
   },
   check_s2_sample: {
     en: "Try our sample lease",
