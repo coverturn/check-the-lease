@@ -111,12 +111,33 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
 
         confidence = round(max(0.0, min(1.0, raw_confidence)), 2)
         rule_verification: str | None = None
+        approval_stage = finding.approval_stage
+        rule_quotes = list(finding.quotes)
+        source_url = finding.source_url
+        plain_es = finding.plain_es
+        full_es = finding.full_es
+        gaps = list(finding.gaps)
         if matched_rule is not None:
-            rule_verification = matched_rule.verification.status
-            if not matched_rule.verification.is_checked:
-                # A finding can be no surer than the rule it rests on. A rule that
-                # has not been checked against the law can never score "high".
+            if matched_rule.status == "confirmed" and not matched_rule.verification.is_checked:
+                rule_verification = "confirmed"
+            else:
+                rule_verification = matched_rule.verification.status
+            if matched_rule.approval_stage is not None:
+                approval_stage = matched_rule.approval_stage
+            if not matched_rule.is_confirmed or matched_rule.is_stale():
+                # A finding can be no surer than the rule it rests on. An unchecked or
+                # stale (>120 days) rule can never score "high".
                 confidence = min(confidence, _unchecked_rule_confidence_cap(pack))
+            if matched_rule.quotes:
+                rule_quotes = list(matched_rule.quotes)
+            if matched_rule.effective_source_url:
+                source_url = matched_rule.effective_source_url
+            if matched_rule.plain_es is not None:
+                plain_es = matched_rule.plain_es
+            if matched_rule.full_es is not None:
+                full_es = matched_rule.full_es
+            if matched_rule.gaps:
+                gaps = list(matched_rule.gaps)
         confidence_label = _label_confidence(confidence, pack)
         severity_score = _rule_severity_score(
             matched_rule,
@@ -132,6 +153,12 @@ def score_findings(findings: list[Finding], pack: Pack) -> list[Finding]:
                     "confidence": confidence,
                     "confidence_label": confidence_label,
                     "rule_verification": rule_verification,
+                    "approval_stage": approval_stage,
+                    "quotes": rule_quotes,
+                    "source_url": source_url,
+                    "plain_es": plain_es,
+                    "full_es": full_es,
+                    "gaps": gaps,
                 }
             )
         )

@@ -76,11 +76,17 @@ def _parse_docx(
     file_bytes: bytes,
     max_members: int,
     max_uncompressed_bytes: int,
+    max_pages: int,
 ) -> dict[str, object]:
-    """Extract paragraph and table text from DOCX bytes after archive checks."""
+    """Extract paragraph and table text from DOCX bytes after archive and page checks."""
     try:
         with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
             members = archive.infolist()
+            doc_xml = (
+                archive.read("word/document.xml")
+                if "word/document.xml" in archive.namelist()
+                else b""
+            )
     except zipfile.BadZipFile:
         return {
             "ok": False,
@@ -98,6 +104,22 @@ def _parse_docx(
             "message": (
                 "This Word (.docx) file is too large to check. Please upload the lease on "
                 "its own, without embedded images or attachments."
+            ),
+        }
+
+    explicit_breaks = (
+        doc_xml.count(b'w:type="page"')
+        + doc_xml.count(b"w:type='page'")
+        + doc_xml.count(b"lastRenderedPageBreak")
+    )
+    explicit_pages = explicit_breaks + 1
+    if explicit_pages > max_pages:
+        return {
+            "ok": False,
+            "code": "DOCUMENT_TOO_LONG",
+            "message": (
+                f"This Word (.docx) file has {explicit_pages} pages. The limit is {max_pages}. "
+                "Please upload the lease on its own, without attachments or appendices."
             ),
         }
 
@@ -122,7 +144,20 @@ def _parse_docx(
             if cells:
                 parts.append(" | ".join(cells))
 
-    return {"ok": True, "text": "\n\n".join(parts), "pages": 0}
+    joined = "\n\n".join(parts)
+    estimated_pages = max(1, (len(joined) + 2999) // 3000)
+    page_count = max(explicit_pages, estimated_pages)
+    if page_count > max_pages:
+        return {
+            "ok": False,
+            "code": "DOCUMENT_TOO_LONG",
+            "message": (
+                f"This Word (.docx) file has about {page_count} pages. The limit is {max_pages}. "
+                "Please upload the lease on its own, without attachments or appendices."
+            ),
+        }
+
+    return {"ok": True, "text": joined, "pages": page_count}
 
 
 def main() -> int:
@@ -155,6 +190,7 @@ def main() -> int:
             file_bytes,
             limits.max_docx_members,
             limits.max_docx_uncompressed_bytes,
+            limits.max_pdf_pages,
         )
 
     sys.stdout.write(json.dumps(result))

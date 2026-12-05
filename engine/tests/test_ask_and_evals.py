@@ -75,7 +75,10 @@ def test_create_retriever_switches_by_database_url(monkeypatch: pytest.MonkeyPat
     assert isinstance(create_retriever(SAMPLE_PACK), PgVectorRuleRetriever)
 
 
-def test_analyse_passes_statute_passages_and_rejects_unretrieved_citations() -> None:
+def test_analyse_passes_statute_passages_and_rejects_unretrieved_citations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CONFIRMED_ONLY", "false")
     clause = Clause(
         clause_type="deposit",
         label="Security Deposit",

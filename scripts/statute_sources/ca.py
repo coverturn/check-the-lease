@@ -184,6 +184,7 @@ class CaliforniaStatuteSource(StatuteSource):
     """Fetches California statutes from the official pubinfo bulk ZIP archive."""
 
     jurisdiction_code = "CA"
+    source_name = "California Legislature bulk archive (downloads.leginfo.legislature.ca.gov)"
 
     def __init__(self, *, archive_url: str | None = None) -> None:
         self._explicit_archive_url = archive_url
@@ -206,6 +207,10 @@ class CaliforniaStatuteSource(StatuteSource):
         seen_refs: set[str] = set()
 
         for part in [p.strip() for p in citation.split(";") if p.strip()]:
+            # Map well-known California bill citation AB 1482 (Tenant Protection Act)
+            # to its codified rent-cap statute, Cal. Civ. Code § 1947.12.
+            if re.match(r"^AB\s*1482\b", part, re.IGNORECASE):
+                part = "Cal. Civ. Code \u00a7 1947.12"
             matched_code = None
             for pattern, law_code, slug_prefix, canonical_code in _CODE_PATTERNS:
                 match = pattern.match(part)

@@ -138,9 +138,16 @@ def self_check_findings(
     system_prompt = pack.prompt_for("self_check")
     jurisdiction_known = known_citations(plan.jurisdiction, pack)
 
-    terms_block = ""
+    terms_parts: list[str] = []
+    header = document.text[:500].strip()
+    if header:
+        terms_parts.append(f"Document header (property / landlord details):\n{header}")
     if clauses:
-        terms_block = "\n".join(f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses)
+        terms_parts.append(
+            "Extracted terms:\n"
+            + "\n".join(f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses)
+        )
+    terms_block = "\n\n".join(terms_parts)
 
     # 1 & 2. Fast deterministic code checks first, preserving exact order.
     candidates: list[Finding] = []

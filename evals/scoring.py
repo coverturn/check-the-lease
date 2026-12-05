@@ -155,6 +155,7 @@ class CaseScore(BaseModel):
     duration_ms: float = 0.0
     cost_usd: float | None = None
     error: str | None = None
+    provider_error: bool = False
     findings: list[RecordedEvalFinding] = Field(default_factory=list)
     missed_issues: list[MissedIssue] = Field(default_factory=list)
 
@@ -191,6 +192,8 @@ class SuiteReport(BaseModel):
     total_tokens: int
     total_duration_ms: float
     total_cost_usd: float | None = None
+    provider_error_count: int = 0
+    provider_error_cases: list[str] = Field(default_factory=list)
     passed_thresholds: bool
     threshold_failures: list[str] = Field(default_factory=list)
     cases: list[CaseScore]
@@ -458,9 +461,13 @@ def aggregate_suite(
             )
 
     # Any case-level error also fails the suite.
+    provider_error_cases: list[str] = []
     for c in cases:
+        if c.provider_error:
+            provider_error_cases.append(c.case_id)
         if c.error:
-            failures.append(f"case {c.case_id} errored: {c.error}")
+            kind = "provider error" if c.provider_error else "errored"
+            failures.append(f"case {c.case_id} {kind}: {c.error}")
 
     computed_on_draft = any(c.label_status == "draft" for c in cases)
 
@@ -494,6 +501,8 @@ def aggregate_suite(
         total_tokens=total_tokens,
         total_duration_ms=total_duration_ms,
         total_cost_usd=total_cost_usd,
+        provider_error_count=len(provider_error_cases),
+        provider_error_cases=provider_error_cases,
         passed_thresholds=len(failures) == 0,
         threshold_failures=failures,
         cases=cases,
@@ -544,6 +553,12 @@ def render_markdown_summary(report: SuiteReport) -> str:
             f"- **Usage:** {report.total_model_calls} calls | "
             f"{report.total_prompt_tokens} in / {report.total_completion_tokens} out tokens | "
             f"{report.total_duration_ms / 1000.0:.2f}s | {cost_str}",
+            f"- **Provider errors:** {report.provider_error_count}"
+            + (
+                f" ({', '.join(report.provider_error_cases)})"
+                if report.provider_error_cases
+                else ""
+            ),
             f"- **Thresholds:** {'PASS' if report.passed_thresholds else 'FAIL'}",
             "",
             "| Case | Expected | Findings | Caught | Missed | Invented | Grounding | Time (s) |",

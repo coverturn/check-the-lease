@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.packs.schema import Rule
+from engine.packs.schema import ApprovalStage, Rule, RuleQuote
 from engine.tracing.trace import TraceEntry
 
 Severity = Literal["low", "medium", "high"]
@@ -102,6 +102,12 @@ class Finding(BaseModel):
     confidence_label: ConfidenceLabel = "medium"
     verified: bool = False
     rule_verification: str | None = None
+    approval_stage: ApprovalStage | None = None
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
+    plain_es: str | None = None
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
     escalated: bool = False
     escalation_reasons: list[str] = Field(default_factory=list)
 
@@ -127,7 +133,13 @@ class PotentialIssue(BaseModel):
     escalated: bool = False
     rule_id: str | None = None
     rule_verification: str | None = None
+    approval_stage: ApprovalStage | None = None
     verification_note: str | None = None
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
+    plain_es: str | None = None
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
 
 
 class MissingProtection(BaseModel):
@@ -186,6 +198,7 @@ DecisionReason = Literal[
     "blank_model_text",
     "model_said_compliant_or_omission",
     "title_reads_as_compliant_or_omission",
+    "unconfirmed_rule_blocked",
     "finding_proposed",
     "quote_not_in_document",
     "checker_rejected",

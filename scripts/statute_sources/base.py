@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import date
+from pathlib import Path
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 
@@ -56,7 +57,10 @@ class RobotsGuard:
             robots_url = f"{origin}/robots.txt"
             parser = RobotFileParser()
             try:
-                response = client.get(robots_url)
+                response = client.get(
+                    robots_url,
+                    headers={"User-Agent": self.user_agent, "Accept": "text/plain, */*;q=0.1"},
+                )
                 if response.status_code == 200:
                     parser.parse(response.text.splitlines())
                     self._parsers[origin] = (parser, None)
@@ -91,6 +95,11 @@ class StatuteSource(ABC):
     """Per-state interface for parsing citations and fetching official statute text."""
 
     jurisdiction_code: str
+    source_name: str = ""
+
+    def set_cache_dir(self, cache_dir: Path | None) -> None:
+        """Optional hook so sources can reuse the collector's on-disk HTTP cache."""
+        self._cache_dir = cache_dir
 
     @abstractmethod
     def parse_rule_citation(

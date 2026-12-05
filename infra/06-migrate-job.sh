@@ -13,8 +13,9 @@ SA_EMAIL="ctl-engine@${PROJECT_ID}.iam.gserviceaccount.com"
 GCLOUD="${GCLOUD:-$(command -v gcloud || echo "${HOME}/google-cloud-sdk/bin/gcloud")}"
 
 IMAGE_URI="${IMAGE_URI:-${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO_NAME}/engine:latest}"
+PACK_DIR="${PACK_DIR:-packs/sample}"
 
-echo "Deploying Cloud Run job ${JOB_NAME} with image ${IMAGE_URI}..."
+echo "Deploying Cloud Run job ${JOB_NAME} with image ${IMAGE_URI} (PACK_PATH=/app/${PACK_DIR})..."
 "${GCLOUD}" run jobs deploy "${JOB_NAME}" \
   --image="${IMAGE_URI}" \
   --region="${REGION}" \
@@ -24,7 +25,7 @@ echo "Deploying Cloud Run job ${JOB_NAME} with image ${IMAGE_URI}..."
   --memory=2Gi \
   --task-timeout=600 \
   --max-retries=1 \
-  --set-env-vars="PACK_PATH=/app/packs/sample,GCP_PROJECT_ID=${PROJECT_ID},OTEL_TRACES_EXPORTER=none" \
+  --set-env-vars="PACK_PATH=/app/${PACK_DIR},GCP_PROJECT_ID=${PROJECT_ID},OTEL_TRACES_EXPORTER=none" \
   --set-secrets="DATABASE_URL=database-url:latest" \
   --command="sh" \
   --args="-c,python -m engine db migrate && python -m engine db load-pack" \

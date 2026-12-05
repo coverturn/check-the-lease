@@ -2,11 +2,26 @@
 
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from engine.pipeline.models import Clause, RetrievedRule, StatutePassage
+
+_CONFIRMED_ONLY_FALSE_VALUES = frozenset({"0", "false", "no", "off"})
+
+
+def is_confirmed_only() -> bool:
+    """Return True unless ``CONFIRMED_ONLY`` is explicitly set to a false value.
+
+    Fails closed: unset, empty, or unrecognized values return True so unconfirmed
+    or retired rules are never served by accident.
+    """
+    raw = os.environ.get("CONFIRMED_ONLY")
+    if raw is None:
+        return True
+    return raw.strip().lower() not in _CONFIRMED_ONLY_FALSE_VALUES
 
 
 class RuleRetriever(ABC):

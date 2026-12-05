@@ -52,10 +52,14 @@ jobs:
       - run: mypy engine evals scripts
       - run: pytest -m "not db and not live"
       - name: Run pipeline smoke tests (FakeLLM wiring check)
+        env:
+          CONFIRMED_ONLY: "false"
         run: |
           python -m evals.run --suite leases --smoke --no-write
           python -m evals.run --suite injection --smoke --no-write
       - name: Run recorded real-model replay evals
+        env:
+          CONFIRMED_ONLY: "false"
         run: |
           python -m evals.run --suite injection --replay evals/fixtures/recorded_eval_responses.json --no-write
           python -m evals.run --suite leases --replay evals/fixtures/recorded_eval_responses.json --no-write
@@ -65,6 +69,24 @@ jobs:
         run: |
           python -m engine db migrate
           pytest -m db
+
+  law-toolkit:
+    name: Lint, typecheck, and test the law toolkit (with pdftotext)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install poppler-utils (pdftotext) and Python dev dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+          pip install --upgrade pip && pip install -e ".[dev]"
+      - run: ruff check scripts/law engine/packs/exporter.py engine/packs/importer.py engine/packs/json_schema.py engine/db/coverage.py engine/db/audit.py engine/tests/test_law_toolkit.py engine/tests/test_law_toolkit_extensions.py engine/tests/test_contracts_diff_audit_and_safety.py engine/tests/test_audited_layout_stage_review.py
+      - run: mypy scripts/law engine/packs/exporter.py engine/packs/importer.py engine/packs/json_schema.py engine/db/coverage.py engine/db/audit.py engine/tests/test_law_toolkit.py engine/tests/test_law_toolkit_extensions.py engine/tests/test_contracts_diff_audit_and_safety.py engine/tests/test_audited_layout_stage_review.py
+      - run: pytest -q engine/tests/test_law_toolkit.py engine/tests/test_law_toolkit_extensions.py engine/tests/test_contracts_diff_audit_and_safety.py engine/tests/test_audited_layout_stage_review.py engine/tests/test_rule_importer_and_confirmed_only.py engine/tests/test_sources_and_coverage.py
 
   security:
     name: Dependency audit, secret scan, and code scanning

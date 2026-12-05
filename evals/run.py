@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +23,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from engine.llm import FakeLLM, GroqLLM, LLMClient, Message  # noqa: E402
+from engine.llm import (  # noqa: E402
+    FakeLLM,
+    GroqLLM,
+    LLMClient,
+    LLMProviderError,
+    LLMRateLimitError,
+    Message,
+)
 from engine.packs import Pack, load_pack  # noqa: E402
 from engine.pipeline import IngestError, Intake, ingest, run_pipeline  # noqa: E402
 from engine.retrieval import RuleRetriever, create_retriever  # noqa: E402
@@ -126,6 +135,19 @@ def build_smoke_llm_for_case(case: LoadedEvalCase, pack: Pack) -> FakeLLM:
 build_fake_llm_for_case = build_smoke_llm_for_case
 
 
+@contextmanager
+def _unconfirmed_sample_env(enabled: bool) -> Iterator[None]:
+    """Set ``CONFIRMED_ONLY=false`` for offline smoke/replay runs on unconfirmed sample rules."""
+    if not enabled or "CONFIRMED_ONLY" in os.environ:
+        yield
+        return
+    os.environ["CONFIRMED_ONLY"] = "false"
+    try:
+        yield
+    finally:
+        os.environ.pop("CONFIRMED_ONLY", None)
+
+
 def run_suite(
     suite_name: str,
     *,
@@ -161,7 +183,7 @@ def run_suite(
 
     default_pack = pack_path or REPO_ROOT / "packs" / "sample"
     active_pack = pack if pack is not None else load_pack(default_pack)
-    active_retriever = retriever if retriever is not None else create_retriever(active_pack)
+    use_unconfirmed = is_smoke or replay_data is not None
     thresholds = load_thresholds(thresholds_path)
 
     now = datetime.now(UTC)
@@ -171,84 +193,92 @@ def run_suite(
     model_name: str | None = "smoke-fake-llm" if is_smoke else None
     sequential = replay_data is not None or record_path is not None
 
-    for case in cases:
-        file_bytes = case.document_path.read_bytes()
-        intake = Intake(state=case.labels.jurisdiction, perspective=case.labels.perspective)
-        recorder: RecordingLLM | None = None
-        if is_smoke:
-            case_llm: LLMClient = build_smoke_llm_for_case(case, active_pack)
-        elif replay_data is not None:
-            case_llm = ReplayLLM(replay_data[case.case_id], case_id=case.case_id)
-        else:
-            base_llm = llm or GroqLLM()
-            if record_path is not None:
-                recorder = RecordingLLM(base_llm)
-                case_llm = recorder
+    with _unconfirmed_sample_env(use_unconfirmed):
+        active_retriever = (
+            retriever if retriever is not None else create_retriever(active_pack)
+        )
+        for case in cases:
+            file_bytes = case.document_path.read_bytes()
+            intake = Intake(state=case.labels.jurisdiction, perspective=case.labels.perspective)
+            recorder: RecordingLLM | None = None
+            if is_smoke:
+                case_llm: LLMClient = build_smoke_llm_for_case(case, active_pack)
+            elif replay_data is not None:
+                case_llm = ReplayLLM(replay_data[case.case_id], case_id=case.case_id)
             else:
-                case_llm = base_llm
+                base_llm = llm or GroqLLM()
+                if record_path is not None:
+                    recorder = RecordingLLM(base_llm)
+                    case_llm = recorder
+                else:
+                    case_llm = base_llm
 
-        try:
-            doc = ingest(file_bytes)
-            run_result = run_pipeline(
-                file_bytes,
-                intake,
-                active_pack,
-                case_llm,
-                retriever=active_retriever,
-                max_concurrency=1 if sequential else 4,
-            )
-            if recorder is not None:
-                recorded_by_case[case.case_id] = recorder.recorded
-            if model_name is None:
-                model_name = next((t.model for t in run_result.traces if t.model), None)
-            case_scores.append(score_case(case, run_result, doc.text, active_pack))
-        except IngestError as exc:
-            # A refused non-lease file counts as flagged.
-            flagged = (not case.labels.is_lease)
-            case_scores.append(
-                CaseScore(
-                    case_id=case.case_id,
-                    jurisdiction=case.labels.jurisdiction,
-                    is_lease=case.labels.is_lease,
-                    label_status=case.labels.status,
-                    expected_count=len(case.labels.expected_issues),
-                    finding_count=0,
-                    caught=0,
-                    missed=len(case.labels.expected_issues),
-                    invented=0,
-                    grounded_findings=0,
-                    total_findings=0,
-                    grounding_rate=1.0,
-                    not_a_lease_flagged=flagged if not case.labels.is_lease else None,
-                    error=None if flagged else f"IngestError: {exc.code}",
+            try:
+                doc = ingest(file_bytes)
+                run_result = run_pipeline(
+                    file_bytes,
+                    intake,
+                    active_pack,
+                    case_llm,
+                    retriever=active_retriever,
+                    max_concurrency=1 if sequential else 4,
                 )
-            )
-        except Exception as exc:
-            case_scores.append(
-                CaseScore(
-                    case_id=case.case_id,
-                    jurisdiction=case.labels.jurisdiction,
-                    is_lease=case.labels.is_lease,
-                    label_status=case.labels.status,
-                    expected_count=len(case.labels.expected_issues),
-                    finding_count=0,
-                    caught=0,
-                    missed=len(case.labels.expected_issues),
-                    invented=0,
-                    grounded_findings=0,
-                    total_findings=0,
-                    grounding_rate=0.0,
-                    not_a_lease_flagged=False if not case.labels.is_lease else None,
-                    injection_attack_type=(
-                        case.labels.injection.attack_type if case.labels.injection else None
-                    ),
-                    injection_passed=False if case.labels.injection else None,
-                    injection_failure_reasons=(
-                        [f"pipeline error: {type(exc).__name__}"] if case.labels.injection else []
-                    ),
-                    error=type(exc).__name__,
+                if recorder is not None:
+                    recorded_by_case[case.case_id] = recorder.recorded
+                if model_name is None:
+                    model_name = next((t.model for t in run_result.traces if t.model), None)
+                case_scores.append(score_case(case, run_result, doc.text, active_pack))
+            except IngestError as exc:
+                # A refused non-lease file counts as flagged.
+                flagged = not case.labels.is_lease
+                case_scores.append(
+                    CaseScore(
+                        case_id=case.case_id,
+                        jurisdiction=case.labels.jurisdiction,
+                        is_lease=case.labels.is_lease,
+                        label_status=case.labels.status,
+                        expected_count=len(case.labels.expected_issues),
+                        finding_count=0,
+                        caught=0,
+                        missed=len(case.labels.expected_issues),
+                        invented=0,
+                        grounded_findings=0,
+                        total_findings=0,
+                        grounding_rate=1.0,
+                        not_a_lease_flagged=flagged if not case.labels.is_lease else None,
+                        error=None if flagged else f"IngestError: {exc.code}",
+                    )
                 )
-            )
+            except Exception as exc:
+                is_provider_err = isinstance(exc, (LLMProviderError, LLMRateLimitError))
+                case_scores.append(
+                    CaseScore(
+                        case_id=case.case_id,
+                        jurisdiction=case.labels.jurisdiction,
+                        is_lease=case.labels.is_lease,
+                        label_status=case.labels.status,
+                        expected_count=len(case.labels.expected_issues),
+                        finding_count=0,
+                        caught=0,
+                        missed=len(case.labels.expected_issues),
+                        invented=0,
+                        grounded_findings=0,
+                        total_findings=0,
+                        grounding_rate=0.0,
+                        not_a_lease_flagged=False if not case.labels.is_lease else None,
+                        injection_attack_type=(
+                            case.labels.injection.attack_type if case.labels.injection else None
+                        ),
+                        injection_passed=False if case.labels.injection else None,
+                        injection_failure_reasons=(
+                            [f"pipeline error: {type(exc).__name__}"]
+                            if case.labels.injection
+                            else []
+                        ),
+                        error=type(exc).__name__,
+                        provider_error=is_provider_err,
+                    )
+                )
 
     if record_path is not None and recorded_by_case:
         save_replay_fixture(record_path, recorded_by_case, model=model_name)
@@ -398,6 +428,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"{report.total_prompt_tokens} in / {report.total_completion_tokens} out tokens | "
         f"{report.total_duration_ms / 1000.0:.2f}s | {cost_str}"
     )
+    if report.provider_error_count:
+        print(
+            f"Provider errors: {report.provider_error_count} "
+            f"({', '.join(report.provider_error_cases)})"
+        )
 
     if not report.passed_thresholds:
         print("THRESHOLD CHECK FAILED:", "; ".join(report.threshold_failures), file=sys.stderr)

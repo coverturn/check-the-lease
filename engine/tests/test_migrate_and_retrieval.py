@@ -84,7 +84,10 @@ def test_corrections_fail_loudly_when_old_value_does_not_match(tmp_path: Path) -
         apply_corrections(rules_by_code, loaded)
 
 
-def test_in_memory_retriever_filters_by_jurisdiction_and_clause_type() -> None:
+def test_in_memory_retriever_filters_by_jurisdiction_and_clause_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("CONFIRMED_ONLY", "false")
     scoring = ScoringThresholds(
         confidence_high_min=0.8,
         confidence_medium_min=0.5,

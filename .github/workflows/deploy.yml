@@ -1,8 +1,10 @@
 name: Deploy Engine to Cloud Run
 
+# Manual only. The production database holds the full audited pack, which is git-ignored,
+# so a push-triggered deploy from this repo would ship packs/sample and reload it over the
+# real rules. Full-pack deploys run from the owner's Mac (infra/05-deploy.sh with PACK_DIR=packs/full).
 on:
-  push:
-    branches: [v2]
+  workflow_dispatch:
 
 concurrency:
   group: deploy-ctl-engine
@@ -73,12 +75,12 @@ jobs:
             --min-instances=0 \
             --max-instances=2 \
             --allow-unauthenticated \
-            --set-env-vars="PACK_PATH=/app/packs/sample,DAILY_SPEND_CAP_USD=5.00,GCP_PROJECT_ID=${PROJECT_ID},TRUSTED_CLIENT_IP_HEADER=X-Client-IP" \
+            --set-env-vars="PACK_PATH=/app/packs/sample,DAILY_SPEND_CAP_USD=5.00,GCP_PROJECT_ID=${PROJECT_ID},TRUSTED_CLIENT_IP_HEADER=X-Client-IP,CONFIRMED_ONLY=true" \
             --set-secrets="GROQ_API_KEY=groq-api-key:latest,ENGINE_SHARED_KEY=engine-shared-key:latest,DATABASE_URL=database-url:latest" \
             --project="${PROJECT_ID}" \
             --quiet
 
-      - name: Update and execute Cloud Run job ctl-migrate
+      - name: Update and execute Cloud Run job ctl-migrate (migrations only, never load-pack)
         run: |
           gcloud run jobs deploy "${JOB_NAME}" \
             --image="${IMAGE_URI}" \
@@ -89,10 +91,10 @@ jobs:
             --memory=2Gi \
             --task-timeout=600 \
             --max-retries=1 \
-            --set-env-vars="PACK_PATH=/app/packs/sample,GCP_PROJECT_ID=${PROJECT_ID},OTEL_TRACES_EXPORTER=none" \
+            --set-env-vars="PACK_PATH=/app/packs/sample,GCP_PROJECT_ID=${PROJECT_ID},OTEL_TRACES_EXPORTER=none,CONFIRMED_ONLY=true" \
             --set-secrets="DATABASE_URL=database-url:latest" \
             --command="sh" \
-            --args="-c,python -m engine db migrate && python -m engine db load-pack" \
+            --args="-c,python -m engine db migrate" \
             --project="${PROJECT_ID}" \
             --quiet
           gcloud run jobs execute "${JOB_NAME}" \

@@ -392,7 +392,8 @@ def migrate(
 
     template_texts = find_template_texts(states)
     cached_types = load_cached_clause_types(review_csv)
-    existing_statute_refs = _load_existing_statute_refs(sample_dir)
+    existing_statute_refs = _load_existing_statute_refs(full_dir)
+    existing_statute_refs.update(_load_existing_statute_refs(sample_dir))
     active_llm = llm
     if active_llm is None and os.environ.get("GROQ_API_KEY", "").strip():
         active_llm = GroqLLM()

@@ -324,7 +324,10 @@ class TestStep3Extract:
 
 
 class TestStep4Analyse:
-    def test_strips_citations_and_rule_ids_not_in_retrieved_rules(self) -> None:
+    def test_strips_citations_and_rule_ids_not_in_retrieved_rules(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("CONFIRMED_ONLY", "false")
         clause = Clause(
             clause_type="deposit",
             label="Security Deposit",
