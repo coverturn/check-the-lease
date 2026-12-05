@@ -1,117 +1,138 @@
 # Check the Lease
 
-A free AI tool that reads a US residential lease and explains it in plain English, so renters understand what they are signing before they sign it.
+A free AI tool that reads a US residential lease and flags clauses that may break that state's law. Every finding quotes the lease and names the statute.
 
-**Live:** [checkthelease.com](https://checkthelease.com)
+**Live:** [checkthelease.com](https://checkthelease.com). Version 2 relaunched on 4 December 2026.
+
+I defined the product, set up the evals and review process, and made every launch decision. AI coding agents wrote the code.
 
 ## What it does
 
-- Upload a lease as a PDF or text file and say which state it is for
-- It extracts the text, reads it against that state's tenant law, and returns:
-  - the key terms (rent, deposit, late fees, notice periods and so on)
-  - potential issues, each with a severity and, where one applies, the statute it rests on
-  - protections the lease is missing, for the renter and for the landlord
-  - questions worth asking before signing
-- A chat assistant answers follow-up questions about the lease and the state's rules
-- English and Spanish output
+- Upload a lease (a PDF with selectable text, a Word file or a text file) and pick the state.
+- You get a report: what to check, what is missing, and questions to ask.
+- Each finding quotes the lease line and names the law, with the statute wording one tap away.
+- Works for renters and landlords, before or after signing. English and Spanish.
+- No account. The lease is not stored. Usage analytics only if the visitor opts in.
+- A guide page for every state, with that state's confirmed rules and free legal help.
 
-It gives legal information, not legal advice, and the prompts are written to hold that line.
+It gives legal information, not legal advice.
 
-## Why
+## The law
 
-Thirty-plus pages of legal language, no lawyer, no time. Most renters sign without fully understanding the terms. Check the Lease makes the document readable in a couple of minutes.
+- 540 confirmed rules across 54 of 56 jurisdictions (50 states, DC and five territories).
+- Each rule is built from the official statute text, collected by code, in the statute's own words.
+- Each place had two blind AI audits, then two rounds of independent specialist review.
+- Every import is recorded in an append-only audit trail with the approver and the date.
+- New Hampshire and Wisconsin are shown as "still checking". Their official sites could not be reached, so their old rules were not shipped.
+- The engine runs with `CONFIRMED_ONLY=true`, so only audited rules can be used. If that setting is missing, it fails closed.
 
-## How the state law works
+The law text is not in this repository. The audited pack (`packs/full`, `packs/audited`) and the front-end exports (`frontend/data/audited/*.json`) are git-ignored. `packs/sample` holds a small California sample for tests.
 
-The model is not asked to remember statutes. The repository carries a dataset of 527 tenant-law rules across 56 jurisdictions (50 states, DC and five territories), nearly all with a statute citation. When a lease is analysed, the rules for the selected state are placed in the prompt and the model is told to cite only from that list.
+## How a scan works
 
-Data: `worker/data/state-previews.json`. Lookup and prompt context: `worker/states.ts`.
+An eight-step pipeline in `engine/pipeline/`:
 
-A prompt is a request, not a guarantee, so the API checks the model's output before returning it (`worker/citations.ts`). A citation that is not on file for the selected state is removed, and so is any quote that does not appear in the uploaded lease. The plain-English point stays, without the unverified citation or quote. The response includes a `grounding` report with counts of what was kept and removed.
+1. **Ingest:** read the PDF, Word or text file, with upload size and work caps. Scanned PDFs with no text layer are refused with a clear message.
+2. **Plan:** identify the contract type and the state.
+3. **Extract:** pull out the clauses (rent, deposit, fees, entry, repairs, ending the tenancy and more).
+4. **Analyse:** retrieve that state's rules for each clause and compare the clause only against them.
+5. **Score:** severity and confidence for each finding.
+6. **Self-check:** a second pass re-verifies each finding against the quoted lease text.
+7. **Escalate:** low-confidence or high-severity items point the reader to free legal help.
+8. **Output:** plain-English summary, findings sorted by severity, questions to ask.
+
+A prompt is a request, not a guarantee, so the output is checked in code before it is returned:
+
+- A citation that is not on file for the state is removed.
+- A quote that does not appear in the uploaded lease is removed.
+- A free-text guard drops any sentence that names a statute not on file or reads as legal advice.
+
+## Where to look first
+
+- **Citation and quote verifier:** [`engine/pipeline/citations.py`](engine/pipeline/citations.py) (`ground_analysis`), with the free-text guard in [`engine/pipeline/text_guard.py`](engine/pipeline/text_guard.py).
+- **Eval harness:**
+  - [`evals/run.py`](evals/run.py) and [`evals/scoring.py`](evals/scoring.py) run and score the suites.
+  - [`evals/thresholds.yaml`](evals/thresholds.yaml) sets the pass marks.
+  - The test leases and their labels are in [`evals/leases/`](evals/leases) and [`evals/leases-hard/`](evals/leases-hard).
+  - Dated results are in [`evals/results/`](evals/results).
+- **Decision log:**
+  - `Decision` in [`engine/pipeline/models.py`](engine/pipeline/models.py), filled in by [`engine/pipeline/runner.py`](engine/pipeline/runner.py).
+  - Every clause and finding records where it was kept or dropped and why, with no lease text.
+  - [`evals/scoring.py`](evals/scoring.py) uses it to say at which step each missed issue was lost.
 
 ## Stack
 
-- **Frontend:** React + TypeScript, built with Vite
-- **API:** Hono on Cloudflare Workers
-- **PDF parsing:** unpdf
-- **Validation:** zod, on the intake, the chat request and the model's JSON output
-- **AI:** Groq's OpenAI-compatible API (`openai/gpt-oss-120b` by default, set with the `GROQ_MODEL` variable). The provider sits behind one small module, `worker/llm.ts`.
+- **Engine:**
+  - Python 3.12 with FastAPI and Pydantic, on Google Cloud Run (scales to zero, at most two instances).
+  - LLM calls go through Groq.
+  - Spend cap, rate limits and shared-key auth.
+- **Retrieval:**
+  - Postgres 16 with pgvector on Cloud SQL.
+  - Local embeddings (BAAI/bge-small-en-v1.5), with no third-party embedding API.
+  - 16,132 statute sections are indexed across 54 jurisdictions.
+- **Front end:**
+  - React, TypeScript, Vite and Tailwind.
+  - State pages are pre-rendered to static HTML.
+  - Served on Cloudflare Workers, with a small proxy worker to the engine.
+  - Security headers include a CSP with script hashes and HSTS.
+- **Ops:**
+  - GitHub Actions CI: ruff, mypy, pytest, vitest, axe accessibility tests, a secret scan, npm audit and a performance budget.
+  - Workload Identity, so there are no long-lived cloud keys.
+  - Secret Manager, and OpenTelemetry tracing with no lease text in traces or logs.
 
-Designed and built end to end, from the UX and interface through to the production frontend and backend.
-
-## Project structure
+## Repository layout
 
 ```
-frontend/            React + Vite app
-worker/              Hono API (Cloudflare Workers)
-worker/data/         State-law dataset
-worker/__tests__/    Unit tests for the API layer
-scripts/             Image conversion for the frontend
+engine/        Python engine: pipeline, retrieval, database, API, CLI
+evals/         Eval harness, test leases, labels, thresholds, dated results
+frontend/      React app and the proxy worker
+packs/sample/  Small California sample pack used by the tests
+scripts/law/   Statute collection and rule verification toolkit
+infra/         Google Cloud setup and deploy scripts
+docs/          Runbook, export schemas, cost notes
+worker/        Version 1 API (Hono on Cloudflare Workers), kept until the switch-over
 ```
 
-## Local development
+## Run the tests
 
-Requires Node 22.
+Engine (Python 3.12):
 
 ```bash
-npm install                       # API dependencies
-(cd frontend && npm install)      # frontend dependencies
-npm run build:frontend            # build the React app into frontend/dist/public
-npm run dev                       # run the worker locally (wrangler)
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+ruff check engine evals scripts
+mypy engine evals scripts
+pytest -m "not db and not live"
 ```
 
-The optimised `.webp` images the frontend imports are committed. If a source JPEG changes, regenerate them with `npm run build:images` (Python 3 with Pillow).
-
-The worker needs a `GROQ_API_KEY`. For local development put it in a `.dev.vars` file, which is git-ignored.
-
-## Tests
+Database tests need Postgres 16 with pgvector (`docker compose up -d db`):
 
 ```bash
-npm test            # unit tests (vitest)
-npm run typecheck   # TypeScript, API layer
+export DATABASE_URL=postgresql://...
+python -m engine db migrate
+pytest -m db
 ```
 
-The tests cover state lookup, the request and response schemas, the integrity of the state-law dataset, the citation and quote checks, and the API routes. One fixture is a real response recorded from the production model, so the checks are tested against what the model actually returns. They run on every push and pull request.
-
-## Deploy
+Front end (Node 22):
 
 ```bash
-npm run build:frontend
-npm run deploy      # wrangler deploy
+cd frontend
+npm install
+npm test
+npm run build
 ```
 
-## Law toolkit (`scripts/law`) & audited rules
-
-The repository includes a reusable, tested Python toolkit (`scripts/law/`) and rule-pack CLI (`python -m engine rules ...`) for collecting official statutes, verifying quotes, importing audited rules, exporting front-end JSON + `coverage.json`, and running report-only source checks:
+Evals:
 
 ```bash
-# Collect statutes (single page, whole chapter HTML with multi-version support, or official PDF)
-python -m scripts.law collect page --url <URL> --out <file.md> --citation "<cite>" --collected-by <name>
-python -m scripts.law collect chapter --url <URL> --out-dir <dir> --section-regex '<regex>' --collected-by <name>
-python -m scripts.law collect pdf --url <URL> --out-dir <dir> --section-regex '<regex>' --collected-by <name>
-
-# Verify statute integrity, completeness, rule quotes, and per-place tracker status
-python -m scripts.law integrity --statutes-dir <dir> --report-out integrity.json
-python -m scripts.law completeness --statutes-dir <dir>
-python -m scripts.law quotes --rules-file <ST-final-rules.yaml> --statutes-dir <dir>
-python -m scripts.law tracker --pack-path <pack> --integrity-report integrity.json
-
-# Report-only daily fingerprint check (exit 0=unchanged, 1=changed, 2=unreachable; --apply runs Day-11 downgrades)
-python -m scripts.law daily --pack <pack> --report law-daily-report.md
-
-# Review diff, batch dry-run, audited import, finalize, append-only history, and schema-validated export
-python -m engine rules diff packs/audited/<ST>/final-rules.yaml --place <ST>
-python -m engine rules import-dir packs/audited --dry-run --approved-by <name> --approved-on YYYY-MM-DD
-python -m engine rules import packs/audited/<ST>/final-rules.yaml --place <ST> --approved-by <name> --approved-on YYYY-MM-DD --approval-stage provisional
-python -m engine rules finalize --place <ST> --approved-by <name> --approved-on YYYY-MM-DD
-python -m engine rules history --place <ST>
-python -m engine rules export --place ALL --pack-path <pack> --out-dir <out>
-
-# One-command local end-to-end preview on packs/audited using a throwaway local DB (no cloud)
-scripts/audited_preview.sh <out_dir> <approved_by> YYYY-MM-DD
+python -m evals.run --suite leases --smoke   # offline wiring check with a fake model
+python -m evals.run --suite leases           # real model, needs GROQ_API_KEY
+python -m evals.run --suite leases-hard
 ```
 
-Export contracts live in `docs/schemas/place-rules.schema.json` and `docs/schemas/coverage.schema.json` and are validated on every export. See [engine/README.md](engine/README.md) for full details, database setup, and API endpoints (`GET /v1/coverage`, `POST /v1/scans`, `POST /v1/ask`).
+A real-model run writes dated JSON and markdown reports to `evals/results/`. A score below the thresholds exits non-zero.
+
+More detail: [`engine/README.md`](engine/README.md), [`docs/runbook.md`](docs/runbook.md) and [`SPEC.md`](SPEC.md).
 
 ---
 
