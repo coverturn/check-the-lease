@@ -90,7 +90,7 @@ packs/sample/  Small California sample pack used by the tests
 scripts/law/   Statute collection and rule verification toolkit
 infra/         Google Cloud setup and deploy scripts
 docs/          Runbook, export schemas, cost notes
-worker/        Version 1 API (Hono on Cloudflare Workers), kept until the switch-over
+worker/        Version 1 API (Hono on Cloudflare Workers), config in wrangler.v1.jsonc
 ```
 
 ## Run the tests
@@ -131,6 +131,8 @@ python -m evals.run --suite leases-hard
 ```
 
 A real-model run writes dated JSON and markdown reports to `evals/results/`. A score below the thresholds exits non-zero.
+
+Deploys are manual. There is no root `wrangler.jsonc` on purpose, so a push can never deploy the site by accident.
 
 More detail: [`engine/README.md`](engine/README.md), [`docs/runbook.md`](docs/runbook.md) and [`SPEC.md`](SPEC.md).
 
