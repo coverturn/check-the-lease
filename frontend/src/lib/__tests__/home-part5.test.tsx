@@ -173,7 +173,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
         expect(isButtonLike || isHeroExample).toBe(true);
       }
 
-      // Band rhythm: 8 full-width sections, no two neighbouring sections share a background
+      // Band rhythm: 9 full-width sections (the state map is tablet and desktop only), no two neighbours share a background
       const bands = Array.from(main.querySelectorAll("section[data-band]")).map((s) =>
         s.getAttribute("data-band"),
       );
@@ -184,6 +184,7 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
         "paper",
         "navy",
         "sun",
+        "paper",
         "paper-2",
         "forest",
       ]);
@@ -198,9 +199,9 @@ describe("Part 5: rebuilt Home page (EN & ES, 9 sections, CSS loop, reduced moti
       }
       expect(text).not.toMatch(/99%|100% accurate|audited by lawyers|527|526/i);
 
-      // (6) How it works includes "Or browse rules by state" link to /states; no map or separate Find your state band
-      expect(screen.queryByTestId("mock-us-map")).not.toBeInTheDocument();
-      expect(main.querySelector("#state-coverage")).toBeNull();
+      // (6) How it works includes "Or browse rules by state" link to /states.
+      // (7) The state map band follows it, on tablet and desktop only.
+      expect(main.querySelector("#state-coverage")).toHaveClass("hidden", "md:block");
       expect(screen.getByRole("link", { name: expected.browseStates })).toHaveAttribute(
         "href",
         "/states",

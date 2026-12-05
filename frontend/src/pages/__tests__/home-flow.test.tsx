@@ -18,9 +18,9 @@ describe("Home to Check to Results flow", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("links from Home 'Or browse rules by state' straight to /states (no map on Home)", async () => {
+  it("links from Home 'Or browse rules by state' straight to /states (map is tablet and desktop only)", async () => {
     render(<App />);
-    expect(screen.queryByTestId("mock-us-map")).not.toBeInTheDocument();
+    expect(screen.getByTestId("home-state-map")).toHaveClass("hidden", "md:block");
     const browseStatesLink = screen.getByRole("link", { name: /^or browse rules by state$/i });
     expect(browseStatesLink).toHaveAttribute("href", "/states");
     fireEvent.click(browseStatesLink);

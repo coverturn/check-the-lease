@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { getCoverageSummary, getPlaceCoverageStatus } from "@/lib/coverage";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { USStateMap } from "@/components/USStateMap";
 import { SkipLink } from "@/components/SkipLink";
 import { Button } from "@/components/ds/Button";
 import { FlagCardBase } from "@/components/ds/FlagCardBase";
@@ -30,6 +31,7 @@ import { FEATURE_FLAGS } from "@/lib/feature-flags";
 export default function Home() {
   const { lang } = useLanguage();
   const t = useT(lang);
+  const [, navigate] = useLocation();
   // Preview lines only while nothing is confirmed; the examples are California findings.
   const noRulesConfirmed = getCoverageSummary().placesWithConfirmed === 0;
   const exampleNotConfirmed = getPlaceCoverageStatus("CA") !== "confirmed";
@@ -414,7 +416,26 @@ export default function Home() {
           </div>
         </section>
 
-        {/* (7) COMMON QUESTIONS (BEIGE): Five crisp Q&As */}
+        {/* (7) FIND YOUR STATE (CREAM): the patchwork map, tablet and desktop only.
+            On phones the "browse rules by state" link above does this job. */}
+        <section
+          id="state-coverage"
+          aria-labelledby="map-heading"
+          data-surface="light"
+          data-band="paper"
+          data-testid="home-state-map"
+          className="hidden border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20 md:block"
+        >
+          <div className="ctl-container">
+            <h2 id="map-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
+              {t("home_map_heading")}
+            </h2>
+            <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">{t("home_map_sub")}</p>
+            <USStateMap onStateClick={(code) => navigate(`/states/${code.toLowerCase()}`)} compact />
+          </div>
+        </section>
+
+        {/* (8) COMMON QUESTIONS (BEIGE): Five crisp Q&As */}
         <section
           id="after-map"
           aria-labelledby="faq-heading"

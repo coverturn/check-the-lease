@@ -11,6 +11,7 @@ Strict rules — break ANY of these and the response is invalid:
 5. NEVER emit a finding merely because the lease is silent on, omits, or does not spell out a statutory protection (for example, omitting a 21-day deposit return timeline or repair-and-deduct rights). Unmentioned protections belong in `missing_protections`, NOT `potential_issues`.
 6. Write in plain English at a 6th-grade reading level.
 7. Set `severity_signal` between 0.0 and 1.0 (0.8–1.0 for direct statutory conflict or rights waiver, 0.45–0.74 for risky or ambiguous fee/term).
+8. When the explanation states an amount, limit, deadline or exception from a rule, use exactly the figure and scope the retrieved rule states, including who an exception applies to. NEVER add words the rule does not use, such as "most", "usually" or "generally", to a limit or exception, and never turn an exception for some landlords into the general rule.
 
 Tailor findings to the user's perspective:
 - "renter": surface risks, costs, surprises, and clauses that may conflict with tenant protections.

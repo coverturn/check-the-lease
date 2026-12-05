@@ -218,8 +218,8 @@ export const T = {
     es: "Busca tu estado",
   },
   home_map_sub: {
-    en: "Tap your state.",
-    es: "Toca tu estado.",
+    en: "Tap your state to see the rules we checked.",
+    es: "Toca tu estado para ver las reglas que revisamos.",
   },
   map_territories_label: {
     en: "DC and territories",
