@@ -14,6 +14,7 @@ from engine.llm import (
     LLMProviderError,
     LLMRateLimitError,
     Message,
+    estimate_cost_usd,
 )
 
 
@@ -75,13 +76,74 @@ def test_groq_llm_sends_temperature_zero_and_parses_usage() -> None:
 
 
 def test_groq_llm_maps_429_to_rate_limit_error() -> None:
+    waits: list[float] = []
+
     def handler(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(429, json={"error": {"message": "Rate limit reached"}})
+        return httpx.Response(
+            429,
+            headers={"Retry-After": "2"},
+            json={"error": {"message": "Rate limit reached"}},
+        )
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    llm = GroqLLM(api_key="test-key", client=client)
+    llm = GroqLLM(
+        api_key="test-key",
+        client=client,
+        max_rate_limit_retries=2,
+        max_rate_limit_wait_seconds=10.0,
+        sleep_fn=waits.append,
+    )
+    with pytest.raises(LLMRateLimitError, match="busy"):
+        llm.complete([Message(role="user", content="Hi")])
+    assert waits == [2.0, 2.0]
+
+
+def test_groq_llm_retries_429_using_provider_wait_and_succeeds() -> None:
+    waits: list[float] = []
+    attempts = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(
+                429,
+                json={"error": {"message": "Rate limit reached. Please try again in 1.25s."}},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "model": DEFAULT_GROQ_MODEL,
+                "choices": [{"message": {"content": '{"ok": true}'}}],
+                "usage": {"prompt_tokens": 1000, "completion_tokens": 500, "total_tokens": 1500},
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    llm = GroqLLM(api_key="test-key", client=client, sleep_fn=waits.append)
+    res = llm.complete([Message(role="user", content="Hi")])
+    assert attempts == 2
+    assert waits == [1.25]
+    assert res.cost_usd == estimate_cost_usd(DEFAULT_GROQ_MODEL, 1000, 500)
+    assert res.cost_usd == pytest.approx(0.00045)
+
+
+def test_groq_llm_respects_wait_ceiling_on_large_retry_after() -> None:
+    waits: list[float] = []
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, headers={"Retry-After": "120"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    llm = GroqLLM(
+        api_key="test-key",
+        client=client,
+        max_rate_limit_wait_seconds=30.0,
+        sleep_fn=waits.append,
+    )
     with pytest.raises(LLMRateLimitError):
         llm.complete([Message(role="user", content="Hi")])
+    assert waits == []
 
 
 def test_groq_llm_maps_500_to_provider_error_without_exposing_body_in_str() -> None:

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable, Sequence
 from typing import Any
 
 from engine.llm.base import LLMClient, LLMResponse, Message
 
-ResponseItem = str | dict[str, Any] | Exception
+ResponseItem = str | dict[str, Any] | LLMResponse | Exception
 ResponseHandler = Callable[[list[Message], dict[str, Any] | None], ResponseItem]
 
 
@@ -29,6 +30,7 @@ class FakeLLM(LLMClient):
         self._index = 0
         self.model = model
         self.calls: list[tuple[list[Message], dict[str, Any] | None]] = []
+        self._lock = threading.Lock()
 
     def complete(
         self,
@@ -36,20 +38,26 @@ class FakeLLM(LLMClient):
         json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
         """Record the call and return the next canned response."""
-        self.calls.append((list(messages), json_schema))
+        item: ResponseItem | None = None
+        with self._lock:
+            self.calls.append((list(messages), json_schema))
+            if self._handler is None:
+                assert self._responses is not None
+                if self._index >= len(self._responses):
+                    raise RuntimeError(
+                        f"FakeLLM ran out of canned responses after {self._index} calls"
+                    )
+                item = self._responses[self._index]
+                self._index += 1
+
         if self._handler is not None:
             item = self._handler(messages, json_schema)
-        else:
-            assert self._responses is not None
-            if self._index >= len(self._responses):
-                raise RuntimeError(
-                    f"FakeLLM ran out of canned responses after {self._index} calls"
-                )
-            item = self._responses[self._index]
-            self._index += 1
+        assert item is not None
 
         if isinstance(item, Exception):
             raise item
+        if isinstance(item, LLMResponse):
+            return item
 
         text = json.dumps(item) if isinstance(item, dict) else item
         prompt_tokens = sum(len(m.content.split()) for m in messages)

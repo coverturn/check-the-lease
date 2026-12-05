@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
@@ -16,6 +17,7 @@ from typing import Any
 
 DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 EMBEDDING_DIMENSION = 384
+DEFAULT_EMBED_BATCH_SIZE = 8
 
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 
@@ -53,10 +55,17 @@ class LocalEmbedder(Embedder):
         *,
         dimension: int = EMBEDDING_DIMENSION,
         cache_dir: str | None = None,
+        batch_size: int = DEFAULT_EMBED_BATCH_SIZE,
     ) -> None:
         self.model_name = model_name
         self._dimension = dimension
-        self._cache_dir = cache_dir
+        self._batch_size = max(1, batch_size)
+        resolved_cache = (
+            cache_dir
+            if cache_dir is not None
+            else (os.environ.get("FASTEMBED_CACHE_PATH", "").strip() or None)
+        )
+        self._cache_dir = resolved_cache
         self._model: Any = None
 
     @property
@@ -70,15 +79,17 @@ class LocalEmbedder(Embedder):
             kwargs: dict[str, Any] = {"model_name": self.model_name}
             if self._cache_dir is not None:
                 kwargs["cache_dir"] = self._cache_dir
+            if os.environ.get("K_SERVICE") or os.environ.get("CLOUD_RUN_JOB"):
+                kwargs["threads"] = 1
             self._model = TextEmbedding(**kwargs)
         return self._model
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        """Embed texts locally in the Python process without any external API call."""
+        """Embed texts locally in small batches so memory stays bounded in 1-CPU containers."""
         if not texts:
             return []
         model = self._get_model()
-        vectors = model.embed(list(texts))
+        vectors = model.embed(list(texts), batch_size=self._batch_size)
         return [_l2_normalise([float(x) for x in vec]) for vec in vectors]
 
 

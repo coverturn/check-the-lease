@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import io
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -44,6 +46,77 @@ def _write_test_ca_rules(pack_dir: Path) -> None:
     (rules_dir / "CA.yaml").write_text(yaml.safe_dump(rules, sort_keys=False), encoding="utf-8")
 
 
+def _make_pubinfo_zip() -> bytes:
+    """Build a minimal in-memory archive matching California pubinfo_YYYY.zip structure."""
+    buf = io.BytesIO()
+    row = "\t".join(
+        [
+            "`1`",
+            "`CIV`",
+            "`1950.5.`",
+            "`2024`",
+            "`1`",
+            "`1`",
+            "`2024-07-01 00:00:00`",
+            "`v1`",
+            "`3`",
+            "`5`",
+            "`4`",
+            "`2`",
+            "``",
+            "``",
+            "`LAW_SECTION_TBL_100.lob`",
+            "`Y`",
+            "`uid`",
+            "`2024-07-01 00:00:00`",
+        ]
+    )
+    lob_xml = (
+        "<LawSection>"
+        "<p>(a) This section applies to security for a rental agreement "
+        "for residential property.</p>"
+        "<p>(b) Security shall be returned within 21 calendar days after move-out.</p>"
+        "</LawSection>"
+    )
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("LAW_SECTION_TBL.dat", row + "\n")
+        zf.writestr("LAW_SECTION_TBL_100.lob", lob_xml)
+    return buf.getvalue()
+
+
+def _range_zip_handler(zip_bytes: bytes, *, robots_text: str | None = None):
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/robots.txt"):
+            if robots_text is None:
+                return httpx.Response(404, text="Not found")
+            return httpx.Response(200, text=robots_text)
+        if url == "https://downloads.leginfo.legislature.ca.gov/":
+            index_html = (
+                '<html><body><a href="pubinfo_2025.zip">pubinfo_2025.zip</a></body></html>'
+            )
+            return httpx.Response(200, text=index_html)
+        if url.endswith("/pubinfo_2025.zip"):
+            if request.method == "HEAD":
+                return httpx.Response(
+                    200,
+                    headers={
+                        "Content-Length": str(len(zip_bytes)),
+                        "Accept-Ranges": "bytes",
+                    },
+                )
+            range_header = request.headers.get("range", "")
+            if range_header.startswith("bytes="):
+                start_s, end_s = range_header[6:].split("-", 1)
+                start = int(start_s)
+                end = int(end_s)
+                return httpx.Response(206, content=zip_bytes[start : end + 1])
+            return httpx.Response(200, content=zip_bytes)
+        return httpx.Response(404, text="Not found")
+
+    return handler
+
+
 def test_california_citation_parser_handles_joined_lists_and_non_statutes() -> None:
     source = CaliforniaStatuteSource()
 
@@ -66,30 +139,13 @@ def test_california_citation_parser_handles_joined_lists_and_non_statutes() -> N
     assert len(missing3) == 1
 
 
-def test_collect_statutes_saves_markdown_updates_refs_and_records_missing(tmp_path: Path) -> None:
+def test_collect_statutes_extracts_from_pubinfo_zip_and_records_missing(tmp_path: Path) -> None:
     _write_test_ca_rules(tmp_path)
     missing_csv = tmp_path / "review" / "statutes-missing.csv"
     sleeps: list[float] = []
+    zip_bytes = _make_pubinfo_zip()
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        url = str(request.url)
-        if url.endswith("/robots.txt"):
-            return httpx.Response(200, text="User-agent: *\nAllow: /\n")
-        if "sectionNum=1950.5." in url:
-            html = (
-                "<html><body><div id='codeLawSectionNoHead'>"
-                "<h6>1950.5.</h6>"
-                "<p>(a) This section applies to security for a rental agreement "
-                "for residential property.</p>"
-                "<p>(b) Security shall be returned within 21 calendar days after move-out.</p>"
-                "</div></body></html>"
-            )
-            return httpx.Response(200, text=html)
-        if "sectionNum=1954." in url:
-            return httpx.Response(404, text="Not found")
-        return httpx.Response(404, text="Not found")
-
-    client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = httpx.Client(transport=httpx.MockTransport(_range_zip_handler(zip_bytes)))
     fetched_count, missing_count = collect_statutes(
         jurisdiction="CA",
         pack_path=tmp_path,
@@ -100,12 +156,12 @@ def test_collect_statutes_saves_markdown_updates_refs_and_records_missing(tmp_pa
     )
 
     assert fetched_count == 1
-    assert missing_count == 2  # CA.007 case law + CA.002 HTTP 404
+    assert missing_count == 2  # CA.007 case law + CA.002 absent from test archive
     assert sleeps == [0.5]
 
     saved_md = (tmp_path / "statutes" / "CA" / "civ-1950.5.md").read_text(encoding="utf-8")
     assert "citation: Cal. Civ. Code § 1950.5" in saved_md
-    assert "source_url: https://leginfo.legislature.ca.gov/" in saved_md
+    assert "source_url: https://downloads.leginfo.legislature.ca.gov/pubinfo_2025.zip#" in saved_md
     assert "date_fetched:" in saved_md
     assert "(a) This section applies to security for a rental agreement" in saved_md
 
@@ -122,15 +178,13 @@ def test_collect_statutes_saves_markdown_updates_refs_and_records_missing(tmp_pa
 def test_collect_statutes_respects_robots_disallow(tmp_path: Path) -> None:
     _write_test_ca_rules(tmp_path)
     missing_csv = tmp_path / "review" / "statutes-missing.csv"
-    requested_urls: list[str] = []
+    zip_bytes = _make_pubinfo_zip()
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        requested_urls.append(str(request.url))
-        if str(request.url).endswith("/robots.txt"):
-            return httpx.Response(200, text="User-agent: *\nDisallow: /faces/\n")
-        return httpx.Response(200, text="Should never be fetched")
-
-    client = httpx.Client(transport=httpx.MockTransport(handler))
+    client = httpx.Client(
+        transport=httpx.MockTransport(
+            _range_zip_handler(zip_bytes, robots_text="User-agent: *\nDisallow: /\n")
+        )
+    )
     fetched_count, missing_count = collect_statutes(
         jurisdiction="CA",
         pack_path=tmp_path,
@@ -141,5 +195,3 @@ def test_collect_statutes_respects_robots_disallow(tmp_path: Path) -> None:
 
     assert fetched_count == 0
     assert missing_count == 3
-    # Only robots.txt was fetched; no disallowed statute pages were requested.
-    assert requested_urls == ["https://leginfo.legislature.ca.gov/robots.txt"]

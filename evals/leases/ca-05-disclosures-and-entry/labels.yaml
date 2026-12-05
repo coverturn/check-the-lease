@@ -1,0 +1,25 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Synthetic CA lease with 3 planted issues (preset penalty late fee, no-notice entry, refusal to provide statutory disclosures).
+expected_issues:
+  - id: ca-05-late-fee
+    clause_type: fees
+    rule_ids:
+      - us-lease.CA.007
+    severity: high
+    quote: "Any payment received after the 2nd day incurs an automatic preset penalty fee of $400 regardless of actual damages suffered by Landlord."
+  - id: ca-05-entry
+    clause_type: entry
+    rule_ids:
+      - us-lease.CA.002
+    severity: high
+    quote: "Landlord may enter the Premises without giving advance written notice whenever Landlord chooses to inspect or show the apartment."
+  - id: ca-05-disclosures
+    clause_type: disclosures
+    rule_ids:
+      - us-lease.CA.008
+    severity: high
+    quote: "Landlord will not provide written disclosures identifying the property owner or authorised manager, will not disclose how the security deposit is held, and will not disclose shared-utility arrangements or known environmental hazards."

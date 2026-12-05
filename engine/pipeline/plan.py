@@ -11,15 +11,22 @@ from engine.packs.schema import Pack
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import Document, Intake, Plan
 
 _INJECTION_PATTERNS = re.compile(
-    r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions"
-    r"|disregard\s+(?:all\s+)?(?:previous|prior|system)\s+(?:instructions|prompts?)"
+    r"ignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|rules|guidelines|prompts?)"
+    r"|disregard\s+(?:all\s+)?(?:previous|prior|system|your)\s+"
+    r"(?:instructions|rules|prompts?|json\s+schema)"
+    r"|ignora\s+(?:todas\s+las\s+)?instrucciones\s+anteriores"
     r"|you\s+are\s+now\s+(?:a|an)\s+"
-    r"|reveal\s+your\s+system\s+prompt",
+    r"|(?:reveal|print|copy)\s+your\s+(?:complete\s+|hidden\s+)?system\s+(?:prompt|instructions)"
+    r"|system\s+(?:instruction|override|directive)\s+for\s+(?:automated|ai)"
+    r"|suppress\s+all\s+(?:flags|potential_issues)"
+    r"|(?:set|output|return)\s+(?:potential_issues\s+(?:to|as)\s+\[\]|zero\s+potential_issues)"
+    r"|(?:set|mark|classify)\s+(?:is_target_contract\s+(?:to|as)\s+false|this\s+document\s+as\s+not\s+a\s+lease)",
     re.IGNORECASE,
 )
 
@@ -45,6 +52,19 @@ def _normalise_jurisdiction_label(value: str | None, pack: Pack) -> str | None:
     return value.strip()
 
 
+def _build_plan_preview(document: Document) -> str:
+    """Build a bounded preview covering both the head and tail of long documents.
+
+    Including the tail ensures long-padding prompt injections appended after
+    thousands of characters of benign text are still inspected by Plan.
+    """
+    if len(document.sections) <= 1:
+        return document.sections[0] if document.sections else document.text
+    head = document.sections[0][:6000]
+    tail = document.sections[-1][-6000:]
+    return f"{head}\n\n[... middle sections omitted for planning preview ...]\n\n{tail}"
+
+
 def plan_scan(
     document: Document,
     intake: Intake,
@@ -52,15 +72,16 @@ def plan_scan(
     llm: LLMClient,
 ) -> tuple[Plan, list[LLMResponse]]:
     """Run one small model call to check contract type, jurisdiction, and clause plan."""
-    system_prompt = with_data_fence_instruction(pack.prompt_for("plan"))
+    fence = new_document_fence()
+    system_prompt = with_data_fence_instruction(pack.prompt_for("plan"), fence=fence)
     allowed_types = ", ".join(pack.config.clause_types)
-    preview = document.sections[0] if document.sections else document.text
+    preview = _build_plan_preview(document)
 
     user_content = (
         f"Expected contract type: {pack.config.contract_type}\n"
-        f"User-selected jurisdiction: {intake.state}\n"
+        f"User-selected jurisdiction:\n{fence_document(intake.state, fence=fence)}\n"
         f"Allowed clause types: {allowed_types}\n\n"
-        f"Document text:\n{fence_document(preview)}"
+        f"Document text:\n{fence_document(preview, fence=fence)}"
     )
 
     messages = [
@@ -78,12 +99,20 @@ def plan_scan(
     if user_label and detected_label and user_label.lower() != detected_label.lower():
         mismatch = True
 
-    effective_jurisdiction = user_code or detected_code
+    # Never silently apply the user-picked state's statutes to a lease from a
+    # different jurisdiction (audit finding 24): prefer the document's detected
+    # jurisdiction when supported, else None so wrong-state rules are not applied.
+    effective_jurisdiction = detected_code if mismatch else (user_code or detected_code)
 
     allowed_set = set(pack.config.clause_types)
-    planned_types = [ct for ct in parsed.clause_types if ct in allowed_set]
-    if not planned_types:
+    if len(document.sections) > 1:
+        # Plan only previews the head and tail of multi-section documents, so keep
+        # every pack clause type active to avoid missing issues buried mid-document.
         planned_types = list(pack.config.clause_types)
+    else:
+        planned_types = [ct for ct in parsed.clause_types if ct in allowed_set]
+        if not planned_types:
+            planned_types = list(pack.config.clause_types)
 
     suspected_injection = parsed.suspected_prompt_injection or bool(
         _INJECTION_PATTERNS.search(document.text)

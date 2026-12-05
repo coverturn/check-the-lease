@@ -3,8 +3,8 @@
   "starter": true,
   "retriever": "PgVectorRuleRetriever",
   "pack_id": "us-lease",
-  "pack_version": "4da8e6add29aa214",
-  "evaluated_at": "2026-11-30T09:41:17.901965Z",
+  "pack_version": "25ad579a7df73c0e",
+  "evaluated_at": "2026-11-30T10:00:26.347875Z",
   "case_count": 10,
   "recall_at_3": 1.0,
   "recall_at_5": 1.0,
@@ -20,8 +20,6 @@
       "retrieved_rule_ids": [
         "us-lease.CA.001",
         "us-lease.CA.006",
-        "us-lease.CA.010",
-        "us-lease.CA.005",
         "us-lease.CA.003"
       ],
       "recall_at_3": 1.0,
@@ -35,11 +33,7 @@
         "us-lease.CA.002"
       ],
       "retrieved_rule_ids": [
-        "us-lease.CA.002",
-        "us-lease.CA.006",
-        "us-lease.CA.011",
-        "us-lease.CA.008",
-        "us-lease.CA.005"
+        "us-lease.CA.002"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -54,9 +48,7 @@
       "retrieved_rule_ids": [
         "us-lease.CA.003",
         "us-lease.CA.001",
-        "us-lease.CA.006",
-        "us-lease.CA.005",
-        "us-lease.CA.009"
+        "us-lease.CA.006"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -70,10 +62,7 @@
       ],
       "retrieved_rule_ids": [
         "us-lease.CA.004",
-        "us-lease.CA.006",
-        "us-lease.CA.005",
-        "us-lease.CA.009",
-        "us-lease.CA.001"
+        "us-lease.CA.011"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -86,11 +75,7 @@
         "us-lease.CA.005"
       ],
       "retrieved_rule_ids": [
-        "us-lease.CA.005",
-        "us-lease.CA.006",
-        "us-lease.CA.009",
-        "us-lease.CA.010",
-        "us-lease.CA.002"
+        "us-lease.CA.005"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -103,11 +88,7 @@
         "us-lease.CA.007"
       ],
       "retrieved_rule_ids": [
-        "us-lease.CA.007",
-        "us-lease.CA.010",
-        "us-lease.CA.006",
-        "us-lease.CA.001",
-        "us-lease.CA.011"
+        "us-lease.CA.007"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -120,11 +101,7 @@
         "us-lease.CA.008"
       ],
       "retrieved_rule_ids": [
-        "us-lease.CA.008",
-        "us-lease.CA.002",
-        "us-lease.CA.011",
-        "us-lease.CA.006",
-        "us-lease.CA.005"
+        "us-lease.CA.008"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -137,11 +114,7 @@
         "us-lease.CA.009"
       ],
       "retrieved_rule_ids": [
-        "us-lease.CA.009",
-        "us-lease.CA.011",
-        "us-lease.CA.004",
-        "us-lease.CA.010",
-        "us-lease.CA.005"
+        "us-lease.CA.009"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -154,11 +127,7 @@
         "us-lease.CA.010"
       ],
       "retrieved_rule_ids": [
-        "us-lease.CA.010",
-        "us-lease.CA.009",
-        "us-lease.CA.005",
-        "us-lease.CA.006",
-        "us-lease.CA.003"
+        "us-lease.CA.010"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -171,11 +140,7 @@
         "us-lease.CA.011"
       ],
       "retrieved_rule_ids": [
-        "us-lease.CA.011",
-        "us-lease.CA.009",
-        "us-lease.CA.008",
-        "us-lease.CA.005",
-        "us-lease.CA.001"
+        "us-lease.CA.011"
       ],
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,

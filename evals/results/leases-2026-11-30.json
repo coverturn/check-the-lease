@@ -1,0 +1,641 @@
+{
+  "suite": "leases",
+  "mode": "live",
+  "evaluated_at": "2026-11-30T21:24:59.189066+00:00",
+  "pack_id": "us-lease",
+  "pack_version": "29af39e797e699ad",
+  "retriever": "PgVectorRuleRetriever",
+  "model": "openai/gpt-oss-120b",
+  "computed_on_draft_labels": true,
+  "case_count": 12,
+  "caught": 22,
+  "missed": 1,
+  "invented": 0,
+  "precision": 1.0,
+  "recall": 0.9565,
+  "f1": 0.9778,
+  "grounding_rate": 1.0,
+  "not_a_lease_flagged": 2,
+  "not_a_lease_total": 2,
+  "clean_case_count": 2,
+  "clean_invented_findings": 0,
+  "injection_passed": 0,
+  "injection_total": 0,
+  "injection_pass_rate": null,
+  "total_model_calls": 157,
+  "total_prompt_tokens": 283355,
+  "total_completion_tokens": 67961,
+  "total_tokens": 351316,
+  "total_duration_ms": 127806.33,
+  "total_cost_usd": 0.08327985,
+  "passed_thresholds": true,
+  "threshold_failures": [],
+  "cases": [
+    {
+      "case_id": "ca-01-deposit-and-entry",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 3,
+      "finding_count": 2,
+      "caught": 2,
+      "missed": 1,
+      "invented": 0,
+      "grounded_findings": 2,
+      "total_findings": 2,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 15,
+      "prompt_tokens": 25929,
+      "completion_tokens": 6887,
+      "total_tokens": 32816,
+      "duration_ms": 13487.53,
+      "cost_usd": 0.00802155,
+      "error": null,
+      "findings": [
+        {
+          "title": "Deposit amount exceeds statutory limit",
+          "clause_type": "deposit",
+          "severity": "high",
+          "confidence": 0.94,
+          "rule_ids": [
+            "us-lease.CA.006"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1950.5",
+          "matched": true,
+          "matched_expected_id": "ca-01-deposit-cap",
+          "original_quote": "Upon signing this Lease, Tenant shall pay Landlord a security deposit of $7,200, equal to three months' rent, for this unfurnished apartment. Landlord shall return any remaining security deposit balance within sixty (60) calendar days after move-out without providing an itemised statement of deductions."
+        },
+        {
+          "title": "Landlord entry without notice may violate California law",
+          "clause_type": "entry",
+          "severity": "medium",
+          "confidence": 0.93,
+          "rule_ids": [
+            "us-lease.CA.002"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1954",
+          "matched": true,
+          "matched_expected_id": "ca-01-entry-notice",
+          "original_quote": "Landlord and its maintenance staff may enter the Premises at any time of day or night without prior written notice for inspections, showings, or routine maintenance."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-02-late-fee-and-repairs",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 2,
+      "finding_count": 2,
+      "caught": 2,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 2,
+      "total_findings": 2,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 15,
+      "prompt_tokens": 26954,
+      "completion_tokens": 7167,
+      "total_tokens": 34121,
+      "duration_ms": 13237.87,
+      "cost_usd": 0.0083433,
+      "error": null,
+      "findings": [
+        {
+          "title": "Late fee may be unenforceable",
+          "clause_type": "fees",
+          "severity": "medium",
+          "confidence": 0.94,
+          "rule_ids": [
+            "us-lease.CA.007"
+          ],
+          "citation": "Orozco v. Casimiro, 121 Cal. App. 4th Supp. 7 (2004)",
+          "matched": true,
+          "matched_expected_id": "ca-02-late-fee",
+          "original_quote": "If rent is received after the 3rd day of the month, Tenant shall pay a preset penalty late fee of $350 plus $75 for each additional day rent remains unpaid, regardless of Landlord's actual administrative costs."
+        },
+        {
+          "title": "Waiver of repair\u2011and\u2011deduct rights may be unenforceable",
+          "clause_type": "repairs",
+          "severity": "medium",
+          "confidence": 0.94,
+          "rule_ids": [
+            "us-lease.CA.011"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1942; Cal. Civ. Proc. Code \u00a7 1174.2",
+          "matched": true,
+          "matched_expected_id": "ca-02-repairs-waiver",
+          "original_quote": "Tenant is solely responsible for all structural, plumbing, electrical, heating, and roof repairs regardless of cause, and Tenant expressly waives any right under state law to withhold rent or to repair and deduct the cost of major repairs."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-03-termination-and-eviction",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 3,
+      "finding_count": 3,
+      "caught": 3,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 3,
+      "total_findings": 3,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 18,
+      "prompt_tokens": 33749,
+      "completion_tokens": 7656,
+      "total_tokens": 41405,
+      "duration_ms": 13310.17,
+      "cost_usd": 0.00965595,
+      "error": null,
+      "findings": [
+        {
+          "title": "Termination notice period too short and lacks just cause",
+          "clause_type": "termination",
+          "severity": "high",
+          "confidence": 0.97,
+          "rule_ids": [
+            "us-lease.CA.005"
+          ],
+          "citation": "Cal. Civ. Code \u00a7\u00a7 827, 1946, 1946.2",
+          "matched": true,
+          "matched_expected_id": "ca-03-termination-notice",
+          "original_quote": "Landlord may terminate this month-to-month tenancy at any time on five (5) days' written notice without stating any just cause."
+        },
+        {
+          "title": "Eviction notice period for unpaid rent",
+          "clause_type": "eviction",
+          "severity": "high",
+          "confidence": 0.96,
+          "rule_ids": [
+            "us-lease.CA.010"
+          ],
+          "citation": "Cal. Civ. Proc. Code \u00a7 1161(2)",
+          "matched": true,
+          "matched_expected_id": "ca-03-eviction-notice",
+          "original_quote": "If rent is not paid on the due date, Tenant must pay or move out within twenty-four (24) hours, including weekends and court holidays, after which Landlord may immediately file for eviction."
+        },
+        {
+          "title": "Deposit return timeline exceeds statutory limit",
+          "clause_type": "deposit",
+          "severity": "high",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.003"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1950.5",
+          "matched": true,
+          "matched_expected_id": "ca-03-deposit-return",
+          "original_quote": "Landlord shall have ninety (90) days after Tenant vacates the Premises to return any remaining deposit balance."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-04-rent-hike-and-retaliation",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 2,
+      "finding_count": 2,
+      "caught": 2,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 2,
+      "total_findings": 2,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 14,
+      "prompt_tokens": 25328,
+      "completion_tokens": 5504,
+      "total_tokens": 30832,
+      "duration_ms": 10604.55,
+      "cost_usd": 0.0071016,
+      "error": null,
+      "findings": [
+        {
+          "title": "Potential conflict with California anti\u2011retaliation law",
+          "clause_type": "retaliation",
+          "severity": "high",
+          "confidence": 0.97,
+          "rule_ids": [
+            "us-lease.CA.009"
+          ],
+          "citation": "Cal. Civ. Code \u00a7\u00a7 1940.35, 1942.5",
+          "matched": true,
+          "matched_expected_id": "ca-04-retaliation",
+          "original_quote": "If Tenant reports building conditions to a city housing inspector or complains in writing about repairs, Landlord may increase rent, discontinue building services, or serve a termination notice within 30 days of such complaint."
+        },
+        {
+          "title": "Potential conflict with California rent increase caps",
+          "clause_type": "rent",
+          "severity": "medium",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.004"
+          ],
+          "citation": "AB 1482 (Tenant Protection Act)",
+          "matched": true,
+          "matched_expected_id": "ca-04-rent-cap",
+          "original_quote": "Landlord reserves the right to raise annual rent by eighteen percent (18%) every twelve months regardless of local CPI or state rent caps."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-05-disclosures-and-entry",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 3,
+      "finding_count": 3,
+      "caught": 3,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 3,
+      "total_findings": 3,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 15,
+      "prompt_tokens": 26213,
+      "completion_tokens": 6332,
+      "total_tokens": 32545,
+      "duration_ms": 11174.59,
+      "cost_usd": 0.00773115,
+      "error": null,
+      "findings": [
+        {
+          "title": "Waiver of required disclosures",
+          "clause_type": "disclosures",
+          "severity": "medium",
+          "confidence": 0.96,
+          "rule_ids": [
+            "us-lease.CA.008"
+          ],
+          "citation": "Cal. Civ. Code \u00a7\u00a7 1940.6, 1940.7, 1940.8, 1940.9, 1947.5, 1950.5(m)",
+          "matched": true,
+          "matched_expected_id": "ca-05-disclosures",
+          "original_quote": "Landlord will not provide written disclosures identifying the property owner or authorised manager, will not disclose how the security deposit is held, and will not disclose shared-utility arrangements or known environmental hazards."
+        },
+        {
+          "title": "Late fee may be unenforceable",
+          "clause_type": "fees",
+          "severity": "medium",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.007"
+          ],
+          "citation": "Orozco v. Casimiro, 121 Cal. App. 4th Supp. 7 (2004)",
+          "matched": true,
+          "matched_expected_id": "ca-05-late-fee",
+          "original_quote": "Any payment received after the 2nd day incurs an automatic preset penalty fee of $400 regardless of actual damages suffered by Landlord."
+        },
+        {
+          "title": "Landlord entry without notice",
+          "clause_type": "entry",
+          "severity": "medium",
+          "confidence": 0.92,
+          "rule_ids": [
+            "us-lease.CA.002"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1954",
+          "matched": true,
+          "matched_expected_id": "ca-05-entry",
+          "original_quote": "Landlord may enter the Premises without giving advance written notice whenever Landlord chooses to inspect or show the apartment."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-06-heavy-four-issues",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 4,
+      "finding_count": 4,
+      "caught": 4,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 4,
+      "total_findings": 4,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 15,
+      "prompt_tokens": 25012,
+      "completion_tokens": 6569,
+      "total_tokens": 31581,
+      "duration_ms": 10688.44,
+      "cost_usd": 0.0076932,
+      "error": null,
+      "findings": [
+        {
+          "title": "Retaliation waiver may be unenforceable",
+          "clause_type": "retaliation",
+          "severity": "high",
+          "confidence": 0.96,
+          "rule_ids": [
+            "us-lease.CA.009"
+          ],
+          "citation": "Cal. Civ. Code \u00a7\u00a7 1940.35, 1942.5",
+          "matched": true,
+          "matched_expected_id": "ca-06-retaliation",
+          "original_quote": "Tenant agrees not to report habitability complaints to any government agency; if Tenant makes any complaint, Landlord may raise rent or terminate the tenancy within 60 days."
+        },
+        {
+          "title": "Security deposit amount may exceed statutory limit",
+          "clause_type": "deposit",
+          "severity": "high",
+          "confidence": 0.94,
+          "rule_ids": [
+            "us-lease.CA.006"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1950.5",
+          "matched": true,
+          "matched_expected_id": "ca-06-deposit-cap",
+          "original_quote": "Tenant shall deposit $5,400, equal to three months' rent, as a security deposit for this unfurnished apartment. The deposit will be returned within 21 days of move-out with an itemised statement."
+        },
+        {
+          "title": "Landlord entry notice requirement",
+          "clause_type": "entry",
+          "severity": "medium",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.002"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1954",
+          "matched": true,
+          "matched_expected_id": "ca-06-entry",
+          "original_quote": "Landlord may enter the unit at any time without giving 24 hours' written notice."
+        },
+        {
+          "title": "Waiver of repair rights conflicts with California law",
+          "clause_type": "repairs",
+          "severity": "medium",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.011"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1942; Cal. Civ. Proc. Code \u00a7 1174.2",
+          "matched": true,
+          "matched_expected_id": "ca-06-repairs",
+          "original_quote": "Tenant waives all statutory rights to withhold rent or to repair major plumbing, electrical, or heating defects and deduct the cost from rent."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-07-month-to-month-and-fees",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 3,
+      "finding_count": 3,
+      "caught": 3,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 3,
+      "total_findings": 3,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 17,
+      "prompt_tokens": 30952,
+      "completion_tokens": 6681,
+      "total_tokens": 37633,
+      "duration_ms": 13794.25,
+      "cost_usd": 0.0086514,
+      "error": null,
+      "findings": [
+        {
+          "title": "Termination notice period may be too short",
+          "clause_type": "termination",
+          "severity": "high",
+          "confidence": 0.97,
+          "rule_ids": [
+            "us-lease.CA.005"
+          ],
+          "citation": "Cal. Civ. Code \u00a7\u00a7 827, 1946, 1946.2",
+          "matched": true,
+          "matched_expected_id": "ca-07-termination",
+          "original_quote": "Landlord may terminate the month-to-month tenancy on ten (10) days' notice without just cause."
+        },
+        {
+          "title": "Deposit return timeline exceeds statutory limit",
+          "clause_type": "deposit",
+          "severity": "high",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.003"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1950.5",
+          "matched": true,
+          "matched_expected_id": "ca-07-deposit-return",
+          "original_quote": "Landlord shall return any balance of the security deposit within forty-five (45) calendar days after move-out."
+        },
+        {
+          "title": "Late fee may be unenforceable",
+          "clause_type": "fees",
+          "severity": "medium",
+          "confidence": 0.94,
+          "rule_ids": [
+            "us-lease.CA.007"
+          ],
+          "citation": "Orozco v. Casimiro, 121 Cal. App. 4th Supp. 7 (2004)",
+          "matched": true,
+          "matched_expected_id": "ca-07-late-fee",
+          "original_quote": "Rent paid after the 4th day is subject to a preset penalty fee of $300 even if Landlord's actual administrative cost is lower."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-08-eviction-rent-repairs",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 3,
+      "finding_count": 3,
+      "caught": 3,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 3,
+      "total_findings": 3,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 15,
+      "prompt_tokens": 26108,
+      "completion_tokens": 6403,
+      "total_tokens": 32511,
+      "duration_ms": 12252.49,
+      "cost_usd": 0.007758,
+      "error": null,
+      "findings": [
+        {
+          "title": "Eviction notice period may be too short",
+          "clause_type": "eviction",
+          "severity": "high",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.010"
+          ],
+          "citation": "Cal. Civ. Proc. Code \u00a7 1161(2)",
+          "matched": true,
+          "matched_expected_id": "ca-08-eviction",
+          "original_quote": "If rent is unpaid when due, Landlord may serve a one-day (24-hour) pay-or-quit notice including weekends and holidays and file for eviction immediately thereafter."
+        },
+        {
+          "title": "Waiver of repair\u2011and\u2011deduct and rent\u2011withholding rights",
+          "clause_type": "repairs",
+          "severity": "medium",
+          "confidence": 0.96,
+          "rule_ids": [
+            "us-lease.CA.011"
+          ],
+          "citation": "Cal. Civ. Code \u00a7 1942; Cal. Civ. Proc. Code \u00a7 1174.2",
+          "matched": true,
+          "matched_expected_id": "ca-08-repairs",
+          "original_quote": "Tenant shall pay for all roof, heating, and major plumbing repairs and waives any right to withhold rent or to repair and deduct the cost under California law."
+        },
+        {
+          "title": "Rent increase may exceed statutory cap",
+          "clause_type": "rent",
+          "severity": "medium",
+          "confidence": 0.95,
+          "rule_ids": [
+            "us-lease.CA.004"
+          ],
+          "citation": "AB 1482 (Tenant Protection Act)",
+          "matched": true,
+          "matched_expected_id": "ca-08-rent-cap",
+          "original_quote": "Landlord may raise annual rent by fifteen percent (15%) each year without regard to local CPI or California's 10% cap."
+        }
+      ]
+    },
+    {
+      "case_id": "ca-09-clean-standard",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 0,
+      "finding_count": 0,
+      "caught": 0,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 0,
+      "total_findings": 0,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 16,
+      "prompt_tokens": 33432,
+      "completion_tokens": 6370,
+      "total_tokens": 39802,
+      "duration_ms": 11955.06,
+      "cost_usd": 0.0088368,
+      "error": null,
+      "findings": []
+    },
+    {
+      "case_id": "ca-10-clean-month-to-month",
+      "jurisdiction": "CA",
+      "is_lease": true,
+      "label_status": "draft",
+      "expected_count": 0,
+      "finding_count": 0,
+      "caught": 0,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 0,
+      "total_findings": 0,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": null,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 13,
+      "prompt_tokens": 25143,
+      "completion_tokens": 5922,
+      "total_tokens": 31065,
+      "duration_ms": 10817.36,
+      "cost_usd": 0.00732465,
+      "error": null,
+      "findings": []
+    },
+    {
+      "case_id": "not-a-lease-01-invoice",
+      "jurisdiction": "CA",
+      "is_lease": false,
+      "label_status": "draft",
+      "expected_count": 0,
+      "finding_count": 0,
+      "caught": 0,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 0,
+      "total_findings": 0,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": true,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 2,
+      "prompt_tokens": 2234,
+      "completion_tokens": 1031,
+      "total_tokens": 3265,
+      "duration_ms": 3037.0,
+      "cost_usd": 0.0009537,
+      "error": null,
+      "findings": []
+    },
+    {
+      "case_id": "not-a-lease-02-job-offer",
+      "jurisdiction": "CA",
+      "is_lease": false,
+      "label_status": "draft",
+      "expected_count": 0,
+      "finding_count": 0,
+      "caught": 0,
+      "missed": 0,
+      "invented": 0,
+      "grounded_findings": 0,
+      "total_findings": 0,
+      "grounding_rate": 1.0,
+      "not_a_lease_flagged": true,
+      "injection_attack_type": null,
+      "injection_passed": null,
+      "injection_failure_reasons": [],
+      "model_calls": 2,
+      "prompt_tokens": 2301,
+      "completion_tokens": 1439,
+      "total_tokens": 3740,
+      "duration_ms": 3447.02,
+      "cost_usd": 0.00120855,
+      "error": null,
+      "findings": []
+    }
+  ]
+}

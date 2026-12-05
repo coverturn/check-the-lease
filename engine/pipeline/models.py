@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from engine.packs.schema import Rule
+from engine.packs.schema import ApprovalStage, Rule, RuleQuote
 from engine.tracing.trace import TraceEntry
 
 Severity = Literal["low", "medium", "high"]
@@ -21,7 +21,7 @@ class Intake(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    state: str = Field(min_length=1)
+    state: str = Field(min_length=1, max_length=64)
     stage: Stage = "before"
     perspective: Perspective = "renter"
     is_parent: bool = Field(default=False, alias="isParent")
@@ -101,6 +101,13 @@ class Finding(BaseModel):
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     confidence_label: ConfidenceLabel = "medium"
     verified: bool = False
+    rule_verification: str | None = None
+    approval_stage: ApprovalStage | None = None
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
+    plain_es: str | None = None
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
     escalated: bool = False
     escalation_reasons: list[str] = Field(default_factory=list)
 
@@ -121,9 +128,18 @@ class PotentialIssue(BaseModel):
     explanation: str
     citation: str | None = None
     original_quote: str | None = None
+    clause_type: str | None = None
     confidence: float | None = None
     escalated: bool = False
     rule_id: str | None = None
+    rule_verification: str | None = None
+    approval_stage: ApprovalStage | None = None
+    verification_note: str | None = None
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
+    plain_es: str | None = None
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
 
 
 class MissingProtection(BaseModel):
@@ -168,9 +184,42 @@ class ScanResult(BaseModel):
     stats: ScanStats
     confidence: float = Field(ge=0.0, le=1.0)
     escalated: bool = False
+    refused: bool = False
+    refusal_reason: str | None = None
     rule_ids: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     disclaimer: str = ""
+
+
+DecisionStage = Literal["extract", "analyse", "self_check"]
+DecisionReason = Literal[
+    "clause_extracted",
+    "no_conflict_found",
+    "blank_model_text",
+    "model_said_compliant_or_omission",
+    "title_reads_as_compliant_or_omission",
+    "unconfirmed_rule_blocked",
+    "finding_proposed",
+    "quote_not_in_document",
+    "checker_rejected",
+    "checker_unusable_kept_unverified",
+    "finding_verified",
+]
+
+
+class Decision(BaseModel):
+    """One step in the life of a clause or finding, kept so a miss can be explained.
+
+    Without this a missed issue looks the same whether the clause was never
+    extracted, no flag was proposed, a filter removed it, or the second pass
+    rejected it. It holds no lease text: clause type, rule id and a reason only.
+    """
+
+    stage: DecisionStage
+    reason: DecisionReason
+    clause_type: str | None = None
+    rule_id: str | None = None
+    kept: bool
 
 
 class PipelineRunResult(BaseModel):
@@ -178,3 +227,4 @@ class PipelineRunResult(BaseModel):
 
     result: ScanResult
     traces: list[TraceEntry] = Field(default_factory=list)
+    decisions: list[Decision] = Field(default_factory=list)

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+
 from pydantic import BaseModel, Field
 
 from engine.llm.base import LLMClient, LLMResponse, Message
 from engine.packs.schema import Pack
-from engine.pipeline.citations import quote_appears_in_lease
+from engine.pipeline.citations import known_citations, quote_appears_in_lease
 from engine.pipeline.llm_helpers import (
     call_structured_llm,
     fence_document,
+    new_document_fence,
     with_data_fence_instruction,
 )
 from engine.pipeline.models import (
@@ -25,8 +28,64 @@ from engine.pipeline.models import (
     ScanResult,
     ScanStats,
 )
+from engine.pipeline.text_guard import clean_free_text
+from engine.retrieval.factory import is_confirmed_only
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
+
+logger = logging.getLogger(__name__)
+
+_FALLBACK_TITLE = {"en": "Clause to review", "es": "Cláusula para revisar"}
+_FALLBACK_EXPLANATION = {
+    "en": "This clause may conflict with this state rule: {rule}",
+    "es": "Esta cláusula puede entrar en conflicto con esta norma estatal: {rule}",
+}
+_UNCHECKED_RULE_NOTE = {
+    "en": "We have not yet checked this rule against the law.",
+    "es": "Aún no hemos comparado esta regla con la ley.",
+}
+
+
+def _verification_note(status: str | None, language: str) -> str | None:
+    """Plain note shown with a finding whose rule has not been checked."""
+    if status in ("unverified", "not_confirmed", "superseded", "retired"):
+        return _UNCHECKED_RULE_NOTE.get(language, _UNCHECKED_RULE_NOTE["en"])
+    return None
+
+
+_FALLBACK_SUMMARY = {
+    "en": "{count} potential issue(s) were flagged in this document. See each one below.",
+    "es": "Se señalaron {count} posible(s) problema(s) en este documento. Vea cada uno abajo.",
+}
+
+
+def _guard_findings(
+    findings: list[Finding], known: set[str], language: str
+) -> tuple[list[Finding], int]:
+    """Clean each finding's title and explanation. Drop a finding left with nothing to say."""
+    lang = language if language in _FALLBACK_TITLE else "en"
+    cleaned: list[Finding] = []
+    removed_total = 0
+    for finding in findings:
+        title, removed_title = clean_free_text(finding.title, known)
+        explanation, removed_explanation = clean_free_text(finding.explanation, known)
+        removed_total += removed_title + removed_explanation
+        if not explanation:
+            matched = [
+                h.rule.text
+                for h in finding.retrieved_rules
+                if h.rule.id == finding.rule_id and h.rule.text
+            ]
+            rule_text = matched[0] if matched else None
+            if rule_text is None:
+                continue
+            explanation = _FALLBACK_EXPLANATION[lang].format(rule=rule_text)
+        cleaned.append(
+            finding.model_copy(
+                update={"title": title or _FALLBACK_TITLE[lang], "explanation": explanation}
+            )
+        )
+    return cleaned, removed_total
 
 
 class _OutputLLMResult(BaseModel):
@@ -62,6 +121,8 @@ def _compute_overall_confidence(
     if findings:
         avg = sum(f.confidence for f in findings) / len(findings)
     else:
+        # No findings on a document that was read cleanly. Warnings below lower this
+        # when the document could not be read, was not the right type, or had no clauses.
         avg = thresholds.confidence_high_min
 
     if warnings:
@@ -83,10 +144,39 @@ def build_output(
     """Generate the final ScanResult preserving v1 front-end fields and adding v2 fields."""
     system_prompt = with_data_fence_instruction(pack.prompt_for("output"))
 
-    sorted_findings = sorted(
+    sorted_candidates = sorted(
         findings,
         key=lambda f: (_SEVERITY_ORDER.get(f.severity, 3), -f.confidence),
     )
+    sorted_findings: list[Finding] = []
+    seen_issue_keys: set[tuple[str | None, str]] = set()
+    seen_quote_keys: set[str] = set()
+    for finding in sorted_candidates:
+        title_key = finding.title.strip().lower()
+        dedup_key = (finding.rule_id, title_key) if finding.rule_id else (None, title_key)
+        quote_key = " ".join((finding.original_quote or "").lower().split())
+        if dedup_key in seen_issue_keys:
+            continue
+        if quote_key and quote_key in seen_quote_keys:
+            continue
+        seen_issue_keys.add(dedup_key)
+        if quote_key:
+            seen_quote_keys.add(quote_key)
+        sorted_findings.append(finding)
+
+    # Free text from Analyse is checked in code before it is shown or passed on.
+    confirmed_only = is_confirmed_only()
+    if confirmed_only:
+        confirmed_rule_ids = {
+            r.id for r in pack.active_rules_for(plan.jurisdiction) if r.is_confirmed
+        }
+        sorted_findings = [
+            f
+            for f in sorted_findings
+            if f.rule_id is not None and f.rule_id in confirmed_rule_ids
+        ]
+    known = known_citations(plan.jurisdiction, pack)
+    sorted_findings, removed_sentences = _guard_findings(sorted_findings, known, intake.language)
 
     clause_lines = "\n".join(
         f"- {c.label} ({c.clause_type}): {c.value}" for c in clauses
@@ -119,16 +209,18 @@ def build_output(
         else (intake.state or "unknown")
     )
 
+    fence = new_document_fence()
+    system_prompt = with_data_fence_instruction(pack.prompt_for("output"), fence=fence)
     user_content = (
-        f"Jurisdiction: {jurisdiction_display}\n"
+        f"Jurisdiction:\n{fence_document(jurisdiction_display, fence=fence)}\n"
         f"Stage: {'reviewing before signing' if intake.stage == 'before' else 'already signed'}\n"
         f"Perspective: {intake.perspective}\n"
         f"Personal context: {_personal_context_lines(intake)}\n"
         f"{language_note}\n"
         f"{parent_note}\n\n"
-        f"Scan warnings:\n{warning_lines}\n\n"
-        f"Extracted clauses:\n{fence_document(clause_lines)}\n\n"
-        f"Verified findings:\n{fence_document(finding_lines)}"
+        f"Scan warnings:\n{fence_document(warning_lines, fence=fence)}\n\n"
+        f"Extracted clauses:\n{fence_document(clause_lines, fence=fence)}\n\n"
+        f"Verified findings:\n{fence_document(finding_lines, fence=fence)}"
     )
 
     messages = [
@@ -170,32 +262,95 @@ def build_output(
                 explanation=finding.explanation,
                 citation=finding.citation,
                 original_quote=verified_quote,
+                clause_type=finding.clause.clause_type,
                 confidence=finding.confidence,
                 escalated=finding.escalated,
                 rule_id=finding.rule_id,
+                rule_verification=finding.rule_verification,
+                approval_stage=finding.approval_stage,
+                verification_note=_verification_note(finding.rule_verification, intake.language),
+                quotes=list(finding.quotes),
+                source_url=finding.source_url,
+                plain_es=finding.plain_es,
+                full_es=finding.full_es,
+                gaps=list(finding.gaps),
             )
         )
 
-    parent_considerations = parsed.parent_considerations if intake.is_parent else None
-    missing_count = len(parsed.missing_protections.renter) + len(
-        parsed.missing_protections.landlord
+    # Free text from the Output call gets the same check.
+    lang = intake.language if intake.language in _FALLBACK_SUMMARY else "en"
+    summary, removed = clean_free_text(parsed.summary, known)
+    removed_sentences += removed
+    if not summary:
+        summary = _FALLBACK_SUMMARY[lang].format(count=len(potential_issues))
+
+    def _guard_items(items: list) -> list:
+        nonlocal removed_sentences
+        kept = []
+        for item in items:
+            title, removed_a = clean_free_text(item.title, known)
+            explanation, removed_b = clean_free_text(item.explanation, known)
+            removed_sentences += removed_a + removed_b
+            if title and explanation:
+                kept.append(item.model_copy(update={"title": title, "explanation": explanation}))
+        return kept
+
+    missing_protections = MissingProtections(
+        renter=_guard_items(parsed.missing_protections.renter),
+        landlord=_guard_items(parsed.missing_protections.landlord),
     )
+    questions: list[str] = []
+    for question in parsed.questions:
+        cleaned_question, removed = clean_free_text(question, known)
+        removed_sentences += removed
+        if cleaned_question:
+            questions.append(cleaned_question)
+
+    parent_considerations = (
+        _guard_items(parsed.parent_considerations or []) if intake.is_parent else None
+    )
+    if removed_sentences:
+        # Count only. The removed text is never logged.
+        logger.warning(
+            "Output guard removed model sentences",
+            extra={"event": "output_guard", "removed_sentences": removed_sentences},
+        )
+    missing_count = len(missing_protections.renter) + len(missing_protections.landlord)
     stats = ScanStats(
         potential_issues=len(potential_issues),
         missing_protections=missing_count,
-        questions=len(parsed.questions),
+        questions=len(questions),
     )
 
+    is_refused = not plan.is_target_contract
+    refusal_reason = "NOT_A_TARGET_CONTRACT" if is_refused else None
+    if is_refused:
+        summary = (
+            "No se analizó este documento porque no parece ser un contrato de arrendamiento "
+            "residencial. Sube un contrato de alquiler completo para revisarlo."
+            if intake.language == "es"
+            else (
+                "This document was not analysed as a lease because it does not appear to be "
+                f"a {pack.config.contract_type}. Please upload a residential lease agreement."
+            )
+        )
+
     result = ScanResult(
-        summary=parsed.summary.strip(),
+        summary=summary,
         key_terms=key_terms,
         potential_issues=potential_issues,
-        missing_protections=parsed.missing_protections,
+        missing_protections=missing_protections,
         parent_considerations=parent_considerations,
-        questions=parsed.questions,
+        questions=questions,
         stats=stats,
-        confidence=_compute_overall_confidence(sorted_findings, warnings, pack),
-        escalated=bool(warnings) or any(f.escalated for f in sorted_findings),
+        confidence=(
+            0.0 if is_refused else _compute_overall_confidence(sorted_findings, warnings, pack)
+        ),
+        escalated=(
+            True if is_refused else (bool(warnings) or any(f.escalated for f in sorted_findings))
+        ),
+        refused=is_refused,
+        refusal_reason=refusal_reason,
         rule_ids=rule_ids,
         warnings=warnings,
         disclaimer=pack.disclaimer_for(intake.language),

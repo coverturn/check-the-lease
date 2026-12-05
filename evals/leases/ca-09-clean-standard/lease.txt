@@ -1,0 +1,17 @@
+RESIDENTIAL LEASE AGREEMENT (SYNTHETIC TEST DATA)
+
+This Residential Lease Agreement is entered into on November 10, 2026 between Sunnyside Courtyard LLC ("Landlord", owned by Sunnyside Courtyard LLC and managed by Rachel Nguyen, authorised to receive legal notices at 440 Civic Center Drive, Berkeley, California 94704) and Jordan Avery ("Tenant") for the unfurnished apartment at 615 Cedar Street, Unit 2B, Berkeley, California 94702.
+
+1. TERM AND TERMINATION. The initial term is twelve (12) months beginning December 1, 2026 and ending November 30, 2027. After the initial term, the tenancy continues month-to-month. To end a month-to-month tenancy, Landlord shall give at least 30 days' written notice if Tenant has lived in the unit under 12 months, and at least 60 days' written notice with statutory just cause once Tenant has lived there 12 months or more.
+
+2. RENT AND LATE FEES. Monthly rent is $2,500 due on the 1st day of each calendar month. Any annual rent increase will strictly comply with California's Tenant Protection Act (AB 1482), capped at 5% plus local CPI and never exceeding 10%. No preset penalty late fee applies; any late charge is limited to a reasonable estimate of Landlord's actual administrative costs resulting from late payment.
+
+3. SECURITY DEPOSIT. Tenant shall pay a security deposit of $2,500, equal to one (1) month's rent. The deposit is held in a dedicated California trust account. Landlord shall return the security deposit within twenty-one (21) calendar days of move-out together with an itemised written statement and receipts for any lawful deductions.
+
+4. ENTRY BY LANDLORD. Except in an emergency or with Tenant's consent at the time of entry, Landlord shall provide at least twenty-four (24) hours' advance written notice before entering the Premises during normal business hours for repairs, inspections, or showings.
+
+5. REPAIRS AND HABITABILITY. Landlord shall maintain the Premises in a safe, habitable condition, including plumbing, heating, electrical systems, and roof. Nothing in this Lease waives Tenant's statutory rights under California law, including repair-and-deduct or rent withholding for major habitability defects.
+
+6. UTILITIES AND WRITTEN DISCLOSURES. Gas and electricity are individually metered to Unit 2B and paid by Tenant; water and trash are paid by Landlord (no shared-utility billing to Tenant). Landlord discloses in writing herewith the identity and address of the property owner and manager, how the security deposit is held, and that Landlord has no knowledge of lead-based paint, mould, bedbug, or flood-zone hazards affecting the unit.
+
+7. ANTI-RETALIATION AND EVICTION NOTICE. Landlord shall never retaliate against Tenant (by raising rent, reducing services, or seeking eviction) for reporting conditions or exercising any legal right, and acknowledges California's 180-day statutory presumption against retaliation. For any unpaid rent, Landlord shall provide at least three (3) days' written notice (excluding weekends and judicial holidays) to pay or move before filing any eviction action.

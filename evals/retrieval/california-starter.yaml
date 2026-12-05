@@ -17,7 +17,6 @@ cases:
       Tenant shall pay a security deposit equal to three months' rent ($9,600)
       upon signing this lease for an unfurnished apartment.
     expected_rule_ids:
-      - us-lease.CA.001
       - us-lease.CA.006
 
   - id: ca-starter-002

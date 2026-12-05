@@ -47,7 +47,7 @@ def _happy_fake_llm() -> FakeLLM:
             {
                 "findings": [
                     {
-                        "rule_id": "us-lease.CA.001",
+                        "rule_id": "us-lease.CA.006",
                         "title": "Security deposit exceeds California limit",
                         "explanation": "This clause may exceed state deposit limits.",
                         "citation": "Cal. Civ. Code § 1950.5",
@@ -84,7 +84,7 @@ def test_post_scans_happy_path_with_form_fields() -> None:
     body = res.json()
     assert body["summary"]
     assert len(body["potential_issues"]) == 1
-    assert body["rule_ids"] == ["us-lease.CA.001"]
+    assert body["rule_ids"] == ["us-lease.CA.006"]
     assert body["escalated"] is True
 
 
@@ -147,15 +147,25 @@ def test_post_scans_maps_rate_limit_to_429() -> None:
 
 def test_cli_scan_prints_valid_json_with_verified_quotes(
     capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
+    metrics_file = tmp_path / "metrics.json"
     exit_code = run_cli(
-        ["scan", str(SAMPLE_LEASE_PATH), "--state", "CA"],
+        [
+            "scan",
+            str(SAMPLE_LEASE_PATH),
+            "--state",
+            "CA",
+            "--metrics-out",
+            str(metrics_file),
+        ],
         pack=SAMPLE_PACK,
         llm=_happy_fake_llm(),
     )
     assert exit_code == 0
     captured = capsys.readouterr()
     payload = json.loads(captured.out)
+    assert "Scan summary:" in captured.err
     assert len(payload["potential_issues"]) >= 1
     lease_text = SAMPLE_LEASE_PATH.read_text(encoding="utf-8")
     for issue in payload["potential_issues"]:
@@ -163,3 +173,7 @@ def test_cli_scan_prints_valid_json_with_verified_quotes(
     for term in payload["key_terms"]:
         if term.get("original_quote"):
             assert quote_appears_in_lease(term["original_quote"], lease_text)
+
+    metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
+    assert metrics["total_model_calls"] == 5
+    assert "NINE THOUSAND SIX HUNDRED" not in metrics_file.read_text(encoding="utf-8")

@@ -1,968 +1,490 @@
-import { useState, useEffect } from "react";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
+import { useEffect } from "react";
+import { getCoverageSummary, getPlaceCoverageStatus } from "@/lib/coverage";
 import { Link, useLocation } from "wouter";
+import { USStateMap } from "@/components/USStateMap";
 import { SkipLink } from "@/components/SkipLink";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
-import { StatePreviews } from "@/components/StatePreviews";
-import { STATE_NAMES } from "@/components/USStateMap";
-import { IconChevronRight, IconMapPin, IconSparkle, IconClock, IconWarning, IconUpload, IconKey, IconDocumentSmall, IconShield, IconHelp, IconUser, IconHouseSmall, IconPlus, IconFlag, IconBox, IconSearchSmall } from "@/components/icons/Icon";
-import PhotoMovingSteps from "@assets/DTS_Chicago_to_LA_Alex_Tan_Photos_ID2720_1777779569750.webp";
-import PhotoMomBaby from "@assets/DTS_AWAY_Daniel_Faro_ID7514.webp";
-
-
-const EASE = "cubic-bezier(0.16,1,0.3,1)";
-
-const STEPS = [
-  { n: "01", title: "Upload your lease", body: "Drop the PDF. Any length, any state, any template.", borderRight: true },
-  { n: "02", title: "Pick your state", body: "We check it against your state's actual tenant protection rules and the obligations on landlords.", borderRight: true },
-  { n: "03", title: "Read what it actually says", body: "Plain English. Every risky clause named. Every legal citation sourced. In under 15 seconds.", borderRight: false },
-];
-
-const FEATURES = [
-  { label: "Key terms", desc: "Rent, deposit, late fees, entry rights, lease term. The numbers that matter most, pulled out and explained in plain English.", color: "#5A8B7A", right: true },
-  { label: "Risk flags", desc: "Clauses that conflict with state law or create liability. Each flagged with the specific rule it violates. Renters know what to push back on. Landlords know what courts will void.", color: "#7A2C3D", right: true },
-  { label: "Cited where it matters", desc: "Every flagged clause links back to the actual law your state has on the books. Other AI lease readers tell you 'this might be illegal.' We tell you which statute, and where to read it.", color: "#C97A4A", right: true },
-  { label: "Questions to raise", desc: "Renters: ask before signing. Landlords: fix before issuing. A checklist to ensure both sides understand exactly where they stand.", color: "#1E3A5F", right: false },
-];
-
-/* Numbered section eyebrow - sage, uppercase, magazine chapter style */
-function SectionEyebrow({ num, label }: { num: string; label: string }) {
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <span style={{
-        fontFamily: "var(--app-font-sans)",
-        fontSize: 11,
-        fontWeight: 500,
-        textTransform: "uppercase",
-        letterSpacing: "0.12em",
-        color: "var(--color-sage)",
-      }}>
-        {num}. {label}
-      </span>
-    </div>
-  );
-}
+import { Button } from "@/components/ds/Button";
+import { FlagCardBase } from "@/components/ds/FlagCardBase";
+import { Footer } from "@/components/ds/Footer";
+import { Nav } from "@/components/ds/Nav";
+import {
+  IconCalendar,
+  IconCheck,
+  IconClock,
+  IconDocumentSmall,
+  IconHelp,
+  IconHouseSmall,
+  IconKey,
+  IconLock,
+  IconMapPin,
+  IconScale,
+  IconShield,
+  IconUpload,
+  IconUser,
+} from "@/components/icons/Icon";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useT } from "@/lib/translations";
+import { usePageMeta } from "@/lib/page-meta";
+import { track } from "@/lib/analytics";
+import { FEATURE_FLAGS } from "@/lib/feature-flags";
 
 export default function Home() {
-  useScrollReveal();
-
+  const { lang } = useLanguage();
+  const t = useT(lang);
   const [, navigate] = useLocation();
-  const [ctaHover, setCtaHover] = useState(false);
-  const [sampleHover, setSampleHover] = useState(false);
-  const [heroState, setHeroState] = useState("");
-  const [scrollPct, setScrollPct] = useState(0);
+  // Preview lines only while nothing is confirmed; the examples are California findings.
+  const noRulesConfirmed = getCoverageSummary().placesWithConfirmed === 0;
+  const exampleNotConfirmed = getPlaceCoverageStatus("CA") !== "confirmed";
+  const isEs = lang === "es";
 
-  const startRead = () => {
-    try {
-      if (heroState) sessionStorage.setItem("ctl-preselect-state", heroState);
-    } catch { /* storage unavailable - upload still works */ }
-    navigate("/upload");
-  };
+  usePageMeta(t("meta_home_title"), t("meta_home_desc"), {
+    path: "/",
+    lang,
+    pageType: "home",
+    includeWebSite: true,
+    includeOrganization: true,
+  });
 
   useEffect(() => {
-    const onScroll = () => {
-      const h = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollPct(h > 0 ? (window.scrollY / h) * 100 : 0);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    track("landed", { page: "/", language: lang });
+  }, [lang]);
+
+  const heroHeadline = isEs
+    ? "Tu contrato pide $9,600 de depósito. California suele limitar los depósitos a un mes de renta."
+    : "Your lease asks for a $9,600 deposit. California usually limits deposits to one month's rent.";
+  const heroLawLine = isEs
+    ? "En California, la mayoría de los depósitos tienen un tope de un mes de renta."
+    : "California limits most security deposits to one month's rent.";
+
+  const lockHeadline = isEs
+    ? "Tu contrato dice que el dueño puede cambiar las cerraduras si te atrasas. La regla de California pide ir a la corte primero."
+    : "Your lease says the landlord can change the locks if rent is late. California rules require a court order first.";
+  const lockLawLine = isEs
+    ? "Las reglas de California piden una orden de la corte antes de sacar a un inquilino. Esta parte se salta ese paso."
+    : "California rules call for a court order before a renter is removed. This line skips that step.";
+  const lockAction = isEs
+    ? "Pregunta: \"¿Puede quitar la parte sobre cambiar las cerraduras?\""
+    : "Ask: \"Can we remove the line about changing locks?\"";
+
+  const topics = [
+    {
+      key: "deposit",
+      label: t("home_topic_deposit"),
+      desc: t("home_topic_deposit_desc"),
+      icon: <IconLock size={26} />,
+    },
+    {
+      key: "entry",
+      label: t("home_topic_entry"),
+      desc: t("home_topic_entry_desc"),
+      icon: <IconKey size={26} />,
+    },
+    {
+      key: "repairs",
+      label: t("home_topic_repairs"),
+      desc: t("home_topic_repairs_desc"),
+      icon: <IconHouseSmall size={26} />,
+    },
+    {
+      key: "fees",
+      label: t("home_topic_late_fees"),
+      desc: t("home_topic_late_fees_desc"),
+      icon: <IconClock size={26} />,
+    },
+    {
+      key: "ending",
+      label: t("home_topic_ending"),
+      desc: t("home_topic_ending_desc"),
+      icon: <IconCalendar size={26} />,
+    },
+    {
+      key: "eviction",
+      label: t("home_topic_eviction"),
+      desc: t("home_topic_eviction_desc"),
+      icon: <IconDocumentSmall size={26} />,
+    },
+  ];
+
+  const trustFacts = [
+    { key: "privacy", text: t("home_trust_1"), icon: <IconShield size={26} /> },
+    { key: "law", text: t("home_trust_2"), icon: <IconScale size={26} /> },
+    { key: "advice", text: t("home_trust_3"), icon: <IconHelp size={26} /> },
+  ];
+
+  const steps = [
+    { n: "1", title: t("home_step1_title"), icon: <IconMapPin size={36} /> },
+    { n: "2", title: t("home_step2_signed_title"), icon: <IconCheck size={36} /> },
+    { n: "3", title: t("home_step3_role_title"), icon: <IconUser size={36} /> },
+    { n: "4", title: t("home_step2_title"), icon: <IconUpload size={36} /> },
+  ];
+
+  const faqs = [
+    { q: t("home_faq_1_q"), a: t("home_faq_1_a") },
+    { q: t("home_faq_2_q"), a: t("home_faq_2_a") },
+    { q: t("home_faq_3_q"), a: t("home_faq_3_a") },
+    { q: t("home_faq_4_q"), a: t("home_faq_4_a") },
+    { q: t("home_faq_5_q"), a: t("home_faq_5_a") },
+  ];
 
   return (
-    <div
-      className="ctl-page"
-      style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", backgroundColor: "var(--color-bone)", color: "var(--color-ink)" }}
-    >
+    <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <SkipLink />
       <Nav />
 
-      {/* Scroll progress */}
-      <div aria-hidden={true} style={{ position: "fixed", top: 62, left: 0, right: 0, height: 2, zIndex: 100, background: "rgba(23,23,23,0.05)" }}>
-        <div style={{ height: "100%", width: `${scrollPct}%`, background: "#1E3A5F", transition: "width 0.1s linear" }} />
-      </div>
-
-      <main id="main" style={{ flex: 1, width: "100%" }} role="main">
-
-        {/* ═══════════════ HERO ═══════════════ */}
+      <main id="main" className="flex-1" role="main">
+        {/* (1) HERO (YELLOW): Real product example built from FlagCard with 6s CSS-only loop */}
         <section
-          id="hero-section"
           aria-labelledby="hero-heading"
-          style={{
-            position: "relative",
-            overflow: "hidden",
-            backgroundImage: "radial-gradient(circle, rgba(23,23,23,0.048) 1.5px, transparent 1.5px)",
-            backgroundSize: "26px 26px",
-          }}
+          data-surface="light"
+          data-band="sun"
+          className="border-b-2 border-[var(--ink)] bg-[var(--sun)] py-12 text-[var(--ink)] sm:py-20"
         >
-          {/* ── Hero video background ── */}
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            aria-hidden={true}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", zIndex: 0, opacity: 0.18, mixBlendMode: "multiply" }}
-          >
-            <source src={`${import.meta.env.BASE_URL}hero-video.mp4`} type="video/mp4" />
-          </video>
-
-          {/* ── Floating illustrations ── */}
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", left: "-18px", top: "18%", opacity: 0.55, pointerEvents: "none", animation: "ctl-illus-float-a 8.5s ease-in-out infinite", zIndex: 0, color: "#5A8B7A" }}><IconKey size={120} /></div>
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", left: "-28px", bottom: "10%", opacity: 0.45, pointerEvents: "none", animation: "ctl-illus-float-b 11s ease-in-out infinite 1.8s", zIndex: 0, color: "#C97A4A" }}><IconHouseSmall size={155} /></div>
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", right: "-12px", top: "12%", opacity: 0.40, pointerEvents: "none", animation: "ctl-illus-float-c 9.5s ease-in-out infinite 3.2s", zIndex: 0, color: "#F4A480" }}><IconBox size={88} /></div>
-          <div aria-hidden={true} className="hero-floater" style={{ position: "absolute", right: "-18px", bottom: "18%", opacity: 0.35, pointerEvents: "none", animation: "ctl-illus-float-d 13s ease-in-out infinite 5s", zIndex: 0, color: "#5A8B7A" }}><IconDocumentSmall size={108} /></div>
-
-          {/* ── Decorative shapes ── */}
-          <div className="hero-floater" style={{ position: "absolute", top: "9%", left: "44%", animation: "star-twinkle 4s ease-in-out infinite", pointerEvents: "none", zIndex: 0, color: "#F5C547" }}>
-            <IconSparkle size={26} aria-hidden={true} />
-          </div>
-          <div className="hero-floater" style={{ position: "absolute", bottom: "22%", left: "40%", animation: "blob-bob 7s ease-in-out infinite 2.5s", pointerEvents: "none", zIndex: 0, color: "#5A8B7A" }}>
-            <IconPlus size={20} aria-hidden={true} />
-          </div>
-          <div className="hero-floater" style={{ position: "absolute", top: "38%", right: "46%", animation: "blob-bob 9s ease-in-out infinite 1s", pointerEvents: "none", zIndex: 0, color: "#C97A4A" }}>
-            <IconFlag size={22} aria-hidden={true} />
-          </div>
-          <div className="hero-floater" style={{ position: "absolute", top: "14%", right: "43%", animation: "blob-bob 6.5s ease-in-out infinite 4s", pointerEvents: "none", zIndex: 0, color: "#D4B8E5" }}>
-            <IconPlus size={20} aria-hidden={true} />
-          </div>
-
-          <div
-            className="hero-grid"
-            style={{
-              maxWidth: 1160,
-              margin: "0 auto",
-              display: "grid",
-              gridTemplateColumns: "1fr",
-              alignItems: "center",
-              gap: "clamp(32px, 5vw, 80px)",
-              padding: "clamp(40px, 6vw, 120px) clamp(16px, 3vw, 48px)",
-              position: "relative",
-            }}
-          >
-            <style>{`
-              @media (min-width: 768px) {
-                .hero-grid { grid-template-columns: 1fr 1fr !important; }
-              }
-            `}</style>
-
-            {/* ── Left: Text ── */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-
-              <h1
-                id="hero-heading"
-                className="hero-h1"
-                style={{
-                  fontFamily: "var(--app-font-serif)",
-                  fontWeight: 500,
-                  fontSize: "clamp(48px, 8vw, 96px)",
-                  lineHeight: 0.96,
-                  letterSpacing: "-0.04em",
-                  color: "var(--color-ink)",
-                  margin: 0,
-                  animation: `ctl-fade-up 0.7s 0.08s ${EASE} both`,
-                }}
-              >
-                Your lease,
-                <br />
-                <em style={{ fontStyle: "italic", color: "var(--color-ink-blue)" }}>in plain<br />English.</em>
+          <div className="ctl-container grid grid-cols-1 items-center gap-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
+            <div className="flex flex-col items-start">
+              <h1 id="hero-heading" className="ctl-display m-0 text-[var(--ink)]">
+                {t("home_h1_line1")}
               </h1>
 
-              <p
-                className="hero-sub"
-                style={{
-                  fontFamily: "var(--app-font-sans)",
-                  fontSize: "clamp(15px, 1.8vw, 18px)",
-                  lineHeight: 1.55,
-                  marginTop: "clamp(20px, 3vw, 28px)",
-                  color: "var(--color-ink-muted)",
-                  maxWidth: 480,
-                  animation: `ctl-fade-up 0.7s 0.22s ${EASE} both`,
-                }}
-              >
-                Upload the PDF, pick your state, and read what it actually says - with the law behind every issue. Free for renters and landlords. Always.
+              <p className="ctl-lead m-0 mt-4 max-w-md text-[var(--ink)]">
+                {t("home_lead")}
               </p>
 
-              {/* ── The action: state + read, right in the hero ── */}
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 12,
-                  marginTop: "clamp(24px, 3.5vw, 36px)",
-                  width: "100%",
-                  maxWidth: 480,
-                  animation: `ctl-fade-up 0.7s 0.36s ${EASE} both`,
-                }}
-              >
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <label htmlFor="hero-state" className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-                    Choose your state or territory
-                  </label>
-                  <select
-                    id="hero-state"
-                    value={heroState}
-                    onChange={(e) => setHeroState(e.target.value)}
-                    style={{
-                      flex: "1 1 180px",
-                      minWidth: 170,
-                      padding: "12px 40px 12px 16px",
-                      borderRadius: 999,
-                      border: "2.5px solid #171717",
-                      backgroundColor: "#FFFFFF",
-                      color: heroState ? "var(--color-ink)" : "var(--color-ink-muted)",
-                      fontFamily: "var(--app-font-sans)",
-                      fontWeight: 500,
-                      fontSize: 14,
-                      appearance: "none",
-                      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23171717' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                      backgroundRepeat: "no-repeat",
-                      backgroundPosition: "right 16px center",
-                      cursor: "pointer",
-                      minHeight: 48,
-                      boxShadow: "3px 3px 0 0 rgba(23,23,23,0.18)",
-                    }}
-                  >
-                    <option value="">Your state…</option>
-                    {Object.entries(STATE_NAMES).map(([abbr, name]) => (
-                      <option key={abbr} value={abbr}>{name}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={startRead}
-                    className="mn-btn"
-                    onMouseEnter={() => setCtaHover(true)}
-                    onMouseLeave={() => setCtaHover(false)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 10,
-                      borderRadius: 999,
-                      padding: "12px 26px",
-                      fontFamily: "var(--app-font-sans)",
-                      fontWeight: 700,
-                      fontSize: 15,
-                      letterSpacing: "-0.01em",
-                      cursor: "pointer",
-                      background: ctaHover ? "#3D5F50" : "#5A8B7A",
-                      color: "#FBF8F1",
-                      border: "2.5px solid #171717",
-                      boxShadow: ctaHover ? "2px 2px 0 0 #171717" : "4px 4px 0 0 #171717",
-                      transform: ctaHover ? "translate(2px, 2px)" : "translate(0, 0)",
-                      transition: "background 0.2s, transform 0.12s ease, box-shadow 0.12s ease",
-                      minHeight: 48,
-                    }}
-                  >
-                    Read my lease
-                    <IconChevronRight size={16} style={{ transform: ctaHover ? "translateX(4px)" : "translateX(0)", transition: "transform 0.2s cubic-bezier(0.34,1.56,0.64,1)" }} aria-hidden={true} />
-                  </button>
-                </div>
-                <Link
-                  href="/results/demo"
-                  onMouseEnter={() => setSampleHover(true)}
-                  onMouseLeave={() => setSampleHover(false)}
-                  style={{
-                    fontFamily: "var(--app-font-sans)",
-                    fontSize: 14,
-                    fontWeight: 600,
-                    color: sampleHover ? "#3D5F50" : "var(--color-sage)",
-                    textDecoration: "underline",
-                    textUnderlineOffset: 3,
-                    width: "fit-content",
-                  }}
+              <div className="mt-7">
+                <Button
+                  href="/check"
+                  variant="primary"
+                  size="lg"
+                  className="px-9 py-4 text-[length:var(--text-lead)]"
                 >
-                  Or see a sample report first →
-                </Link>
+                  {t("home_cta")}
+                </Button>
               </div>
 
-              {/* Stats - Fraunces 28px numbers */}
-              <div
-                style={{
-                  display: "flex",
-                  gap: "clamp(16px, 3vw, 28px)",
-                  marginTop: "clamp(32px, 4vw, 48px)",
-                  paddingTop: "clamp(20px, 3vw, 32px)",
-                  borderTop: "1px solid var(--border-subtle)",
-                  animation: `ctl-fade-up 0.7s 0.5s ${EASE} both`,
-                }}
-              >
-                {[{ n: "All 50", l: "states", icon: IconMapPin }, { n: "Always", l: "free", icon: IconSparkle }, { n: "15s", l: "per lease", icon: IconClock }].map(({ n, l, icon: Icon }) => (
-                  <div key={l} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <Icon size={14} aria-hidden={true} />
-                    <div>
-                      <div style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: 28, color: "var(--color-ink)", letterSpacing: "-0.03em", lineHeight: 1 }}>{n}</div>
-                      <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 12, color: "var(--color-ink-muted)", marginTop: 4, letterSpacing: "0.02em" }}>{l}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <p className="ctl-small m-0 mt-4 font-medium text-[var(--ink)]">
+                {t("home_quiet")}
+              </p>
+              {noRulesConfirmed && (
+                <p data-testid="home-preview-line" className="ctl-small m-0 mt-1 text-[var(--ink)]">
+                  {t("home_preview_line")}
+                </p>
+              )}
             </div>
 
-            {/* ── Right: Animated Before → After demo ── */}
+            {/* Product-in-action preview (single hard-shadow card on the site; no duplicate quote) */}
             <div
-              className="hero-aside"
-              aria-label="Example: a scary lease clause, decoded"
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 0,
-                animation: `ctl-float-card 7s ease-in-out infinite, ctl-fade-up 0.9s 0.28s ${EASE} both`,
-              }}
+              data-testid="home-hero-example"
+              aria-label={t("home_example_label")}
+              className="rounded-[var(--radius-md)] border-2 border-[var(--ink)] bg-white p-5 text-[var(--ink)] shadow-[var(--shadow-hero)] sm:p-6"
             >
-              {/* BEFORE: the scary clause - always visible */}
-              <div
-                style={{
-                  background: "#141414",
-                  borderRadius: 20,
-                  padding: "clamp(20px, 2.5vw, 28px)",
-                  border: "2px solid #171717",
-                  boxShadow: "6px 6px 0 0 #171717",
-                  marginBottom: 10,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 14 }}>
-                  <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "rgba(255,100,100,0.7)" }} />
-                  <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "rgba(255,200,50,0.5)" }} />
-                  <div style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: "rgba(80,200,80,0.4)" }} />
-                  <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.15em", color: "rgba(251,248,241,0.65)", marginLeft: 8 }}>
-                    FROM YOUR LEASE
-                  </span>
-                </div>
-                <p style={{ fontFamily: "var(--app-font-mono)", fontSize: "clamp(12px, 1.5vw, 14px)", color: "rgba(251,248,241,0.95)", lineHeight: 1.7, margin: 0, fontStyle: "italic" }}>
-                  "Tenant waives the right to notice of entry. Landlord may enter the premises at any time for any purpose."
-                </p>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[length:var(--text-label)] font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--ink)]">
+                  {t("home_example_label")}
+                </span>
+                <span className="font-mono text-[length:var(--text-label)] text-[var(--ink-2)]">
+                  {isEs ? "Sección 3" : "Section 3"}
+                </span>
               </div>
 
-              {/* Animated arrow - cycles via CSS class */}
-              <div
-                aria-hidden={true}
-                className="hero-cycle-arrow"
-                style={{
-                  textAlign: "center",
-                  fontSize: 20,
-                  color: "rgba(122,44,61,0.5)",
-                  padding: "6px 0",
-                  lineHeight: 1,
-                }}
-              >
-                ↓
+              <div className="ctl-hero-demo-finding -mx-2 px-2 py-1">
+                <FlagCardBase
+                  animateHighlight
+                  severity="high"
+                  matchWords={exampleNotConfirmed ? t("flag_not_confirmed_check") : null}
+                  headingLevel="h2"
+                  title={heroHeadline}
+                  quote="Tenant pays $9,600 (three months' rent) as a deposit."
+                  quoteLang={isEs ? "en" : undefined}
+                  matchedPhrase="$9,600 (three months' rent)"
+                  location={isEs ? "Sección 3" : "Section 3"}
+                  shortRuleText={heroLawLine}
+                  citationSlot={
+                    <a
+                      href="/states/ca"
+                      className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                    >
+                      {t("citation_read_law_prefix")} Cal. Civ. Code § 1950.5
+                    </a>
+                  }
+                  stateCode="CA"
+                />
               </div>
-
-              {/* AFTER: wine - HIGH RISK result card - springs up via CSS class */}
-              <div
-                className="hero-cycle-result"
-                style={{
-                  background: "#7A2C3D",
-                  borderRadius: 20,
-                  padding: "clamp(20px, 2.5vw, 28px)",
-                  marginTop: 10,
-                  border: "2px solid #171717",
-                  boxShadow: "8px 8px 0 0 #171717",
-                }}
-              >
-                <div className="mn-badge"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 7,
-                    backgroundColor: "rgba(255,255,255,0.18)",
-                    borderRadius: 6,
-                    padding: "5px 12px",
-                    marginBottom: 16,
-                  }}
-                >
-                  <IconWarning size={14} aria-hidden={true} />
-                  <span style={{ fontFamily: "var(--app-font-sans)", fontWeight: 700, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.13em", color: "rgba(255,255,255,0.95)" }}>High Risk</span>
-                </div>
-
-                <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(16px, 2vw, 20px)", color: "#FBF8F1", letterSpacing: "-0.02em", margin: "0 0 10px", lineHeight: 1.25 }}>
-                  Your landlord can enter without any notice.
-                </h3>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(12px, 1.4vw, 14px)", color: "rgba(251,248,241,0.92)", lineHeight: 1.65, margin: 0 }}>
-                  In most states, landlords must give written notice before entering. This clause tries to waive that right entirely.
-                </p>
-              </div>
-
-              <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: 12, color: "var(--color-ink-muted)", textAlign: "center", marginTop: 14 }}>
-                This is what you get for every clause worth flagging.
-              </p>
             </div>
-
           </div>
         </section>
 
-        {/* ═══════════════ THE MAP - the differentiator, promoted ═══════════════ */}
-        <StatePreviews />
-
-        {/* ═══════════════ MARQUEE ═══════════════ */}
-        <div aria-hidden={true} style={{ overflow: "hidden", lineHeight: 0, borderTop: "1px solid var(--border-subtle)", borderBottom: "1px solid var(--border-subtle)" }}>
-          <svg viewBox="0 0 1200 72" width="100%" height="72" preserveAspectRatio="xMidYMid meet">
-            <path id="ctl-marquee-path" d="M 0,36 Q 300,8 600,32 T 1200,30" fill="none" />
-            <text style={{ fontFamily: "'Fraunces', Georgia, serif", fontStyle: "italic", fontSize: "18px", fill: "#1E3A5F", opacity: 0.55, letterSpacing: "-0.01em" }}>
-              <textPath href="#ctl-marquee-path" startOffset="0%">
-                we read your lease · so everyone gets a fair deal · free for renters · free for landlords · we read your lease · so everyone gets a fair deal · free for renters ·
-              </textPath>
-            </text>
-          </svg>
-        </div>
-
-        {/* ═══════════════ EDITORIAL PHOTO - Moving Day ═══════════════ */}
-        <div style={{ position: "relative", overflow: "hidden", height: "clamp(170px, 24vw, 300px)", borderTop: "2px solid #171717", borderBottom: "2px solid #171717" }}>
-          <img
-            loading="lazy"
-            decoding="async"
-            src={PhotoMovingSteps}
-            alt="A person carries a moving box marked FRAGILE up the front steps of a brownstone building"
-            style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 40%", display: "block" }}
-          />
-          <div aria-hidden={true} style={{ position: "absolute", inset: 0, background: "linear-gradient(to right, rgba(23,23,23,0.55) 0%, rgba(23,23,23,0.15) 60%, transparent 100%)" }} />
-          <div style={{ position: "absolute", bottom: "clamp(20px,4vw,36px)", left: "clamp(24px,4vw,56px)", maxWidth: 420 }}>
-            <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(18px,2.8vw,28px)", color: "rgba(251,248,241,0.95)", lineHeight: 1.3, margin: "0 0 8px", textShadow: "0 2px 16px rgba(0,0,0,0.5)", letterSpacing: "-0.02em" }}>
-              Every move starts with a lease.
-            </p>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(12px,1.3vw,14px)", color: "rgba(251,248,241,0.65)", margin: 0, textShadow: "0 1px 8px rgba(0,0,0,0.5)", letterSpacing: "0.02em" }}>
-              Make sure you know what you signed.
-            </p>
-          </div>
-        </div>
-
-        {/* ═══════════════ WHAT'S ACTUALLY IN THERE ═══════════════ */}
+        {/* (2) WHAT YOU GET (CREAM): Calm no-box editorial sample finding matching the report page */}
         <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="clauses-heading"
-          style={{ padding: "clamp(56px,7vw,88px) clamp(24px,4vw,48px)", background: "var(--color-bone)", position: "relative", overflow: "hidden" }}
+          aria-labelledby="what-you-get-heading"
+          data-surface="light"
+          data-band="paper"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
         >
-          {/* ── Background icon graphic ── */}
-          <div aria-hidden={true} style={{ position: "absolute", left: "clamp(30px, 5vw, 100px)", top: "clamp(40px, 12vh, 120px)", opacity: 0.08, pointerEvents: "none", zIndex: 0, color: "rgba(23,23,23,0.2)" }}><IconDocumentSmall size={260} /></div>
-          
-          {/* ── Shapes ── */}
-          <div style={{ position: "absolute", top: "5%", right: "2%", animation: "star-twinkle 5s ease-in-out infinite 1s", pointerEvents: "none", zIndex: 1, color: "#F5C547" }}>
-            <IconSparkle size={30} aria-hidden={true} />
-          </div>
-          <div style={{ position: "absolute", bottom: "12%", left: "0.5%", animation: "blob-bob 9s ease-in-out infinite 3s", pointerEvents: "none", zIndex: 1, color: "#F4A480" }}>
-            <IconPlus size={24} aria-hidden={true} />
-          </div>
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <SectionEyebrow num="01" label="WHAT'S ACTUALLY IN THERE" />
-            <h2
-              id="clauses-heading"
-              style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(24px,3.5vw,42px)", letterSpacing: "-0.03em", lineHeight: 1.1, color: "var(--color-ink)", margin: "0 0 10px", maxWidth: 700 }}
-            >
-              Clauses that appear in millions of US leases.
+          <div className="ctl-container ctl-measure">
+            <h2 id="what-you-get-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
+              {t("home_what_you_get_heading")}
             </h2>
-            <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(16px,2vw,22px)", color: "var(--color-ink-muted)", margin: "0 0 16px", letterSpacing: "-0.01em" }}>
-              Most are unenforceable. Few people push back.
-            </p>
-            <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(14px,1.6vw,16px)", color: "var(--color-ink-muted)", lineHeight: 1.7, margin: "0 0 clamp(32px,5vw,52px)", maxWidth: 560 }}>
-              Courts reject these all the time. But you have to know they're there.
-            </p>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px,1fr))", gap: 14 }}>
-              {[
-                {
-                  tag: "Entering Without Warning",
-                  clause: '"Landlord may enter the premises at any time, for any reason, without prior notice to Tenant."',
-                  cost: "Illegal in 48 states. Most require 24–48 hours written notice for non-emergency entry. You can refuse only if you know you have the right.",
-                  law: "e.g. Cal. Civ. Code § 1954 · NY RPL § 235-b",
-                },
-                {
-                  tag: "Living Conditions",
-                  clause: '"Tenant waives all right to repair, to withhold rent, or to seek any remedy for any defect or condition of the premises."',
-                  cost: "The implied warranty of habitability cannot be waived in any US state. Courts routinely void this - for tenants who actually challenge it.",
-                  law: "Implied Warranty of Habitability - all 50 states",
-                },
-                {
-                  tag: "Security Deposit",
-                  clause: '"Security deposit is non-refundable under all circumstances and will not be returned to Tenant for any reason."',
-                  cost: 'Every state limits what landlords can legally deduct. "Non-refundable deposit" is not a legal category. Most tenants walk away from thousands of dollars they were legally owed.',
-                  law: "Security deposit laws vary by state",
-                },
-              ].map(({ tag, clause, cost }) => (
-                <div
-                  key={tag}
-                  className="mn-shadow-clay"
-                  style={{ background: "#141414", border: "2px solid #171717", borderRadius: 16, overflow: "hidden", display: "flex", flexDirection: "column" }}
-                >
-                  <div style={{ padding: "13px 20px", borderBottom: "1px solid rgba(255,255,255,0.12)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.14em", color: "rgba(251,248,241,0.82)" }}>{tag}</span>
-                    <div style={{ display: "flex", gap: 4 }}>
-                      <div style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(255,100,100,0.65)" }} />
-                      <div style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(255,200,50,0.4)" }} />
-                      <div style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(80,200,80,0.3)" }} />
-                    </div>
-                  </div>
-                  <div style={{ padding: "20px 20px 16px", flex: 1 }}>
-                    <p style={{ fontFamily: "var(--app-font-mono)", fontSize: "clamp(11px,1.1vw,13px)", color: "rgba(251,248,241,0.95)", lineHeight: 1.75, margin: 0, fontStyle: "italic" }}>
-                      {clause}
-                    </p>
-                  </div>
-                  <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", padding: "16px 20px 20px" }}>
-                    <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: "#F4A480", marginBottom: 8 }}>What this costs</div>
-                    <p style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(251,248,241,0.9)", lineHeight: 1.65, margin: 0 }}>{cost}</p>
-                  </div>
-                </div>
-              ))}
+            <div
+              data-testid="home-sample-finding"
+              className="border-y border-[var(--ink)] py-7"
+            >
+              <FlagCardBase
+                severity="high"
+                exampleLabel={t("home_sample_tag")}
+                matchWords={exampleNotConfirmed ? t("flag_not_confirmed_check") : null}
+                title={lockHeadline}
+                quote="If rent is 5 days late, Landlord may change the locks without going to court."
+                quoteLang={isEs ? "en" : undefined}
+                matchedPhrase="change the locks without going to court"
+                location={isEs ? "Sección 5" : "Section 5"}
+                shortRuleText={lockLawLine}
+                citationSlot={
+                  <a
+                    href="/states/ca"
+                    className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-small)] font-semibold text-[var(--action)] underline underline-offset-4"
+                  >
+                    {t("citation_read_law_prefix")} Cal. Civ. Code § 789.3
+                  </a>
+                }
+                whatYouCanDo={lockAction}
+                stateCode="CA"
+                showLegalHelpLink={true}
+              />
             </div>
 
-            {/* Sourced stat strip - merged from The Problem */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px,1fr))", gap: 12, marginTop: "clamp(28px,4vw,44px)" }} className="problem-stats-grid">
-              {[
-                { n: "45M", l: "renter households in the US", src: "Harvard JCHS, 2024" },
-                { n: "40%", l: "of leases contain illegal clauses", src: "Penn Law / Massachusetts study" },
-                { n: "41%", l: "of renters dispute their deposit", src: "Zillow Renter Survey, 2024" },
-                { n: "1 in 13", l: "households faced eviction in 2023", src: "Eviction Lab, Princeton" },
-              ].map(({ n, l, src }) => (
-                <div key={n} style={{ background: "#FFFFFF", border: "2px solid #171717", borderRadius: 14, padding: "clamp(16px,2.5vw,24px)", boxShadow: "4px 4px 0 0 #F5C547" }}>
-                  <div style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(26px,3.5vw,40px)", color: "var(--color-ink)", letterSpacing: "-0.04em", lineHeight: 1, marginBottom: 8 }}>{n}</div>
-                  <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "var(--color-ink)", lineHeight: 1.5, marginBottom: 6 }}>{l}</div>
-                  <div style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: 10, color: "#6B6B6B", lineHeight: 1.4 }}>Source: {src}</div>
-                </div>
-              ))}
+            <div className="mt-8">
+              <Button href="/results/demo" variant="secondary" size="lg">
+                {t("home_sample_link")}
+              </Button>
             </div>
 
-            <p style={{ fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(14px,1.5vw,16px)", color: "var(--color-ink-muted)", textAlign: "center", marginTop: "clamp(28px,4vw,48px)" }}>
-              Check the Lease finds these and shows you the law that breaks them.
-            </p>
+            {/* Flagged-off slot for a future walkthrough video (renders nothing when OFF) */}
+            {FEATURE_FLAGS.homeSampleVideo ? (
+              <div data-testid="home-sample-video-slot" className="mt-8" />
+            ) : null}
           </div>
         </section>
 
-        {/* ── Wavy section divider ── */}
-        <div aria-hidden={true} style={{ padding: "0 clamp(24px,4vw,48px)" }}>
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <svg viewBox="0 0 1200 28" width="100%" height="28" style={{ display: "block" }}>
-              <path d="M 0 14 Q 60 4 120 14 T 240 14 T 360 14 T 480 14 T 600 14 T 720 14 T 840 14 T 960 14 T 1080 14 T 1200 14" fill="none" stroke="#171717" strokeWidth="1.5" strokeLinecap="round" opacity="0.1"/>
-            </svg>
-          </div>
-        </div>
+        {/* (3) WHAT WE CHECK (FOREST GREEN): No tiles, icons and cream type directly on green */}
+        <section
+          aria-labelledby="what-we-check-heading"
+          data-surface="dark"
+          data-band="forest"
+          className="border-b-2 border-[var(--ink)] bg-[var(--forest)] py-14 text-[var(--on-dark)] sm:py-20"
+        >
+          <div className="ctl-container">
+            <h2 id="what-we-check-heading" className="ctl-h2 m-0 mb-10 text-[var(--on-dark)]">
+              {t("home_what_we_check_heading")}
+            </h2>
 
-        {/* ═══════════════ HOW IT WORKS ═══════════════ */}
+            <ul
+              data-testid="home-what-we-check-list"
+              className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-8 p-0 sm:gap-x-10 sm:gap-y-10 lg:grid-cols-3"
+            >
+              {topics.map((topic) => (
+                <li key={topic.key} className="flex flex-col items-start gap-2.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--paper)] text-[var(--ink)]">{topic.icon}</div>
+                  <div>
+                    <h3 className="ctl-h3 m-0 text-[var(--on-dark)]">{topic.label}</h3>
+                    <p className="ctl-small m-0 mt-1 text-[var(--on-dark-2)]">{topic.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* (4) WHO IT IS FOR (CREAM): Two big coloured cards (Renting in navy, Landlord in burgundy) */}
+        <section
+          aria-labelledby="who-heading"
+          data-surface="light"
+          data-band="paper"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20"
+        >
+          <div className="ctl-container">
+            <h2 id="who-heading" className="ctl-h2 m-0 text-[var(--ink)]">
+              {t("home_who_heading")}
+            </h2>
+            <p className="ctl-lead m-0 mt-2 mb-8 text-[var(--ink-2)]">
+              {t("home_who_line")}
+            </p>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div
+                data-surface="dark"
+                data-testid="home-who-renter-card"
+                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] bg-[var(--navy)] p-6 text-[var(--on-dark)] sm:p-8"
+              >
+                <div>
+                  <h3 className="ctl-h2 m-0 mb-3 text-[var(--on-dark)]">
+                    {t("home_who_renter_title")}
+                  </h3>
+                  <p className="ctl-body m-0 text-[var(--on-dark-2)]">
+                    {t("home_who_renter_body")}
+                  </p>
+                </div>
+                <div>
+                  <Button href="/check?role=renter" variant="onDark" size="lg">
+                    {t("home_who_renter_cta")}
+                  </Button>
+                </div>
+              </div>
+
+              <div
+                data-surface="light"
+                data-testid="home-who-landlord-card"
+                className="flex flex-col justify-between gap-6 rounded-[var(--radius-md)] border border-[var(--ink)] bg-[var(--paper)] p-6 text-[var(--ink)] sm:p-8"
+              >
+                <div>
+                  <h3 className="ctl-h2 m-0 mb-3 text-[var(--ink)]">
+                    {t("home_who_landlord_title")}
+                  </h3>
+                  <p className="ctl-body m-0 text-[var(--ink-2)]">
+                    {t("home_who_landlord_body")}
+                  </p>
+                </div>
+                <div>
+                  <Button href="/check?role=landlord" variant="primary" size="lg">
+                    {t("home_who_landlord_cta")}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* (5) WHY TRUST IT (NAVY): No boxes; icon above each fact, three columns directly on navy */}
+        <section
+          aria-labelledby="trust-heading"
+          data-surface="dark"
+          data-band="navy"
+          className="border-b-2 border-[var(--ink)] bg-[var(--navy)] py-14 text-[var(--on-dark)] sm:py-20"
+        >
+          <div className="ctl-container">
+            <h2 id="trust-heading" className="ctl-h2 m-0 mb-10 text-[var(--on-dark)]">
+              {t("home_trust_heading")}
+            </h2>
+            <ul className="m-0 grid list-none grid-cols-1 gap-8 p-0 sm:grid-cols-3 sm:gap-10">
+              {trustFacts.map((fact) => (
+                <li key={fact.key} className="flex flex-col items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--paper)] text-[var(--ink)]">{fact.icon}</div>
+                  <span className="font-display text-[length:var(--text-h3)] leading-snug text-[var(--on-dark)]">
+                    {fact.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* (6) HOW IT WORKS (YELLOW): No cards; four numbered steps with small icons + state rules text link */}
         <section
           id="how-it-works"
-          data-reveal
-          className="ctl-reveal"
           aria-labelledby="how-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(48px, 6vw, 80px)", position: "relative", overflow: "hidden" }}
+          data-surface="light"
+          data-band="sun"
+          className="border-b-2 border-[var(--ink)] bg-[var(--sun)] py-14 text-[var(--ink)] sm:py-20"
         >
-          <div aria-hidden={true} style={{ position: "absolute", right: -60, top: "32%", opacity: 0.22, pointerEvents: "none", animation: "ctl-illus-float-b 12s ease-in-out infinite 2s", zIndex: 0, color: "#F4A480" }}><IconBox size={195} /></div>
-          <div style={{ maxWidth: 1160, margin: "0 auto", position: "relative", zIndex: 1 }}>
-
-            <div style={{ display: "flex", alignItems: "baseline", gap: 20, paddingBottom: 0, marginBottom: 0 }}>
-              <div>
-                <span style={{ fontFamily: "var(--app-font-sans)", fontSize: 11, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--color-sage)", display: "block", marginBottom: 8 }}>
-                  02 - HOW IT WORKS
-                </span>
-                <h2
-                  id="how-heading"
-                  style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(24px, 3.5vw, 36px)", letterSpacing: "-0.025em", color: "var(--color-ink)", margin: 0 }}
-                >
-                  Three steps. <em style={{ fontStyle: "italic", color: "var(--color-ink-blue)" }}>Under a minute.</em>
-                </h2>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, 1fr)",
-                borderTop: "1px solid var(--border-subtle)",
-                marginTop: 28,
-              }}
-              className="steps-grid"
-            >
-              {STEPS.map((step, idx) => {
-                const stepIcons = [IconUpload, IconMapPin, IconDocumentSmall];
-                const StepIcon = stepIcons[idx];
-                return (
-                  <div
-                    key={step.n}
-                    style={{
-                      padding: "clamp(28px, 4vw, 48px) clamp(16px, 2.5vw, 36px)",
-                      borderRight: step.borderRight ? "1px solid var(--border-subtle)" : "none",
-                    }}
-                  >
-                    <div style={{ marginBottom: 20 }}>
-                      <StepIcon size={32} aria-hidden={true} />
-                    </div>
-                    <div
-                      aria-hidden={true}
-                      style={{
-                        fontFamily: "var(--app-font-serif)",
-                        fontStyle: "italic",
-                        fontWeight: 400,
-                        fontSize: "clamp(56px, 8vw, 80px)",
-                        lineHeight: 1,
-                        letterSpacing: "-0.05em",
-                        color: "var(--color-ink-blue)",
-                        opacity: 0.25,
-                        marginBottom: 20,
-                        userSelect: "none",
-                      }}
-                    >
-                      {step.n}
-                    </div>
-                    <h3
-                      style={{
-                        fontFamily: "var(--app-font-serif)",
-                        fontWeight: 500,
-                        fontSize: "clamp(18px, 2.2vw, 24px)",
-                        letterSpacing: "-0.02em",
-                        color: "var(--color-ink)",
-                        marginBottom: 10,
-                      }}
-                    >
-                      {step.title}
-                    </h3>
-                    <p
-                      style={{
-                        fontFamily: "var(--app-font-sans)",
-                        fontSize: 14,
-                        color: "var(--color-ink-muted)",
-                        lineHeight: 1.65,
-                        margin: 0,
-                      }}
-                    >
-                      {step.body}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-          </div>
-        </section>
-
-        {/* ═══════════════ FEATURES - four-part read ═══════════════ */}
-        <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="features-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(48px, 6vw, 80px)", position: "relative", overflow: "hidden" }}
-        >
-          {/* ── Background icon graphic ── */}
-          <div aria-hidden={true} style={{ position: "absolute", right: "clamp(30px, 6vw, 110px)", top: "clamp(50px, 15vh, 140px)", opacity: 0.07, pointerEvents: "none", zIndex: 0, color: "rgba(23,23,23,0.15)" }}><IconKey size={280} /></div>
-          
-          <div style={{ maxWidth: 1160, margin: "0 auto", position: "relative", zIndex: 1 }}>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
-              <span style={{ fontFamily: "var(--app-font-mono)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.18em", color: "var(--color-ink-muted)", whiteSpace: "nowrap" }}>
-                Every read · four parts
-              </span>
-              <div style={{ flex: 1, height: 1.5, background: "var(--border-subtle)" }} />
-            </div>
-
-            {/* 4-column strip - brand-semantic top borders */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: 14,
-              }}
-              className="features-grid"
-            >
-              {FEATURES.map((f, i) => {
-                const featureIcons = [IconKey, IconWarning, IconShield, IconHelp];
-                const FeatureIcon = featureIcons[i];
-                return (
-                  <div
-                    key={f.label}
-                    className="mn-shadow-only"
-                    style={{
-                      padding: "clamp(20px, 3vw, 30px) clamp(16px, 2vw, 24px)",
-                      backgroundColor: "#FFFFFF",
-                      border: "2px solid #171717",
-                      borderTop: `6px solid ${f.color}`,
-                      borderRadius: 14,
-                      boxShadow: "4px 4px 0 0 #171717",
-                    }}
-                  >
-                    <div style={{ marginBottom: 16 }}>
-                      <FeatureIcon size={28} aria-hidden={true} />
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: "var(--app-font-sans)",
-                        fontWeight: 600,
-                        fontSize: 11,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.1em",
-                        color: f.color,
-                        marginBottom: 12,
-                      }}
-                    >
-                      {f.label}
-                    </div>
-                    <p
-                      style={{
-                        fontFamily: "var(--app-font-sans)",
-                        fontSize: 14,
-                        color: "var(--color-ink-muted)",
-                        lineHeight: 1.65,
-                        margin: 0,
-                      }}
-                    >
-                      {f.desc}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-          </div>
-        </section>
-
-        {/* ═══════════════ WHO IT'S FOR ═══════════════ */}
-        <section
-          id="who-its-for"
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="who-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(56px, 7vw, 88px)", position: "relative", overflow: "hidden" }}
-        >
-          {/* ── Background icon graphic ── */}
-          <div aria-hidden={true} style={{ position: "absolute", left: "clamp(20px, 4vw, 80px)", bottom: "clamp(30px, 10vh, 100px)", opacity: 0.08, pointerEvents: "none", zIndex: 0, color: "rgba(23,23,23,0.18)" }}><IconHouseSmall size={250} /></div>
-          
-          {/* ── Shapes ── */}
-          <div style={{ position: "absolute", top: "8%", right: "1%", animation: "star-twinkle 4.5s ease-in-out infinite 2s", pointerEvents: "none", zIndex: 1, color: "#F5C547" }}>
-            <IconSparkle size={28} aria-hidden={true} />
-          </div>
-          <div style={{ position: "absolute", bottom: "6%", left: "0.5%", animation: "blob-bob 7.5s ease-in-out infinite 1s", pointerEvents: "none", zIndex: 1, color: "#C97A4A" }}>
-            <IconFlag size={22} aria-hidden={true} />
-          </div>
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <SectionEyebrow num="03" label="WHO IT'S FOR" />
-            <h2
-              id="who-heading"
-              style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(24px,3.5vw,40px)", letterSpacing: "-0.025em", lineHeight: 1.1, color: "var(--color-ink)", margin: "0 0 clamp(28px,4vw,48px)" }}
-            >
-              Works for anyone with a lease.{" "}
-              <em style={{ fontStyle: "italic", color: "var(--color-ink-muted)" }}>From either side of the door.</em>
+          <div className="ctl-container">
+            <h2 id="how-heading" className="ctl-h2 m-0 mb-10 text-[var(--ink)]">
+              {t("home_how_heading")}
             </h2>
+            <ol className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-8 p-0 sm:gap-8 lg:grid-cols-4">
+              {steps.map((step) => (
+                <li key={step.n} className="flex flex-col items-start gap-2.5">
+                  <div className="shrink-0">{step.icon}</div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-[length:var(--text-small)] font-bold text-[var(--ink)]">
+                      {step.n}.
+                    </span>
+                    <span className="font-display text-[length:var(--text-lead)] font-medium leading-snug text-[var(--ink)]">
+                      {step.title}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px,1fr))", gap: 16 }} className="who-its-for-grid">
-
-              {/* Renters panel */}
-              <div id="renter-card" className="mn-shadow-clay" style={{ background: "#1E3A5F", border: "2px solid #171717", borderRadius: 24, padding: "clamp(32px,5vw,52px)", position: "relative", overflow: "hidden" }}>
-                <img loading="lazy" decoding="async" src={PhotoMomBaby} aria-hidden={true} alt="" style={{ position: "absolute", bottom: 0, right: 0, width: 220, height: 280, objectFit: "cover", objectPosition: "center 20%", opacity: 0.12, pointerEvents: "none", maskImage: "linear-gradient(to top left, rgba(0,0,0,0.6), transparent 65%)", WebkitMaskImage: "linear-gradient(to top left, rgba(0,0,0,0.6), transparent 65%)" }} />
-                <div style={{ marginBottom: 24 }}>
-                  <IconUser size={52} aria-hidden={true} />
-                </div>
-                <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.15em", color: "rgba(251,248,241,0.45)", marginBottom: 12 }}>FOR RENTERS</div>
-                <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(20px,2.5vw,28px)", letterSpacing: "-0.02em", lineHeight: 1.15, color: "var(--color-bone)", margin: "0 0 16px" }}>
-                  Know your rights.<br />Sign with confidence.
-                </h3>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(13px,1.5vw,15px)", color: "rgba(251,248,241,0.55)", lineHeight: 1.75, margin: "0 0 24px" }}>
-                  The law gives you more protection than most leases let on. Check the Lease flags what won't hold up in court, what you can push back on, and what protections your state guarantees - in under 15 seconds, for free.
-                </p>
-                <ul style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(251,248,241,0.5)", lineHeight: 2, margin: "0 0 28px", paddingLeft: 0, listStyle: "none" }}>
-                  {["Clauses that violate your state's law - and what to do about them", "Rights the law gives you that no lease can take away", "What to ask before you put pen to paper"].map(item => (
-                    <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                      <span style={{ color: "rgba(90,139,122,0.9)", marginTop: 1, flexShrink: 0 }}>→</span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/upload" className="mn-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "14px 28px", fontFamily: "var(--app-font-sans)", fontWeight: 600, fontSize: 14, textDecoration: "none", backgroundColor: "#5A8B7A", color: "#FBF8F1", border: "2px solid #171717", boxShadow: "4px 4px 0 0 #171717" }}>
-                  Read my lease →
-                </Link>
-              </div>
-
-              {/* Landlords panel */}
-              <div id="landlord-card" className="mn-shadow-sage" style={{ background: "#33544A", border: "2px solid #171717", borderRadius: 24, padding: "clamp(32px,5vw,52px)" }}>
-                <div style={{ marginBottom: 24 }}>
-                  <IconHouseSmall size={52} aria-hidden={true} />
-                </div>
-                <div style={{ fontFamily: "var(--app-font-sans)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.15em", color: "rgba(251,248,241,0.45)", marginBottom: 12 }}>FOR LANDLORDS</div>
-                <h3 style={{ fontFamily: "var(--app-font-serif)", fontWeight: 500, fontSize: "clamp(20px,2.5vw,28px)", letterSpacing: "-0.02em", lineHeight: 1.15, color: "var(--color-bone)", margin: "0 0 16px" }}>
-                  Stay compliant.<br />Stay rock solid in court.
-                </h3>
-                <p style={{ fontFamily: "var(--app-font-sans)", fontSize: "clamp(13px,1.5vw,15px)", color: "rgba(251,248,241,0.55)", lineHeight: 1.75, margin: "0 0 24px" }}>
-                  A lease full of unenforceable clauses doesn't protect your property - it invites disputes. We flag what courts have already voided so your template is legally sound, your tenants are treated fairly, and you're covered if anything goes wrong.
-                </p>
-                <ul style={{ fontFamily: "var(--app-font-sans)", fontSize: 13, color: "rgba(251,248,241,0.5)", lineHeight: 2, margin: "0 0 28px", paddingLeft: 0, listStyle: "none" }}>
-                  {["Language courts have already ruled unenforceable", "State-specific compliance gaps that expose you to liability", "What to fix before you issue - not after a dispute starts"].map(item => (
-                    <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                      <span style={{ color: "rgba(201,122,74,0.9)", marginTop: 1, flexShrink: 0 }}>→</span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/upload" className="mn-btn" style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "14px 28px", fontFamily: "var(--app-font-sans)", fontWeight: 600, fontSize: 14, textDecoration: "none", backgroundColor: "var(--color-bone)", color: "#3a2a18", border: "2px solid #171717", boxShadow: "4px 4px 0 0 #171717" }}>
-                  Read my lease →
-                </Link>
-              </div>
-
-            </div>
+            <p className="m-0 mt-8">
+              <Link
+                href="/states"
+                className="inline-flex min-h-[44px] items-center font-sans text-[length:var(--text-body)] font-semibold text-[var(--ink)] underline underline-offset-4 hover:text-[var(--forest)]"
+              >
+                {t("home_browse_states_link")}
+              </Link>
+            </p>
           </div>
         </section>
 
-        {/* ═══════════════ FINAL CTA ═══════════════ */}
+        {/* (7) FIND YOUR STATE (CREAM): the patchwork map, tablet and desktop only.
+            On phones the "browse rules by state" link above does this job. */}
         <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="cta-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(64px, 8vw, 100px)" }}
+          id="state-coverage"
+          aria-labelledby="map-heading"
+          data-surface="light"
+          data-band="paper"
+          data-testid="home-state-map"
+          className="hidden border-b-2 border-[var(--ink)] bg-[var(--paper)] py-14 sm:py-20 md:block"
         >
-          <div style={{ maxWidth: 1160, margin: "0 auto" }}>
-            <div
-              style={{
-                background: "#1E3A5F",
-                borderRadius: 28,
-                border: "2.5px solid #171717",
-                boxShadow: "6px 6px 0 0 #171717",
-                padding: "clamp(56px, 8vw, 96px) clamp(32px, 5vw, 72px)",
-                textAlign: "center",
-                position: "relative",
-                overflow: "hidden",
-              }}
-            >
-              <div aria-hidden={true} style={{ position: "absolute", left: -24, bottom: -16, opacity: 0.18, pointerEvents: "none", animation: "ctl-illus-float-a 10s ease-in-out infinite 1s", zIndex: 0, color: "#5A8B7A" }}><IconSearchSmall size={160} /></div>
-              <div aria-hidden={true} style={{ position: "absolute", right: -20, top: -10, opacity: 0.16, pointerEvents: "none", animation: "ctl-illus-float-d 9s ease-in-out infinite 3.5s", zIndex: 0, color: "#C97A4A" }}><IconKey size={115} /></div>
-
-              {/* Corner stamp */}
-              <svg aria-hidden={true} viewBox="0 0 44 44" width="52" height="52" style={{ position: "absolute", top: 18, right: 22, zIndex: 1 }}>
-                <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(251,248,241,0.28)" strokeWidth="2" strokeDasharray="3 2.5"/>
-                <text x="22" y="26" textAnchor="middle" style={{ fontFamily: "Fraunces, serif", fontStyle: "italic", fontSize: "10px", fill: "rgba(251,248,241,0.45)" }}>FREE</text>
-              </svg>
-
-              {/* Sunshine star */}
-              <svg aria-hidden={true} width="24" height="24" viewBox="0 0 24 24" style={{ position: "absolute", bottom: 24, left: 28, animation: "star-twinkle 5s ease-in-out infinite 1.5s", pointerEvents: "none", zIndex: 1 }}>
-                <path d="M12 2 L14 9 L21 12 L14 15 L12 22 L10 15 L3 12 L10 9 Z" fill="#F5C547" stroke="#171717" strokeWidth="1.5" strokeLinejoin="round"/>
-              </svg>
-
-              <h2
-                id="cta-heading"
-                style={{
-                  fontFamily: "var(--app-font-serif)",
-                  fontWeight: 500,
-                  fontSize: "clamp(30px, 5vw, 56px)",
-                  letterSpacing: "-0.035em",
-                  lineHeight: 1.0,
-                  color: "var(--color-bone)",
-                  margin: "0 0 18px",
-                  position: "relative",
-                }}
-              >
-                Know what you're signing.
-                <br />
-                <em style={{ fontStyle: "italic", color: "rgba(251,248,241,0.55)" }}>Before you agree.</em>
-              </h2>
-
-              <p
-                style={{
-                  fontFamily: "var(--app-font-sans)",
-                  fontSize: "clamp(14px, 1.8vw, 17px)",
-                  color: "rgba(251,248,241,0.6)",
-                  lineHeight: 1.6,
-                  margin: "0 auto 40px",
-                  maxWidth: 440,
-                  position: "relative",
-                }}
-              >
-                Free. No account required. Works for renters and landlords in all 50 states.
-              </p>
-
-              <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap", position: "relative" }}>
-                <Link
-                  href="/upload"
-                  className="mn-btn"
-                  style={{
-                    display: "inline-block",
-                    borderRadius: 999,
-                    padding: "16px 36px",
-                    fontFamily: "var(--app-font-sans)",
-                    fontWeight: 600,
-                    fontSize: 15,
-                    textDecoration: "none",
-                    backgroundColor: "#5A8B7A",
-                    color: "#FBF8F1",
-                    border: "2.5px solid #171717",
-                    boxShadow: "4px 4px 0 0 #171717",
-                    minHeight: 44,
-                  }}
-                >
-                  Read my lease →
-                </Link>
-                <Link
-                  href="/results/demo"
-                  className="mn-btn-ghost"
-                  style={{
-                    display: "inline-block",
-                    borderRadius: 999,
-                    padding: "16px 36px",
-                    fontFamily: "var(--app-font-sans)",
-                    fontWeight: 500,
-                    fontSize: 15,
-                    textDecoration: "none",
-                    backgroundColor: "transparent",
-                    color: "rgba(251,248,241,0.85)",
-                    border: "2.5px solid rgba(251,248,241,0.35)",
-                    boxShadow: "4px 4px 0 0 #5A8B7A",
-                    minHeight: 44,
-                  }}
-                >
-                  Or see the sample report →
-                </Link>
-              </div>
-            </div>
+          <div className="ctl-container">
+            <h2 id="map-heading" className="ctl-h2 m-0 mb-2 text-[var(--ink)]">
+              {t("home_map_heading")}
+            </h2>
+            <p className="ctl-small m-0 mb-6 text-[var(--ink-2)]">{t("home_map_sub")}</p>
+            <USStateMap onStateClick={(code) => navigate(`/states/${code.toLowerCase()}`)} compact />
           </div>
         </section>
 
-        {/* ═══════════════ FOUNDER NOTE ═══════════════ */}
+        {/* (8) COMMON QUESTIONS (BEIGE): Five crisp Q&As */}
         <section
-          data-reveal
-          className="ctl-reveal"
-          aria-labelledby="founder-heading"
-          style={{ padding: "0 clamp(24px, 4vw, 48px) clamp(64px, 7vw, 96px)" }}
+          id="after-map"
+          aria-labelledby="faq-heading"
+          data-surface="light"
+          data-band="paper-2"
+          className="border-b-2 border-[var(--ink)] bg-[var(--paper-2)] py-14 sm:py-20"
         >
-          <div style={{ maxWidth: 640, margin: "0 auto" }}>
-            <div
-              style={{
-                display: "flex",
-                gap: 20,
-                alignItems: "flex-start",
-                backgroundColor: "#FFFFFF",
-                border: "2.5px solid #171717",
-                borderRadius: 18,
-                boxShadow: "5px 5px 0 0 #F5C547",
-                padding: "clamp(22px, 3vw, 30px) clamp(22px, 3.5vw, 34px)",
-              }}
+          <div className="ctl-container ctl-measure">
+            <h2 id="faq-heading" className="ctl-h2 m-0 mb-8 text-[var(--ink)]">
+              {t("home_faq_heading")}
+            </h2>
+            <dl
+              data-testid="home-faq-list"
+              className="m-0 divide-y divide-[var(--ink)]/25 border-y border-[var(--ink)]"
             >
-              <div
-                aria-hidden={true}
-                style={{
-                  flexShrink: 0,
-                  width: 56,
-                  height: 56,
-                  borderRadius: "50%",
-                  backgroundColor: "#F5C547",
-                  border: "2px solid #171717",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconUser size={34} aria-hidden={true} />
-              </div>
-              <div>
-                <blockquote
-                  id="founder-heading"
-                  style={{ margin: 0, fontFamily: "var(--app-font-serif)", fontStyle: "italic", fontSize: "clamp(15px, 2vw, 18px)", color: "var(--color-ink)", lineHeight: 1.7 }}
-                >
-                  "I built Check the Lease because no one should have to sign 35 pages of legal language without help. Renters and landlords both deserve a fair read - and the technology to deliver it has been here for years. Now it's free."
-                </blockquote>
-                <p style={{ fontFamily: "var(--app-font-mono)", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-ink-muted)", marginTop: 14 }}>— Ishmael · builder of Check the Lease</p>
-              </div>
-            </div>
+              {faqs.map((item) => (
+                <div key={item.q} className="py-5">
+                  <dt className="ctl-h3 m-0 text-[var(--ink)]">{item.q}</dt>
+                  <dd className="ctl-body m-0 mt-2 text-[var(--ink-2)]">{item.a}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
+        {/* (9) CLOSING BAND (FOREST GREEN): White heading + main hard-shadow button */}
+        <section
+          aria-labelledby="closing-heading"
+          data-surface="dark"
+          data-band="forest"
+          className="bg-[var(--forest)] py-14 text-[var(--on-dark)] sm:py-20"
+        >
+          <div className="ctl-container ctl-measure">
+            <h2 id="closing-heading" className="ctl-h2 m-0 mb-7 text-[var(--on-dark)]">
+              {t("home_closing_heading")}
+            </h2>
+            <Button
+              href="/check"
+              variant="onDark"
+              size="lg"
+              className="px-9 py-4 text-[length:var(--text-lead)]"
+            >
+              {t("home_cta")}
+            </Button>
+          </div>
+        </section>
       </main>
 
       <Footer />
-
-
     </div>
   );
 }

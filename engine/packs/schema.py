@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date
+from datetime import UTC, date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -15,10 +16,15 @@ class ScoringThresholds(BaseModel):
     confidence_high_min: float = Field(ge=0.0, le=1.0)
     confidence_medium_min: float = Field(ge=0.0, le=1.0)
     low_confidence_escalate_below: float = Field(ge=0.0, le=1.0)
-    base_confidence: float = Field(ge=0.0, le=1.0)
-    retrieval_weight: float = Field(ge=0.0, le=1.0)
-    citation_bonus: float = Field(ge=0.0, le=1.0)
-    quote_bonus: float = Field(ge=0.0, le=1.0)
+    # Confidence is the sum of three pieces of evidence, each weighted here. With no
+    # matched rule and no verification it is zero, so "low" is reachable.
+    rule_match_weight: float = Field(default=0.3, ge=0.0, le=1.0)
+    retrieval_weight: float = Field(default=0.3, ge=0.0, le=1.0)
+    verified_weight: float = Field(default=0.4, ge=0.0, le=1.0)
+    # Kept so packs written for the first scoring formula still load. No longer used.
+    base_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    citation_bonus: float | None = Field(default=None, ge=0.0, le=1.0)
+    quote_bonus: float | None = Field(default=None, ge=0.0, le=1.0)
     severity_high_min: float = Field(ge=0.0, le=1.0)
     severity_medium_min: float = Field(ge=0.0, le=1.0)
     min_document_chars: int = Field(ge=1)
@@ -32,15 +38,127 @@ class ScoringThresholds(BaseModel):
         return self
 
 
+VerificationStatus = Literal["verified", "unverified", "corrected", "superseded"]
+RuleStatus = Literal["confirmed", "not_confirmed", "retired"]
+ApprovalStage = Literal["provisional", "final"]
+STALE_CHECK_DAYS = 120
+REVIEW_DUE_WINDOW_DAYS = 60
+
+
+class RuleQuote(BaseModel):
+    """A verbatim supporting quote tied to a specific collected statute file."""
+
+    file: str = Field(min_length=1)
+    quote: str = Field(min_length=1)
+
+
+class RuleVerification(BaseModel):
+    """Whether a rule has been checked against the law it cites.
+
+    ``unverified`` is the default on purpose. A rule nobody has checked must
+    say so, and nothing built on it may be presented as checked.
+    """
+
+    status: VerificationStatus = "unverified"
+    checked_on: date | None = None
+    source_url: str | None = None
+    checked_by: Literal["human", "agent"] | None = None
+    quote: str | None = None
+
+    @property
+    def is_checked(self) -> bool:
+        """True when the rule text was confirmed or corrected against its source."""
+        return self.status in ("verified", "corrected")
+
+    def is_stale(self, today: date | None = None) -> bool:
+        """True when a checked rule is older than ``STALE_CHECK_DAYS`` (120 days)."""
+        if not self.is_checked or self.checked_on is None:
+            return False
+        ref_date = today if today is not None else datetime.now(UTC).date()
+        return (ref_date - self.checked_on).days > STALE_CHECK_DAYS
+
+
 class Rule(BaseModel):
-    """A single jurisdiction rule with optional statutory citation."""
+    """A single jurisdiction rule with optional statutory citation and audit provenance."""
 
     id: str = Field(min_length=1)
-    text: str = Field(min_length=1)
+    plain: str | None = None
+    plain_es: str | None = None
+    text: str | None = None
+    full_es: str | None = None
+    gaps: list[str] = Field(default_factory=list)
     citation: str | None = None
     clause_types: list[str] = Field(default_factory=list)
     statute_refs: list[str] = Field(default_factory=list)
+    quotes: list[RuleQuote] = Field(default_factory=list)
+    source_url: str | None = None
+    last_checked: date | None = None
+    status: RuleStatus = "not_confirmed"
+    approval_stage: ApprovalStage | None = None
+    review_by: date | None = None
+    review_reason: str | None = None
+    approved_by: str | None = None
+    note: str | None = None
     applies_to: list[str] = Field(default_factory=lambda: ["renter", "landlord"])
+    retired: bool = False
+    superseded_by: str | None = None
+    severity_weight: float | None = Field(default=None, ge=0.0, le=1.0)
+    verification: RuleVerification = Field(default_factory=RuleVerification)
+    template: bool = False
+
+    @model_validator(mode="after")
+    def _sync_retired_status(self) -> Rule:
+        if self.status == "retired":
+            self.retired = True
+        elif self.retired or self.superseded_by:
+            self.status = "retired"
+        if not self.is_inactive and (self.text is None or not self.text.strip()):
+            raise ValueError("Active rule must provide non-empty 'text'")
+        return self
+
+    @property
+    def is_inactive(self) -> bool:
+        """True when a rule has been retired or superseded and must not be retrieved or cited."""
+        return self.retired or bool(self.superseded_by) or self.status == "retired"
+
+    @property
+    def is_confirmed(self) -> bool:
+        """True when an active rule is confirmed directly or via verification.yaml."""
+        return (not self.is_inactive) and (
+            self.status == "confirmed" or self.verification.is_checked
+        )
+
+    @property
+    def effective_source_url(self) -> str | None:
+        """Return the rule's own source_url or fall back to verification.source_url."""
+        return self.source_url or self.verification.source_url
+
+    @property
+    def effective_last_checked(self) -> date | None:
+        """Return the rule's own last_checked date or fall back to verification.checked_on."""
+        return self.last_checked or self.verification.checked_on
+
+    def is_stale(self, today: date | None = None) -> bool:
+        """True when a confirmed rule was last checked more than ``STALE_CHECK_DAYS`` ago."""
+        if not self.is_confirmed:
+            return False
+        checked = self.effective_last_checked
+        if checked is None:
+            return False
+        ref_date = today if today is not None else datetime.now(UTC).date()
+        return (ref_date - checked).days > STALE_CHECK_DAYS
+
+    def is_review_due(
+        self,
+        today: date | None = None,
+        *,
+        window_days: int = REVIEW_DUE_WINDOW_DAYS,
+    ) -> bool:
+        """True when an active rule's ``review_by`` date is within ``window_days`` or past."""
+        if self.is_inactive or self.review_by is None:
+            return False
+        ref_date = today if today is not None else datetime.now(UTC).date()
+        return (self.review_by - ref_date).days <= window_days
 
 
 class Program(BaseModel):
@@ -61,6 +179,9 @@ class StatuteDocument(BaseModel):
     citation: str = Field(min_length=1)
     source_url: str = Field(min_length=1)
     date_fetched: date
+    sha256: str | None = None
+    collected_by: str | None = None
+    filename: str | None = None
     text: str = Field(min_length=1)
 
 
@@ -134,6 +255,10 @@ class Pack(BaseModel):
         if code is None:
             return []
         return list(self.rules.get(code, []))
+
+    def active_rules_for(self, jurisdiction: str | None) -> list[Rule]:
+        """Return active (non-retired, non-superseded) rules for a jurisdiction code or name."""
+        return [r for r in self.rules_for(jurisdiction) if not r.is_inactive]
 
     def programs_for(self, jurisdiction: str | None) -> list[Program]:
         """Return all programmes for a jurisdiction code or name, or an empty list if unknown."""

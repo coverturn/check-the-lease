@@ -37,3 +37,60 @@
 
 **Done**
 - `SPEC.md`, `BUILD-LOG.md` and `prompts/day-1-engine.md` pushed to `v2`.
+
+**Day 1 build (30 November)**
+- Gemini 4 Neon, run in Google Antigravity, built the day 1 task in about 40 minutes: 10 commits, 53 files.
+- Its push failed because the Mac has no GitHub login. The commits were carried across as a git bundle and pushed from Claude's side. Pull request #3 into `v2`.
+- Checks re-run independently: ruff pass, pytest 64 passed and 1 skipped, migration 527 / 56 / 526, npm test 53 passed, no keys committed.
+- Not yet run: a live scan. It needs a Groq key in the environment. Clause types are empty for the same reason.
+- AI Studio was tried first and rejected: it is a chat playground and cannot work on a repo.
+
+**Next**
+- Day 2: database, vector store and retrieval. Prompt: `prompts/day-2-retrieval.md`.
+
+**Day 2 build (30 November)**
+- Neon built the database, vector store and retrieval in about 20 minutes once Docker was installed: 8 commits, 42 files. Pull request #4, stacked on #3.
+- Re-run independently: ruff pass, pytest 77 passed and 4 skipped (the database tests, no database on the review side), npm test 53 passed, no keys committed.
+- Not re-run independently: migrations, pack load and database tests. Neon reports them passing on the Mac.
+- Embedding model: BAAI/bge-small-en-v1.5, run locally.
+- Problem found: no statute text was collected. California's official legislature site blocks automated clients with a 403 challenge, robots.txt included. Another official route is needed. Two California rules cite a bill and a court case, not a code section.
+- The retrieval eval scores 1.0 on the 10 starter cases. That number means nothing yet.
+
+**Design (30 November)**
+- Design audit and `DESIGN-SYSTEM.md` written. Main findings: 1,004 inline styles, 53 colours, 52 font sizes, the main button fails contrast.
+- Home page structure agreed with Ishmael: headline, upload, the agent's steps shown live, one example, three proof points.
+
+**Setup (30 November)**
+- Groq key, PostHog project key and Google Cloud project ID are in a git-ignored `.env` on the Mac. PostHog is on the EU cloud, free plan, with autocapture and session replay off.
+- Groq's free plan allows 8,000 tokens a minute for the model in use, which is too low for the pipeline. The paid plan is needed.
+
+**Next**
+- Day 2b: first live run against the real model, cost measurement, clause types, an official route for statute text. Prompt: `prompts/day-2b-live.md`.
+
+**Stage 2b: first live run (30 November)**
+- Neon ran the engine against the real model for the first time. It worked with both retrievers after two fixes: key terms were not reaching Analyse and Self-check, and identical findings were duplicated. Pull request #5.
+- Measured on the short sample lease: 22 model calls, 39,796 tokens, 37 seconds, $0.0114. The estimate had been about one cent.
+- 37 seconds is slower than the "15 seconds" on the live site. That claim cannot carry over. Stage 3 runs the per-clause calls concurrently.
+- Clause types proposed for all 527 rules. `review/clause-types.csv` needs a human check.
+- California statute text now comes from the legislature's own bulk archive: 16 sections, 139 chunks, each with source and date. The archive is named for 2025, so its currency needs checking.
+- **Found a wrong citation in the live rules.** Rule `us-lease.CA.006`, the one-month deposit cap, cites Cal. Civ. Code § 1940.5(g). That section is about waterbeds. The cap is in § 1950.5. Not edited yet. Needs Ishmael's decision, and it shows why the statute text matters: fetching the real text caught an error the old system could not see.
+- Re-run independently: ruff pass, pytest 82 passed and 4 skipped, npm test 53 passed, no keys committed.
+
+**Setup finished (30 November)**
+- gcloud installed and logged in, project `check-the-lease`. wrangler logged in. A Cloud Run spend cap of 25 a month set.
+- Rule for every later prompt: previews deploy to a separate worker named `check-the-lease-v2`. Never the live worker.
+
+**Brand (30 November)**
+- Ishmael wants one visual family across Check the Lease, CheckTheOffer and the portfolio, one accent each. Preview made on a design canvas. Proposed refinement: buttons are ink on every site with the accent as the shadow.
+
+**Next**
+- Stage 3: eval harness, prompt-injection suite, concurrency. Prompt: `prompts/day-3-evals.md`.
+
+**Decisions (30 November, 10:17)**
+- Ishmael approved the database cost: the smallest Cloud SQL instance with 10 GB, about 9 to 10 dollars a month at list price. Nothing larger is approved.
+- The wrong California citation is fixed in version 2 only. Version 1 is left alone because it comes down at switch-over.
+- Front end direction from Ishmael: restructure, do not redesign. Reuse what looks good on version 1, including the real USA map, the illustrations and the icons. The brand family work is parked until the build is done.
+- Lesson for the reviewer: the brand boards were generated from code and never viewed rendered. Every front-end page must be looked at, on desktop and phone, before it is reported as ready.
+
+**Next after stage 3**
+- Stage 4: citation corrections layer, Docker, Google Cloud, tracing, CI/CD. Prompt: `prompts/day-4-cloud.md`.

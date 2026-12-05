@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build:frontend": "cd frontend && vite build",
-    "deploy": "wrangler deploy",
+    "deploy": "node -e \"console.error('No automatic deploys. Version 2 deploys from the owner\\'s Mac: npx wrangler deploy -c wrangler.preview-live.jsonc. Version 1 config: wrangler.v1.jsonc.');process.exit(1)\"",
     "dev": "wrangler dev",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",

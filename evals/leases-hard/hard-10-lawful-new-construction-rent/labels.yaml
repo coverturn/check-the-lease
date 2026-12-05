@@ -1,0 +1,9 @@
+jurisdiction: CA
+perspective: renter
+is_lease: true
+labelled_by: model
+status: draft
+notes: Looks risky (exempt from AB 1482 rent cap) but is explicitly lawful because
+  building was constructed in 2023 (<15 years old) and includes the required statutory
+  exemption notice.
+expected_issues: []
